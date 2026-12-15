@@ -26,6 +26,9 @@ export default async function PortalLayout({ children }: LayoutProps<"/">) {
             <Link href="/leads" className="rounded-lg px-3 py-1.5 font-medium hover:bg-zinc-100">
               Leads
             </Link>
+            <Link href="/reports" className="rounded-lg px-3 py-1.5 font-medium hover:bg-zinc-100">
+              Auswertung
+            </Link>
             {admin && (
               <Link href="/admin" className="rounded-lg px-3 py-1.5 font-medium hover:bg-zinc-100">
                 Kunden
