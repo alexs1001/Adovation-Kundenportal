@@ -15,6 +15,7 @@ const serverSchema = z.object({
   RESEND_API_KEY: z.string().min(1),
   ADMIN_BCC_EMAIL: z.email(),
   CRON_SECRET: z.string().min(16),
+  MAIL_FROM: z.string().min(3).default("Adovation Lead System <leads@adovation.de>"),
 });
 
 export type PublicEnv = z.infer<typeof publicSchema>;
