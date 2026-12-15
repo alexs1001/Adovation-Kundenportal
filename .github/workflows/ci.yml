@@ -34,7 +34,13 @@ jobs:
         run: npm run typecheck
 
       - name: Start local Supabase (database + auth only)
-        run: npx supabase start -x realtime,storage-api,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+        # Hosted runners occasionally report a port as taken on the first try; retry once.
+        run: |
+          npx supabase start -x realtime,storage-api,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor || {
+            npx supabase stop --no-backup || true
+            sleep 10
+            npx supabase start -x realtime,storage-api,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+          }
 
       - name: Tests (unit + RLS)
         run: npm test
@@ -71,7 +77,13 @@ jobs:
       - run: npm ci
 
       - name: Start local Supabase
-        run: npx supabase start -x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+        # Hosted runners occasionally report a port as taken on the first try; retry once.
+        run: |
+          npx supabase start -x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor || {
+            npx supabase stop --no-backup || true
+            sleep 10
+            npx supabase start -x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+          }
 
       - name: Export local Supabase credentials
         run: |
