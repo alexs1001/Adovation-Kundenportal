@@ -186,11 +186,11 @@
     "enabled": true,
     // The base URL of your website. Used as an allow-list for redirects and for constructing URLs used
     // in emails.
-    "site_url": "http://127.0.0.1:3000",
+    "site_url": "http://localhost:3000",
     // The public URL that Auth serves on. Defaults to the API external URL with `/auth/v1` appended.
     // "external_url": "",
     // A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
-    "additional_redirect_urls": ["http://127.0.0.1:3000/auth/callback", "http://localhost:3000/auth/callback"],
+    "additional_redirect_urls": ["http://localhost:3000/auth/confirm", "http://127.0.0.1:3000/auth/confirm"],
     // How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
     "jwt_expiry": 3600,
     // JWT issuer URL. If not set, defaults to auth.external_url.
@@ -265,7 +265,7 @@
       // they signed in with a one-time password, magic link, or recovery link.
       // "require_current_password": true,
       // Controls the minimum amount of time that must pass before sending another signup confirmation or password reset email.
-      "max_frequency": "1s",
+      "max_frequency": "30s",
       // Number of characters used in the email OTP.
       "otp_length": 6,
       // Number of seconds before the email OTP expires (defaults to 1 hour).
@@ -282,13 +282,19 @@
       //   "sender_name": "Admin"
       // },
 
-      // Uncomment to customize email template
-      // "template": {
-      //   "invite": {
-      //     "subject": "You have been invited",
-      //     "content_path": "./supabase/templates/invite.html"
-      //   }
-      // },
+      // Portal email templates. Links use token_hash (not PKCE) so they also work
+      // when opened in a different browser, e.g. a mail app's in-app browser.
+      // Production: copy the same templates into Supabase Dashboard > Auth > Email Templates.
+      "template": {
+        "magic_link": {
+          "subject": "Ihr Anmeldelink für das Adovation Kundenportal",
+          "content_path": "./supabase/templates/magic_link.html"
+        },
+        "invite": {
+          "subject": "Einladung zum Adovation Kundenportal",
+          "content_path": "./supabase/templates/invite.html"
+        }
+      },
 
       // Uncomment to customize notification email template
       // "notification": {

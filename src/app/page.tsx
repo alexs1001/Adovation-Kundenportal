@@ -1,21 +1,12 @@
-import Image from "next/image";
+import { redirect } from "next/navigation";
+import { getSession } from "@/lib/auth";
 
-export default function Home() {
-  return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-6 py-16">
-      <Image
-        src="/adovation-logo.png"
-        alt="adovation. Performance Marketing"
-        width={1063}
-        height={226}
-        priority
-        className="h-auto w-40"
-      />
-      <h1 className="mt-10 text-3xl font-semibold tracking-tight">Kundenportal</h1>
-      <p className="text-muted mt-4 text-base leading-7">
-        Hier sehen Sie bald alle Anfragen Ihrer Landingpages an einem Ort. Die Anmeldung per E-Mail-Link folgt
-        in Kürze.
-      </p>
-    </main>
-  );
+/** Role switch: admins to the admin overview, clients to their leads. */
+// Every page here depends on the logged-in user, so there is no static shell to prerender.
+export const instant = false;
+
+export default async function Home() {
+  const session = await getSession();
+  if (!session) redirect("/login?error=no_access");
+  redirect(session.profile.role === "admin" ? "/admin" : "/leads");
 }
