@@ -1,0 +1,226 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { generateApiKey } from "@/lib/api-keys";
+import { requireAdmin } from "@/lib/auth";
+import { publicEnv } from "@/lib/env";
+import { fieldConfigSchema } from "@/lib/field-config";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
+
+export interface FormState {
+  error?: string;
+  fieldErrors?: Record<string, string>;
+  ok?: boolean;
+}
+
+const uuid = z.uuid();
+
+const emailList = z
+  .string()
+  .transform((v) =>
+    v
+      .split(/[\s,;]+/)
+      .map((e) => e.trim().toLowerCase())
+      .filter(Boolean),
+  )
+  .pipe(z.array(z.email("Ungültige E-Mail-Adresse")).max(10, "Höchstens 10 Empfänger"));
+
+const clientSchema = z.object({
+  name: z.string().trim().min(2, "Name fehlt").max(120),
+  slug: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "Nur Kleinbuchstaben, Ziffern und Bindestriche")
+    .max(60),
+  notification_emails: emailList,
+  field_config: z
+    .string()
+    .transform((v, ctx) => {
+      try {
+        return JSON.parse(v || "[]") as unknown;
+      } catch {
+        ctx.addIssue({ code: "custom", message: "Zusatzfelder konnten nicht gelesen werden" });
+        return z.NEVER;
+      }
+    })
+    .pipe(fieldConfigSchema),
+  active: z.boolean(),
+});
+
+function readClientForm(formData: FormData) {
+  return clientSchema.safeParse({
+    name: formData.get("name") ?? "",
+    slug: formData.get("slug") ?? "",
+    notification_emails: formData.get("notification_emails") ?? "",
+    field_config: formData.get("field_config") ?? "[]",
+    active: formData.get("active") === "on",
+  });
+}
+
+function toFieldErrors(error: z.ZodError): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const issue of error.issues) {
+    const key = String(issue.path[0] ?? "_");
+    out[key] ??= issue.message;
+  }
+  return out;
+}
+
+export async function createClientAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireAdmin();
+  const parsed = readClientForm(formData);
+  if (!parsed.success) return { fieldErrors: toFieldErrors(parsed.error) };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("clients").insert(parsed.data).select("id").single();
+  if (error) {
+    return error.code === "23505"
+      ? { fieldErrors: { slug: "Dieses Kürzel ist schon vergeben" } }
+      : { error: "Kunde konnte nicht angelegt werden." };
+  }
+  revalidatePath("/admin");
+  redirect(`/admin/clients/${data.id}`);
+}
+
+export async function updateClientAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireAdmin();
+  const id = uuid.safeParse(formData.get("id"));
+  const parsed = readClientForm(formData);
+  if (!id.success) return { error: "Unbekannter Kunde." };
+  if (!parsed.success) return { fieldErrors: toFieldErrors(parsed.error) };
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("clients").update(parsed.data).eq("id", id.data);
+  if (error) {
+    return error.code === "23505"
+      ? { fieldErrors: { slug: "Dieses Kürzel ist schon vergeben" } }
+      : { error: "Änderungen konnten nicht gespeichert werden." };
+  }
+  revalidatePath(`/admin/clients/${id.data}`);
+  revalidatePath("/admin");
+  return { ok: true };
+}
+
+export interface KeyState {
+  error?: string;
+  plainKey?: string;
+}
+
+export async function createApiKeyAction(_prev: KeyState, formData: FormData): Promise<KeyState> {
+  await requireAdmin();
+  const clientId = uuid.safeParse(formData.get("clientId"));
+  const label = z
+    .string()
+    .trim()
+    .max(80)
+    .safeParse(formData.get("label") ?? "");
+  if (!clientId.success || !label.success) return { error: "Ungültige Eingabe." };
+
+  const key = generateApiKey();
+  const supabase = await createClient();
+  const { error } = await supabase.from("api_keys").insert({
+    client_id: clientId.data,
+    key_hash: key.hash,
+    key_prefix: key.prefix,
+    label: label.data || null,
+  });
+  if (error) return { error: "Schlüssel konnte nicht erzeugt werden." };
+
+  revalidatePath(`/admin/clients/${clientId.data}`);
+  // The plain key is returned exactly once and never stored.
+  return { plainKey: key.plain };
+}
+
+export async function revokeApiKeyAction(formData: FormData) {
+  await requireAdmin();
+  const keyId = uuid.parse(formData.get("keyId"));
+  const clientId = uuid.parse(formData.get("clientId"));
+  const supabase = await createClient();
+  await supabase
+    .from("api_keys")
+    .update({ revoked_at: new Date().toISOString() })
+    .eq("id", keyId)
+    .is("revoked_at", null);
+  revalidatePath(`/admin/clients/${clientId}`);
+}
+
+const inviteSchema = z.object({
+  email: z.email("Ungültige E-Mail-Adresse").max(254),
+  full_name: z.string().trim().max(120),
+  role: z.enum(["client", "admin"]),
+  clientId: z.uuid().nullable(),
+});
+
+export async function inviteUserAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireAdmin();
+  const parsed = inviteSchema.safeParse({
+    email: String(formData.get("email") ?? "")
+      .trim()
+      .toLowerCase(),
+    full_name: formData.get("full_name") ?? "",
+    role: formData.get("role") ?? "client",
+    clientId: formData.get("clientId") || null,
+  });
+  if (!parsed.success) return { fieldErrors: toFieldErrors(parsed.error) };
+  const { email, full_name, role, clientId } = parsed.data;
+  if (role === "client" && !clientId) return { error: "Kunde fehlt." };
+
+  const admin = createAdminClient();
+  const { data, error } = await admin.auth.admin.inviteUserByEmail(email, {
+    redirectTo: `${publicEnv().NEXT_PUBLIC_APP_URL}/auth/confirm`,
+    data: { full_name },
+  });
+  if (error || !data.user) {
+    if (error?.code === "email_exists" || error?.status === 422) {
+      return { fieldErrors: { email: "Für diese Adresse gibt es schon einen Zugang." } };
+    }
+    console.error(
+      JSON.stringify({ event: "invite_failed", code: error?.code ?? null, status: error?.status ?? null }),
+    );
+    return { error: "Einladung konnte nicht gesendet werden." };
+  }
+
+  const { error: profileError } = await admin.from("profiles").insert({
+    id: data.user.id,
+    role,
+    client_id: role === "client" ? clientId : null,
+    full_name: full_name || null,
+  });
+  if (profileError) {
+    await admin.auth.admin.deleteUser(data.user.id);
+    return { error: "Zugang konnte nicht angelegt werden." };
+  }
+
+  revalidatePath(clientId ? `/admin/clients/${clientId}` : "/admin");
+  return { ok: true };
+}
+
+export async function removeUserAction(formData: FormData) {
+  const session = await requireAdmin();
+  const userId = uuid.parse(formData.get("userId"));
+  const rawBack = String(formData.get("back") ?? "");
+  const back = /^\/admin(\/clients\/[0-9a-f-]{36})?$/.test(rawBack) ? rawBack : "/admin";
+  if (userId === session.userId) redirect(back);
+  // Deleting the auth user cascades to profiles; history entries keep actor = null.
+  await createAdminClient().auth.admin.deleteUser(userId);
+  revalidatePath(back);
+  redirect(back);
+}
+
+/** Löschkonzept: remove every lead (and history) of one client. */
+export async function deleteClientLeadsAction(formData: FormData) {
+  await requireAdmin();
+  const clientId = uuid.parse(formData.get("clientId"));
+  const confirmation = String(formData.get("confirmation") ?? "").trim();
+  const supabase = await createClient();
+  const { data: client } = await supabase.from("clients").select("slug").eq("id", clientId).single();
+  if (!client || confirmation !== client.slug) {
+    redirect(`/admin/clients/${clientId}?purge=confirm`);
+  }
+  const { error } = await supabase.from("leads").delete().eq("client_id", clientId);
+  redirect(`/admin/clients/${clientId}?purge=${error ? "failed" : "done"}`);
+}
