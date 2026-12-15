@@ -72,17 +72,18 @@ insert into public.profiles (id, role, client_id, full_name) values
   ('00000000-0000-4000-a000-0000000000b1', 'client', '10000000-0000-4000-a000-00000000000b', 'Kunde B Mitarbeiter');
 
 -- ---------------------------------------------------------------------------
--- API keys (hashes of fake keys, for display only; plain keys are not stored)
---   adv_live_seedKeyClientA_do_not_use_in_production_
---   adv_live_seedKeyClientB_do_not_use_in_production_
+-- API keys for local testing (only hashes are stored; the plain keys are listed
+-- here because they are fake and only valid against a local database)
+--   adv_live_seedKeyClientA_localDevelopmentOnly_000000A
+--   adv_live_seedKeyClientB_localDevelopmentOnly_000000B
 -- ---------------------------------------------------------------------------
 insert into public.api_keys (client_id, key_hash, key_prefix, label) values
   ('10000000-0000-4000-a000-00000000000a',
-   encode(sha256(convert_to('adv_live_seedKeyClientA_do_not_use_in_production_', 'UTF8')), 'hex'),
-   'adv_live', 'Landingpage Keller (Seed)'),
+   encode(sha256(convert_to('adv_live_seedKeyClientA_localDevelopmentOnly_000000A', 'UTF8')), 'hex'),
+   'adv_live_seedKeyC', 'Landingpage Keller (Seed)'),
   ('10000000-0000-4000-a000-00000000000b',
-   encode(sha256(convert_to('adv_live_seedKeyClientB_do_not_use_in_production_', 'UTF8')), 'hex'),
-   'adv_live', 'Landingpage Dach (Seed)');
+   encode(sha256(convert_to('adv_live_seedKeyClientB_localDevelopmentOnly_000000B', 'UTF8')), 'hex'),
+   'adv_live_seedKeyC', 'Landingpage Dach (Seed)');
 
 -- ---------------------------------------------------------------------------
 -- Leads
