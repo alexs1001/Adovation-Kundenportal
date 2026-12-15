@@ -277,6 +277,7 @@ RESEND_API_KEY=                 # nur Server
 ADMIN_BCC_EMAIL=
 NEXT_PUBLIC_APP_URL=            # z. B. https://portal.adovation.de
 CRON_SECRET=                    # schützt Cron-Routen
+MAIL_LINK_SECRET=               # signiert die Status-Links in Lead-Mails (Phase 2)
 ```
 
 ---
@@ -311,7 +312,7 @@ Arbeite in dieser Reihenfolge. Nach jeder Phase lauffähigen Stand liefern, kurz
 9. Landingpage-Snippet in `docs/landingpage-snippet/` und eine Anleitung „Neuen Kunden anbinden" in `docs/onboarding-neuer-kunde.md`.
 10. Deployment auf Vercel (Domain `portal.adovation.de`), Produktions-Umgebungsvariablen dokumentieren, Testlead von der echten Landingpage durchspielen.
 
-**Phase 2 – Komfort**
+**Phase 2 – Komfort** (Stand siehe Abschnitt 13)
 
 11. Erinnerungsmails (Eigentümer nach 1 h, allgemein nach 24 h) per Vercel Cron.
 12. Statuswechsel direkt aus der Benachrichtigungsmail (signierte Einmal-Links, z. B. „Kontaktiert", „Termin", „Kein Interesse").
@@ -421,3 +422,26 @@ docs/                                Landingpage-Snippet, Onboarding, Produktion
 - Optionale Variable `MAIL_FROM` (Standard `Adovation Lead System <leads@adovation.de>`).
 
 **Offen:** Schritt 10 (Deployment) braucht Alex' Konten und Entscheidungen, Anleitung in `docs/produktion.md`. Datenbank-Typen sind von Hand geschrieben, bei Gelegenheit mit `npx supabase gen types typescript --local` ersetzen.
+
+### Phase 2 (in Arbeit)
+
+**Struktur**
+
+```
+src/app/(portal)/reports            Auswertung: Kennzahlen im Zeitraum, Leads pro Monat, Admin: je Kunde
+src/app/(portal)/leads/export       CSV-Export mit den Filtern der Lead-Liste
+src/app/l/[token]                   Bestätigungsseite für Status-Links aus Mails (ohne Login)
+src/app/api/cron/reminders          Erinnerungsmails, Aufruf mit Bearer CRON_SECRET
+src/lib/reports/                    Zeiträume (Berliner Zeit), Abfragen, Formatierung
+src/lib/mail/action-links.ts        Signierte Status-Links (HMAC-SHA256)
+src/lib/leads/reminders.ts          Regeln und Mail-Text der Erinnerungen
+src/lib/leads/reminder-job.ts       Ablauf eines Erinnerungslaufs (I/O über deps, testbar)
+```
+
+**Entscheidungen**
+
+- Migration `20261216000100_phase2_reports.sql`: `lead_report(client, from, to)` und `lead_monthly(client, months)` (security invoker, ohne Test-Leads); `set_lead_status` hat einen optionalen vierten Parameter `p_note`, der im Verlauf erscheint; Index für offene Leads nach Alter.
+- Status-Links: „Kontaktiert“, „Termin vereinbart“, „Kein Interesse“ (= Kein Auftrag). Der Link enthält Lead, Zielstatus und den Status beim Versand, signiert mit `MAIL_LINK_SECRET`, 30 Tage gültig. Er wirkt nur, solange der Lead noch den alten Status hat, also höchstens einmal. Das Öffnen ändert nichts; erst der Tipp auf „Ja“ (POST), weil Mail-Scanner Links automatisch öffnen. Im Verlauf steht „Per Link aus der E-Mail“, Akteur System. Ohne `MAIL_LINK_SECRET` gehen Mails ohne diese Links raus.
+- Erinnerungen: Eigentümer (ein Feld mit „eigentum“ im Schlüssel oder Label, Wert beginnt mit „Eigentümer“) nach 1 h, alle Leads nach 24 h, jeweils nur solange Status „Neu“ und höchstens einmal; Leads älter als 72 h bekommen keine Erinnerung mehr. Protokoll als `reminder_sent` mit festem Text, der die Art kennzeichnet. Scheduler siehe `docs/produktion.md` (Hobby erlaubt nur tägliche Crons).
+- Auswertung „Erste Reaktion“: Zeit vom Eingang bis zum ersten Statuswechsel weg von „Neu“, Durchschnitt.
+- CSV: Semikolon, UTF-8 mit BOM, Dezimalkomma (Excel auf Deutsch). Werte, die mit `= + - @` beginnen, bekommen ein `'` davor (Schutz vor Formeln). Höchstens 5000 Zeilen.

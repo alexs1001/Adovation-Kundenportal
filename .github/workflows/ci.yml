@@ -59,6 +59,7 @@ jobs:
       RESEND_API_KEY: re_ci_dummy_key_not_valid
       ADMIN_BCC_EMAIL: admin@adovation.test
       CRON_SECRET: ci-cron-secret-not-used-0000
+      MAIL_LINK_SECRET: ci-mail-link-secret-not-used-anywhere-else-0000
     steps:
       - uses: actions/checkout@v4
 
