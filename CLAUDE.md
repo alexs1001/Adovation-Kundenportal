@@ -301,11 +301,28 @@ Arbeite in dieser Reihenfolge. Nach jeder Phase lauffähigen Stand liefern, kurz
 2. Supabase-Projekt anbinden (lokal per Supabase CLI), Migrationen für alle Tabellen aus Abschnitt 4, RLS-Policies, Seed-Skript.
 3. RLS-Tests schreiben und grün bekommen.
 
-**Phase 1 – MVP (Ziel: Pilotkunde produktiv)** 4. Auth: Magic-Link-Login, `profiles`, Middleware, Rollen-Weiche (Admin / Kunde). 5. `POST /api/leads` komplett nach Abschnitt 5, mit Tests. 6. Benachrichtigungsmail über Resend im Format aus Abschnitt 7. 7. Kunden-Ansicht: Lead-Liste, Detail, Statuswechsel, Notizen, Verlauf. 8. Admin-Ansicht: Kunden anlegen, Zusatzfelder, API-Schlüssel erzeugen/widerrufen, Nutzer einladen. 9. Landingpage-Snippet in `docs/landingpage-snippet/` und eine Anleitung „Neuen Kunden anbinden" in `docs/onboarding-neuer-kunde.md`. 10. Deployment auf Vercel (Domain `portal.adovation.de`), Produktions-Umgebungsvariablen dokumentieren, Testlead von der echten Landingpage durchspielen.
+**Phase 1 – MVP (Ziel: Pilotkunde produktiv)** ✅ bis auf 10 (Stand siehe Abschnitt 13)
 
-**Phase 2 – Komfort** 11. Erinnerungsmails (Eigentümer nach 1 h, allgemein nach 24 h) per Vercel Cron. 12. Statuswechsel direkt aus der Benachrichtigungsmail (signierte Einmal-Links, z. B. „Kontaktiert", „Termin", „Kein Interesse"). 13. Kennzahlen-Dashboard je Kunde und für Admins. 14. CSV-Export.
+4. Auth: Magic-Link-Login, `profiles`, Middleware, Rollen-Weiche (Admin / Kunde).
+5. `POST /api/leads` komplett nach Abschnitt 5, mit Tests.
+6. Benachrichtigungsmail über Resend im Format aus Abschnitt 7.
+7. Kunden-Ansicht: Lead-Liste, Detail, Statuswechsel, Notizen, Verlauf.
+8. Admin-Ansicht: Kunden anlegen, Zusatzfelder, API-Schlüssel erzeugen/widerrufen, Nutzer einladen.
+9. Landingpage-Snippet in `docs/landingpage-snippet/` und eine Anleitung „Neuen Kunden anbinden" in `docs/onboarding-neuer-kunde.md`.
+10. Deployment auf Vercel (Domain `portal.adovation.de`), Produktions-Umgebungsvariablen dokumentieren, Testlead von der echten Landingpage durchspielen.
 
-**Phase 3 – Auswertung und Rückkanal** 15. Auswertung nach Kampagne/Suchbegriff: Leads, Kontaktquote, Aufträge, Auftragswert. 16. Export der gewonnenen Leads mit `gclid` und Auftragswert als Datei für den Offline-Conversion-Import in Google Ads. 17. Optionaler Perspective-Webhook-Eingang (`/api/leads/perspective`), falls bestehende Funnels angebunden werden sollen.
+**Phase 2 – Komfort**
+
+11. Erinnerungsmails (Eigentümer nach 1 h, allgemein nach 24 h) per Vercel Cron.
+12. Statuswechsel direkt aus der Benachrichtigungsmail (signierte Einmal-Links, z. B. „Kontaktiert", „Termin", „Kein Interesse").
+13. Kennzahlen-Dashboard je Kunde und für Admins.
+14. CSV-Export.
+
+**Phase 3 – Auswertung und Rückkanal**
+
+15. Auswertung nach Kampagne/Suchbegriff: Leads, Kontaktquote, Aufträge, Auftragswert.
+16. Export der gewonnenen Leads mit `gclid` und Auftragswert als Datei für den Offline-Conversion-Import in Google Ads.
+17. Optionaler Perspective-Webhook-Eingang (`/api/leads/perspective`), falls bestehende Funnels angebunden werden sollen.
 
 ---
 
@@ -368,6 +385,39 @@ scripts/db/supabase-shim.sql  Nur für RLS-Tests ohne Docker (siehe README)
 - `profiles`: Nutzer können ihre Rolle oder Kundenzuordnung nicht selbst ändern; Anlegen/Ändern nur durch Admins.
 - Selbstregistrierung ist in `supabase/config.jsonc` abgeschaltet (`enable_signup: false`); Nutzer kommen nur per Einladung. In der Produktion muss das im Supabase-Dashboard genauso eingestellt werden.
 
-**Noch offen für Phase 1:** Datenbank-Typen mit `supabase gen types` erzeugen, Proxy/Middleware für Session-Refresh (Next.js 16 nennt Middleware `proxy`).
-
 **Branding:** Logo `public/adovation-logo.png` (transparent, 1063×226), Favicon `src/app/favicon.ico` und `src/app/apple-icon.png`, alle unverändert von www.adovation.de übernommen.
+
+### Phase 1 (erledigt bis auf Deployment)
+
+**Struktur**
+
+```
+src/proxy.ts                         Session-Refresh, Weiterleitung nicht Angemeldeter auf /login
+src/app/login, src/app/auth/*        Magic-Link-Login, /auth/confirm (token_hash), Abmelden
+src/app/(portal)/leads               Lead-Liste, Detail, Server Actions (Status, Notizen, Admin: Test/Löschen)
+src/app/(portal)/admin               Kunden, Zusatzfelder, API-Schlüssel, Zugänge, Leads eines Kunden löschen
+src/app/api/leads/route.ts           Lead-Einlieferung
+src/lib/leads/ingest.ts              Logik der Einlieferung, I/O über injizierte deps (testbar)
+src/lib/leads/ingest-deps.ts         Produktions-Verdrahtung (Supabase Service Role + Resend)
+src/lib/mail/                        Mail-Template, Resend-Versand, HTML-Escaping
+src/lib/field-config.ts              Format und Prüfung der Zusatzfelder
+src/lib/database.types.ts            DB-Typen (von Hand, Format wie supabase gen types)
+supabase/templates/                  Auth-Mails (Magic Link, Einladung) auf Deutsch
+e2e/                                 Playwright-Tests (laufen in der CI gegen lokale Supabase)
+docs/                                Landingpage-Snippet, Onboarding, Produktion
+```
+
+**Entscheidungen**
+
+- Migration `20261215000300_portal_functions.sql`: Tabelle `rate_limits` + `hit_rate_limit()` (Rate-Limit in Postgres, damit es auf Vercel über alle Instanzen gilt; nur Service Role), `set_lead_status()` (Status + Verlauf atomar, security invoker, RLS greift), `lead_stats()` (Kennzahlen, security invoker, ohne Test-Leads), neue Spalte `api_keys.last_used_at`.
+- `api_keys.key_prefix` speichert `adv_live_` plus die ersten 8 Zufallszeichen (die ersten 8 Zeichen allein wären bei allen Schlüsseln gleich).
+- Login-Links nutzen `token_hash` statt PKCE, damit sie auch funktionieren, wenn die Mail in einer anderen App geöffnet wird als der, in der der Link angefordert wurde. Unbekannte Adressen bekommen dieselbe Antwort wie bekannte. Rate-Limit: 10 Anfragen pro IP und 5 pro Adresse in 15 Minuten.
+- Lead-API: Duplikat (gleiche `external_id`) antwortet `200 { id, duplicate: true }`. Die Landingpage gibt die Besucher-IP im Header `X-Lead-Client-IP` weiter (für das Rate-Limit pro Besucher; die IP wird nur gehasht und nicht gespeichert). Weitere Antworten: `401`, `413` (> 32 KB), `415`, `422`, `429`.
+- Spam-Erkennung: Honeypot gefüllt, Link im Namen oder mehrere Links in Zusatzfeldern → `status = 'invalid'`, keine Mail. Test-Lead: Name beginnt mit „Test“ (z. B. „Test“, „test lead“, „TEST-123“).
+- Statusnamen im Portal: Neu, Kontaktiert, Termin, Auftrag, Kein Auftrag, Ungültig. Standardfilter der Liste: offene Leads (ohne „Kein Auftrag“ und „Ungültig“).
+- `closed_at` wird bei Auftrag/Kein Auftrag automatisch gesetzt und beim Wiederöffnen geleert; `deal_value` nur bei Auftrag.
+- Kunden sehen Zusatzfelder in der Reihenfolge der `field_config`. Unbekannte Felder werden schon bei der Einlieferung verworfen.
+- `cacheComponents` ist aktiv (Next-Standard). Alle Portal-Seiten hängen vom Nutzer ab, daher `export const instant = false` in `(portal)/layout.tsx`, `login/page.tsx` und `page.tsx`.
+- Optionale Variable `MAIL_FROM` (Standard `Adovation Lead System <leads@adovation.de>`).
+
+**Offen:** Schritt 10 (Deployment) braucht Alex' Konten und Entscheidungen, Anleitung in `docs/produktion.md`. Datenbank-Typen sind von Hand geschrieben, bei Gelegenheit mit `npx supabase gen types typescript --local` ersetzen.
