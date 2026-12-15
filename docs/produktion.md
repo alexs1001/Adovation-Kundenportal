@@ -1,10 +1,12 @@
 # Produktion einrichten
 
-Was für den Livegang nötig ist. **Alle Schritte hier macht Alex** (Konten, Tarife, Zugangsdaten, DNS); Claude ändert nichts an Produktion ohne ausdrückliche Zustimmung.
+Was für den Livegang nötig ist.
+
+> **Stand 2026-12-15 (Entscheidung Alex):** Solange das Portal nur privat getestet wird und keine Kunden oder echten Leads darüber laufen, werden die kostenlosen Tarife genutzt (Supabase Free, Vercel Hobby). Vor dem ersten echten Kunden auf Supabase Pro und Vercel Pro wechseln (Gründe: Vercel Hobby ist nur für nicht-kommerzielle Nutzung erlaubt; Supabase Free pausiert inaktive Projekte und hat keine automatischen Backups). Der Wechsel geht ohne Umzug. **Alle Schritte hier macht Alex** (Konten, Tarife, Zugangsdaten, DNS); Claude ändert nichts an Produktion ohne ausdrückliche Zustimmung.
 
 ## 1. Supabase
 
-1. Projekt anlegen, Region **EU Central (Frankfurt)**. Für den Livegang **Pro-Tarif** (Free pausiert inaktive Projekte).
+1. Projekt anlegen, Region **EU Central (Frankfurt)**. Zum Testen reicht Free; vor echten Kunden **Pro-Tarif** (Free pausiert inaktive Projekte nach etwa einer Woche).
 2. Migrationen einspielen (vom eigenen Rechner):
    ```bash
    npx supabase login
@@ -30,7 +32,7 @@ Was für den Livegang nötig ist. **Alle Schritte hier macht Alex** (Konten, Tar
 
 ## 3. Vercel
 
-1. Projekt aus dem GitHub-Repo importieren. Für geschäftliche Nutzung ist **Vercel Pro** nötig.
+1. Projekt aus dem GitHub-Repo importieren. Zum privaten Testen reicht Hobby; für geschäftliche Nutzung ist **Vercel Pro** nötig.
 2. Region der Functions: `fra1` (Frankfurt), nah an Supabase.
 3. Umgebungsvariablen (Production):
 
