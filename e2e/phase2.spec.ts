@@ -35,8 +35,10 @@ test("status link from the e-mail needs a tap and works once", async ({ page }) 
   await expect(page.getByRole("heading", { name: "Link nicht mehr gültig" })).toBeVisible();
 });
 
-test("client A sees the report and downloads own leads as CSV", async ({ page }) => {
-  await login(page, SEED.clientA);
+test("a client sees the report and downloads own leads as CSV", async ({ page }) => {
+  // Client B: portal.spec.ts logs in as client A and admin, and Supabase limits
+  // how often one address can request a login mail.
+  await login(page, SEED.clientB);
   await page.goto("/reports?period=all");
   await expect(page.getByRole("heading", { name: "Auswertung" })).toBeVisible();
   await expect(page.getByText("Leads pro Monat")).toBeVisible();
@@ -46,12 +48,12 @@ test("client A sees the report and downloads own leads as CSV", async ({ page })
   const downloadPromise = page.waitForEvent("download");
   await page.getByRole("link", { name: "Als CSV herunterladen" }).click();
   const download = await downloadPromise;
-  expect(download.suggestedFilename()).toMatch(/^leads-abdichtung-muster-\d{4}-\d{2}-\d{2}\.csv$/);
+  expect(download.suggestedFilename()).toMatch(/^leads-dachbau-beispiel-\d{4}-\d{2}-\d{2}\.csv$/);
   const csv = (await (await download.createReadStream()).toArray()).join("");
   expect(csv.startsWith("﻿Eingang;Name;Telefon")).toBe(true);
-  expect(csv).toContain("Max Muster");
-  expect(csv).not.toContain("Sabine Dach");
-  expect(csv).not.toContain("test@adovation.test");
+  expect(csv).toContain("Sabine Dach");
+  expect(csv).toContain("Jürgen Ziegel");
+  expect(csv).not.toContain("Max Muster");
 });
 
 test("cron route rejects calls without the secret", async ({ request }) => {

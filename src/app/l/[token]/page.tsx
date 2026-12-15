@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { connection } from "next/server";
 import { STATUS_LABELS } from "@/lib/leads/constants";
 import { inspectLinkToken } from "@/lib/leads/link-action";
 import { ACTION_LINKS } from "@/lib/mail/action-links";
@@ -14,6 +15,7 @@ export const instant = false;
  * on the button (POST).
  */
 export default async function LinkActionPage({ params }: PageProps<"/l/[token]">) {
+  await connection();
   const { token } = await params;
   const state = await inspectLinkToken(token);
   const label = (s: string) => ACTION_LINKS.find((a) => a.status === s)?.label ?? s;
