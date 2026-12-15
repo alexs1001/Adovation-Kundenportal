@@ -64,7 +64,7 @@ test("client A sees and works on own leads only", async ({ page }) => {
     "href",
     "tel:01705550000",
   );
-  await expect(page.getByText("Feuchter Keller")).toBeVisible();
+  await expect(page.getByText("Feuchter Keller", { exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "Kontaktiert", exact: true }).click();
   await expect(page.getByText("Status: Neu → Kontaktiert")).toBeVisible();
