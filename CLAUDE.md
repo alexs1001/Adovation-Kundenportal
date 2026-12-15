@@ -368,4 +368,6 @@ scripts/db/supabase-shim.sql  Nur für RLS-Tests ohne Docker (siehe README)
 - `profiles`: Nutzer können ihre Rolle oder Kundenzuordnung nicht selbst ändern; Anlegen/Ändern nur durch Admins.
 - Selbstregistrierung ist in `supabase/config.jsonc` abgeschaltet (`enable_signup: false`); Nutzer kommen nur per Einladung. In der Produktion muss das im Supabase-Dashboard genauso eingestellt werden.
 
-**Noch offen für Phase 1:** Datenbank-Typen mit `supabase gen types` erzeugen, Proxy/Middleware für Session-Refresh (Next.js 16 nennt Middleware `proxy`), Logo-Datei von Alex in `public/`.
+**Noch offen für Phase 1:** Datenbank-Typen mit `supabase gen types` erzeugen, Proxy/Middleware für Session-Refresh (Next.js 16 nennt Middleware `proxy`).
+
+**Branding:** Logo `public/adovation-logo.png` (transparent, 1063×226), Favicon `src/app/favicon.ico` und `src/app/apple-icon.png`, alle unverändert von www.adovation.de übernommen.
