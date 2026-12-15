@@ -33,7 +33,7 @@ Was für den Livegang nötig ist.
 ## 3. Vercel
 
 1. Projekt aus dem GitHub-Repo importieren. Zum privaten Testen reicht Hobby; für geschäftliche Nutzung ist **Vercel Pro** nötig.
-2. Region der Functions: `fra1` (Frankfurt), nah an Supabase.
+2. Region der Functions: `fra1` (Frankfurt), nah an Supabase. Ist in `vercel.json` festgelegt.
 3. Umgebungsvariablen (Production):
 
    | Variable                        | Wert                                                            |
