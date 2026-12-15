@@ -98,7 +98,12 @@ test("admin sees all clients, creates a key and receives a lead with it", async 
   await page.getByRole("link", { name: "Dachbau Beispiel KG" }).click();
   await page.getByPlaceholder("Bezeichnung, z. B. Landingpage Keller").fill(`E2E ${unique}`);
   await page.getByRole("button", { name: "Schlüssel erzeugen" }).click();
-  const key = (await page.locator("code", { hasText: "adv_live_" }).first().textContent())!.trim();
+  const notice = page.getByRole("status").filter({ hasText: "nur dieses eine Mal" });
+  await expect(notice).toBeVisible();
+  const key = (await notice
+    .locator("code", { hasText: /^adv_live_/ })
+    .first()
+    .textContent())!.trim();
   expect(key).toMatch(/^adv_live_[A-Za-z0-9_-]{43}$/);
 
   const res = await postLead(request, key, {
