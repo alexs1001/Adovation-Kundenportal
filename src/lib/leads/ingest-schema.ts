@@ -28,22 +28,35 @@ export const leadPayloadSchema = z
         .regex(/^[0-9A-Za-z\- ]{3,10}$/, "Postleitzahl ist ungültig")
         .optional(),
     ),
-    fields: z.record(z.string().max(40), z.unknown()).default({}),
-    meta: z
-      .object({
-        landing_page: text(2000),
-        campaign: text(200),
-        utm_source: text(200),
-        utm_medium: text(200),
-        utm_campaign: text(200),
-        utm_term: text(200),
-        utm_content: text(200),
-        gclid: text(300),
-        external_id: text(100),
-      })
-      .default({}),
-    // Honeypot. Real visitors never fill it.
-    website: z.preprocess((v) => (v === null ? undefined : v), z.string().max(500).optional()),
+    fields: z.preprocess(
+      (v) => (v === null ? undefined : v),
+      z.record(z.string().max(40), z.unknown()).default({}),
+    ),
+    meta: z.preprocess(
+      (v) => (v === null ? undefined : v),
+      z
+        .object({
+          landing_page: text(2000),
+          campaign: text(200),
+          utm_source: text(200),
+          utm_medium: text(200),
+          utm_campaign: text(200),
+          utm_term: text(200),
+          utm_content: text(200),
+          gclid: text(300),
+          external_id: text(100),
+        })
+        .default({}),
+    ),
+    // Honeypot. Real visitors never fill it. Bots sometimes send non-string
+    // values; those count as filled (spam) instead of failing validation.
+    website: z.preprocess(
+      (v) =>
+        v === null || v === undefined
+          ? undefined
+          : (typeof v === "string" ? v : JSON.stringify(v)).slice(0, 500),
+      z.string().optional(),
+    ),
   })
   .refine((d) => d.phone !== undefined || d.email !== undefined, {
     message: "Telefonnummer oder E-Mail-Adresse ist erforderlich",

@@ -230,6 +230,25 @@ describe("duplicates", () => {
     expect(ctx.notified).toEqual(["lead-1"]);
   });
 
+  it("answers a retried lead as duplicate even after the visitor rate limit is reached", async () => {
+    const headers = { "x-lead-client-ip": "203.0.113.9" };
+    const first = { ...validLead, meta: { external_id: "retry-1" } };
+    await handleLeadSubmission(request(first, { headers }), ctx.deps);
+    for (let i = 0; i < 5; i++) await handleLeadSubmission(request(validLead, { headers }), ctx.deps);
+    // Without this, the landing page's retry got 429 and sent a second (fallback) copy of the lead.
+    const retry = await handleLeadSubmission(request(first, { headers }), ctx.deps);
+    expect(retry.status).toBe(200);
+    expect(await retry.json()).toEqual({ id: "lead-1", duplicate: true });
+  });
+
+  it("accepts null for fields and meta", async () => {
+    const res = await handleLeadSubmission(
+      request({ phone: "0170 1234567", fields: null, meta: null }),
+      ctx.deps,
+    );
+    expect(res.status).toBe(201);
+  });
+
   it("handles a parallel insert race", async () => {
     const payload = { ...validLead, meta: { external_id: "race" } };
     const originalFind = ctx.deps.findLeadIdByExternalId;
@@ -254,6 +273,15 @@ describe("spam protection", () => {
     );
     expect(res.status).toBe(201);
     expect(ctx.leads[0]!.status).toBe("invalid");
+    expect(ctx.notified).toHaveLength(0);
+  });
+
+  it("treats a non-string honeypot value as spam instead of a validation error", async () => {
+    for (const website of [true, 1, { url: "x" }]) {
+      const res = await handleLeadSubmission(request({ ...validLead, website }), ctx.deps);
+      expect(res.status).toBe(201);
+    }
+    expect(ctx.leads.map((l) => l.status)).toEqual(["invalid", "invalid", "invalid"]);
     expect(ctx.notified).toHaveLength(0);
   });
 

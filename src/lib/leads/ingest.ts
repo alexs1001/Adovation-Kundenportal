@@ -125,7 +125,17 @@ export async function handleLeadSubmission(request: Request, deps: IngestDeps): 
   }
   const payload = parsed.data;
 
-  // 3. Per-visitor rate limit
+  // 3. Duplicates (idempotent by external_id). Checked before the visitor
+  // rate limit so a landing page can safely retry a lead it already sent.
+  const externalId = payload.meta.external_id ?? null;
+  if (externalId) {
+    const existing = await deps.findLeadIdByExternalId(client.id, externalId);
+    if (existing) {
+      return json(200, { id: existing, duplicate: true });
+    }
+  }
+
+  // 4. Per-visitor rate limit
   const ip = visitorIp(request);
   if (ip) {
     const allowed = await deps.hitRateLimit(
@@ -136,15 +146,6 @@ export async function handleLeadSubmission(request: Request, deps: IngestDeps): 
     if (!allowed) {
       deps.log("lead_rate_limited", { client: client.slug, scope: "visitor" });
       return json(429, { error: "rate_limited" }, { "retry-after": "600" });
-    }
-  }
-
-  // 4. Duplicates (idempotent by external_id)
-  const externalId = payload.meta.external_id ?? null;
-  if (externalId) {
-    const existing = await deps.findLeadIdByExternalId(client.id, externalId);
-    if (existing) {
-      return json(200, { id: existing, duplicate: true });
     }
   }
 
