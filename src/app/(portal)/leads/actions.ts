@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireAdmin, requireSession } from "@/lib/auth";
+import { parseDecimal } from "@/lib/format";
 import { LEAD_STATUSES } from "@/lib/leads/constants";
 import { createClient } from "@/lib/supabase/server";
 
@@ -19,8 +20,15 @@ const statusSchema = z.object({
   status: z.enum(LEAD_STATUSES),
   dealValue: z
     .string()
-    .trim()
-    .transform((v) => (v === "" ? null : Number(v.replace(/\./g, "").replace(",", "."))))
+    .transform((v, ctx) => {
+      if (v.trim() === "") return null;
+      const num = parseDecimal(v);
+      if (num === null) {
+        ctx.addIssue({ code: "custom", message: "not a number" });
+        return z.NEVER;
+      }
+      return Math.round(num * 100) / 100;
+    })
     .pipe(z.number().min(0).max(9_999_999_999).nullable())
     .optional(),
 });

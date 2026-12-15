@@ -34,5 +34,39 @@ export function formatRelative(iso: string, now: Date = new Date()): string {
   return formatDate(iso);
 }
 
-/** Strips everything but digits and a leading + for tel: links. */
-export const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, "")}`;
+/**
+ * tel: link target: digits and a leading +. In international numbers the
+ * German trunk zero written as "(0)" is dropped, "+49 (0)170" dials +49170.
+ */
+export function telHref(phone: string): string {
+  const trimmed = phone.trim();
+  const international = trimmed.startsWith("+") || trimmed.startsWith("00");
+  const withoutTrunk = international ? trimmed.replace(/\(\s*0\s*\)/g, "") : trimmed;
+  const digits = withoutTrunk.replace(/\D/g, "");
+  return `tel:${trimmed.startsWith("+") ? "+" : ""}${digits}`;
+}
+
+/**
+ * Parses an amount typed by a German user. Accepts "12500", "12.500",
+ * "12.500,50", "12500,50" and also "12500.50" (decimal point). A dot followed
+ * by exactly three digits counts as thousands separator. Returns null if the
+ * input is not a number.
+ */
+export function parseDecimal(input: string): number | null {
+  const value = input.trim().replace(/\s|€/g, "");
+  if (value === "") return null;
+  let normalized: string;
+  if (value.includes(",")) {
+    // German format: dots are thousands separators, the comma is the decimal mark.
+    if (!/^-?\d{1,3}(\.\d{3})*(,\d+)?$|^-?\d+(,\d+)?$/.test(value)) return null;
+    normalized = value.replace(/\./g, "").replace(",", ".");
+  } else if (/^-?\d{1,3}(\.\d{3})+$/.test(value)) {
+    normalized = value.replace(/\./g, "");
+  } else if (/^-?\d+(\.\d+)?$/.test(value)) {
+    normalized = value;
+  } else {
+    return null;
+  }
+  const num = Number(normalized);
+  return Number.isFinite(num) ? num : null;
+}

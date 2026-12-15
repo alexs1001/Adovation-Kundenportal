@@ -1,4 +1,5 @@
 import type { FieldConfig } from "@/lib/field-config";
+import { telHref } from "@/lib/format";
 import { escapeHtml } from "./escape";
 
 export const LEAD_NOTIFICATION_SUBJECT = "Neuer Lead über das Adovation-System";
@@ -67,7 +68,7 @@ export function renderLeadNotification(
       const safe = escapeHtml(value);
       const linked =
         label === "Telefonnummer"
-          ? `<a href="tel:${escapeHtml(value.replace(/[^\d+]/g, ""))}" style="color:#1d1d1f">${safe}</a>`
+          ? `<a href="${escapeHtml(telHref(value))}" style="color:#1d1d1f">${safe}</a>`
           : label === "E-Mail"
             ? `<a href="mailto:${escapeHtml(value)}" style="color:#1d1d1f">${safe}</a>`
             : safe;
