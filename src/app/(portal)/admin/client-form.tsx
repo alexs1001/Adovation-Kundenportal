@@ -1,11 +1,9 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { Card, inputClass, primaryButton } from "@/components/ui";
 import type { FieldDefinition } from "@/lib/field-config";
 import type { FormState } from "./actions";
-
-const input =
-  "block w-full rounded-xl border border-zinc-200 px-3 py-2.5 text-base outline-none focus:border-accent focus:ring-4 focus:ring-accent/20";
 
 interface Props {
   action: (prev: FormState, formData: FormData) => Promise<FormState>;
@@ -20,15 +18,26 @@ interface Props {
   submitLabel: string;
 }
 
+const transliterate = (v: string) =>
+  v.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss");
+
 const slugify = (v: string) =>
-  v
-    .toLowerCase()
-    .replace(/ä/g, "ae")
-    .replace(/ö/g, "oe")
-    .replace(/ü/g, "ue")
-    .replace(/ß/g, "ss")
+  transliterate(v)
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
+
+/** Technical field name derived from the label, e.g. "Gebäudetyp" → "gebaeudetyp". */
+const fieldKey = (label: string) =>
+  transliterate(label)
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^[^a-z]+|_+$/g, "")
+    .slice(0, 40);
+
+const TYPE_LABELS: Record<FieldDefinition["type"], string> = {
+  text: "Freitext",
+  number: "Zahl",
+  select: "Auswahl",
+};
 
 export function ClientForm({ action, initial, submitLabel }: Props) {
   const [state, formAction, pending] = useActionState<FormState, FormData>(action, {});
@@ -41,145 +50,199 @@ export function ClientForm({ action, initial, submitLabel }: Props) {
   const err = state.fieldErrors ?? {};
 
   return (
-    <form action={formAction} className="space-y-5">
+    <form action={formAction} className="space-y-6">
       {initial && <input type="hidden" name="id" value={initial.id} />}
       <input type="hidden" name="field_config" value={JSON.stringify(fields)} />
 
-      <label className="block">
-        <span className="text-sm font-medium">Name</span>
-        <input
-          name="name"
-          required
-          defaultValue={initial?.name}
-          onChange={(e) => !slugTouched && setSlug(slugify(e.target.value))}
-          className={`mt-1 ${input}`}
-        />
-        {err.name && <span className="text-sm text-red-600">{err.name}</span>}
-      </label>
-
-      <label className="block">
-        <span className="text-sm font-medium">Kürzel</span>
-        <input
-          name="slug"
-          required
-          value={slug}
-          onChange={(e) => {
-            setSlugTouched(true);
-            setSlug(e.target.value);
-          }}
-          className={`mt-1 font-mono ${input}`}
-        />
-        <span className="text-muted text-xs">
-          Für Logs und Auswertungen, z. B. „abdichtungsspezialisten“.
-        </span>
-        {err.slug && <span className="block text-sm text-red-600">{err.slug}</span>}
-      </label>
-
-      <label className="block">
-        <span className="text-sm font-medium">Empfänger der Lead-Mails</span>
-        <textarea
-          name="notification_emails"
-          rows={2}
-          defaultValue={initial?.notification_emails.join("\n")}
-          placeholder="eine Adresse pro Zeile"
-          className={`mt-1 ${input}`}
-        />
-        {err.notification_emails && <span className="text-sm text-red-600">{err.notification_emails}</span>}
-      </label>
-
-      <fieldset className="space-y-3">
-        <legend className="text-sm font-medium">Zusatzfelder</legend>
-        <p className="text-muted text-xs">
-          Der Schlüssel ist der Feldname, den die Landingpage in <code>fields</code> sendet. Unbekannte Felder
-          werden verworfen.
-        </p>
-        {fields.map((f, i) => (
-          <div
-            key={i}
-            className="grid grid-cols-2 gap-2 rounded-2xl bg-zinc-50 p-3 sm:grid-cols-[1fr_1.4fr_auto_auto_auto]"
-          >
+      <Card title="Allgemein" description="Name des Kunden und wer über neue Leads informiert wird.">
+        <div className="space-y-5">
+          <label className="block">
+            <span className="text-sm font-medium">Firmenname</span>
             <input
-              aria-label="Schlüssel"
-              placeholder="schluessel"
-              value={f.key}
-              onChange={(e) => update(i, { key: e.target.value })}
-              className={`font-mono text-sm ${input}`}
+              name="name"
+              required
+              defaultValue={initial?.name}
+              placeholder="z. B. Abdichtungsspezialisten GmbH"
+              onChange={(e) => !slugTouched && setSlug(slugify(e.target.value))}
+              className={`mt-1.5 ${inputClass}`}
             />
-            <input
-              aria-label="Bezeichnung"
-              placeholder="Bezeichnung"
-              value={f.label}
-              onChange={(e) => update(i, { label: e.target.value })}
-              className={`text-sm ${input}`}
+            {err.name && <span className="text-sm text-red-600">{err.name}</span>}
+          </label>
+
+          <label className="block">
+            <span className="text-sm font-medium">E-Mail-Empfänger für neue Leads</span>
+            <span className="text-muted block text-xs">
+              Diese Adressen bekommen bei jedem neuen Lead sofort eine E-Mail. Eine Adresse pro Zeile.
+            </span>
+            <textarea
+              name="notification_emails"
+              rows={2}
+              defaultValue={initial?.notification_emails.join("\n")}
+              placeholder="info@kunde.de"
+              className={`mt-1.5 ${inputClass}`}
             />
-            <select
-              aria-label="Typ"
-              value={f.type}
-              onChange={(e) => update(i, { type: e.target.value as FieldDefinition["type"] })}
-              className={`text-sm ${input}`}
-            >
-              <option value="text">Text</option>
-              <option value="number">Zahl</option>
-              <option value="select">Auswahl</option>
-            </select>
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={f.required}
-                onChange={(e) => update(i, { required: e.target.checked })}
-              />
-              Pflicht
-            </label>
-            <button
-              type="button"
-              onClick={() => setFields((fs) => fs.filter((_, j) => j !== i))}
-              className="text-muted rounded-lg px-2 text-sm hover:text-red-600"
-            >
-              Entfernen
-            </button>
-            {f.type === "select" && (
-              <input
-                aria-label="Optionen"
-                placeholder="Optionen, durch Komma getrennt"
-                value={(f.options ?? []).join(", ")}
-                onChange={(e) =>
-                  update(i, {
-                    options: e.target.value
-                      .split(",")
-                      .map((o) => o.trim())
-                      .filter(Boolean),
-                  })
-                }
-                className={`col-span-full text-sm ${input}`}
-              />
+            {err.notification_emails && (
+              <span className="text-sm text-red-600">{err.notification_emails}</span>
             )}
-          </div>
-        ))}
-        <button
-          type="button"
-          onClick={() => setFields((fs) => [...fs, { key: "", label: "", type: "text", required: false }])}
-          className="rounded-lg border border-dashed border-zinc-300 px-3 py-2 text-sm hover:bg-zinc-50"
-        >
-          + Feld hinzufügen
-        </button>
-        {err.field_config && <p className="text-sm text-red-600">{err.field_config}</p>}
-      </fieldset>
+          </label>
 
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" name="active" defaultChecked={initial?.active ?? true} />
-        Aktiv (nimmt Leads an)
-      </label>
+          <label className="flex items-start gap-3 rounded-2xl bg-zinc-50 p-4">
+            <input
+              type="checkbox"
+              name="active"
+              defaultChecked={initial?.active ?? true}
+              className="accent-accent mt-0.5 size-5 shrink-0"
+            />
+            <span>
+              <span className="block text-sm font-medium">Kunde ist aktiv</span>
+              <span className="text-muted block text-xs leading-5">
+                Nur aktive Kunden bekommen neue Leads. Ausschalten, wenn die Zusammenarbeit pausiert.
+              </span>
+            </span>
+          </label>
 
-      {state.error && <p className="text-sm text-red-600">{state.error}</p>}
-      {state.ok && <p className="text-sm text-emerald-700">Gespeichert.</p>}
+          <details className="group" open={Boolean(err.slug)}>
+            <summary className="text-muted cursor-pointer text-sm select-none hover:text-zinc-900">
+              Erweitert
+            </summary>
+            <label className="mt-3 block">
+              <span className="text-sm font-medium">Interne Kennung</span>
+              <span className="text-muted block text-xs">
+                Wird automatisch aus dem Namen erzeugt und intern für Auswertungen genutzt. Muss nicht
+                geändert werden.
+              </span>
+              <input
+                name="slug"
+                required
+                value={slug}
+                onChange={(e) => {
+                  setSlugTouched(true);
+                  setSlug(e.target.value);
+                }}
+                className={`mt-1.5 font-mono text-sm ${inputClass}`}
+              />
+              {err.slug && <span className="block text-sm text-red-600">{err.slug}</span>}
+            </label>
+          </details>
+        </div>
+      </Card>
 
-      <button
-        type="submit"
-        disabled={pending}
-        className="rounded-xl bg-zinc-900 px-5 py-2.5 text-sm font-medium text-white disabled:opacity-60"
+      <Card
+        title="Formularfelder"
+        description="Welche Angaben neben Name, Telefon, E-Mail und PLZ aus dem Formular der Landingpage kommen, z. B. Gebäudetyp oder Problem. Sie erscheinen in dieser Reihenfolge im Lead und in der E-Mail."
       >
-        {submitLabel}
-      </button>
+        <div className="space-y-3">
+          {fields.length === 0 && (
+            <p className="text-muted rounded-2xl bg-zinc-50 px-4 py-3 text-sm">Noch keine Formularfelder.</p>
+          )}
+          {fields.map((f, i) => (
+            <div key={i} className="space-y-3 rounded-2xl bg-zinc-50 p-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-muted text-xs font-medium">Feld {i + 1}</span>
+                <button
+                  type="button"
+                  onClick={() => setFields((fs) => fs.filter((_, j) => j !== i))}
+                  className="text-muted text-xs hover:text-red-600"
+                >
+                  Entfernen
+                </button>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-[1.4fr_1fr]">
+                <label className="block">
+                  <span className="text-xs font-medium">Bezeichnung</span>
+                  <input
+                    placeholder="z. B. Gebäudetyp"
+                    value={f.label}
+                    onChange={(e) => {
+                      const label = e.target.value;
+                      // Keep the technical name in sync until someone edits it by hand.
+                      const auto = !f.key || f.key === fieldKey(f.label);
+                      update(i, auto ? { label, key: fieldKey(label) } : { label });
+                    }}
+                    className={`mt-1 ${inputClass}`}
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-xs font-medium">Antwortart</span>
+                  <select
+                    value={f.type}
+                    onChange={(e) => update(i, { type: e.target.value as FieldDefinition["type"] })}
+                    className={`mt-1 ${inputClass}`}
+                  >
+                    {(Object.keys(TYPE_LABELS) as FieldDefinition["type"][]).map((t) => (
+                      <option key={t} value={t}>
+                        {TYPE_LABELS[t]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              {f.type === "select" && (
+                <label className="block">
+                  <span className="text-xs font-medium">Antwortmöglichkeiten</span>
+                  <input
+                    placeholder="durch Komma getrennt, z. B. Einfamilienhaus, Mehrfamilienhaus"
+                    value={(f.options ?? []).join(", ")}
+                    onChange={(e) =>
+                      update(i, {
+                        options: e.target.value
+                          .split(",")
+                          .map((o) => o.trim())
+                          .filter(Boolean),
+                      })
+                    }
+                    className={`mt-1 ${inputClass}`}
+                  />
+                </label>
+              )}
+              <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={f.required}
+                    onChange={(e) => update(i, { required: e.target.checked })}
+                    className="accent-accent size-4"
+                  />
+                  Pflichtfeld
+                </label>
+                <details className="text-muted text-xs">
+                  <summary className="cursor-pointer select-none hover:text-zinc-900">
+                    Technischer Name: <code className="font-mono">{f.key || "–"}</code>
+                  </summary>
+                  <label className="mt-2 block">
+                    <span>So heißt das Feld im Code der Landingpage. Wird aus der Bezeichnung erzeugt.</span>
+                    <input
+                      aria-label="Technischer Name"
+                      value={f.key}
+                      onChange={(e) => update(i, { key: e.target.value })}
+                      className="focus:border-accent mt-1 block w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 font-mono text-xs text-zinc-900 outline-none"
+                    />
+                  </label>
+                </details>
+              </div>
+            </div>
+          ))}
+          <button
+            type="button"
+            onClick={() => setFields((fs) => [...fs, { key: "", label: "", type: "text", required: false }])}
+            className="w-full rounded-2xl border border-dashed border-zinc-300 px-3 py-3 text-sm font-medium text-zinc-600 hover:bg-zinc-50"
+          >
+            + Feld hinzufügen
+          </button>
+          {err.field_config && <p className="text-sm text-red-600">{err.field_config}</p>}
+        </div>
+      </Card>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="submit" disabled={pending} className={primaryButton}>
+          {pending ? "Wird gespeichert …" : submitLabel}
+        </button>
+        {state.error && <p className="text-sm text-red-600">{state.error}</p>}
+        {Object.keys(err).length > 0 && !state.error && (
+          <p className="text-sm text-red-600">Bitte die markierten Angaben prüfen.</p>
+        )}
+        {state.ok && <p className="text-sm text-emerald-700">Gespeichert.</p>}
+      </div>
     </form>
   );
 }

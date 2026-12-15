@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseDecimal } from "@/lib/format";
 
 /**
  * Per-client extra fields (clients.field_config). Keys are what the landing
@@ -7,8 +8,11 @@ import { z } from "zod";
 export const fieldDefinitionSchema = z.object({
   key: z
     .string()
-    .regex(/^[a-z][a-z0-9_]{0,39}$/, "Nur Kleinbuchstaben, Ziffern und _ (beginnt mit Buchstabe)"),
-  label: z.string().trim().min(1).max(80),
+    .regex(
+      /^[a-z][a-z0-9_]{0,39}$/,
+      "Technischer Name: nur Kleinbuchstaben, Ziffern und _ (beginnt mit Buchstabe)",
+    ),
+  label: z.string().trim().min(1, "Bezeichnung fehlt").max(80),
   type: z.enum(["text", "number", "select"]).default("text"),
   required: z.boolean().default(false),
   options: z.array(z.string().trim().min(1).max(120)).max(50).optional(),
@@ -66,9 +70,8 @@ export function validateFields(config: FieldConfig, input: Record<string, unknow
     }
 
     if (field.type === "number") {
-      const num =
-        typeof raw === "number" ? raw : typeof raw === "string" ? Number(raw.replace(",", ".")) : NaN;
-      if (!Number.isFinite(num)) {
+      const num = typeof raw === "number" ? raw : typeof raw === "string" ? parseDecimal(raw) : null;
+      if (num === null || !Number.isFinite(num)) {
         errors[field.key] = "Muss eine Zahl sein";
         continue;
       }

@@ -114,7 +114,7 @@ export function NoteForm({ leadId }: { leadId: string }) {
       <button
         type="submit"
         disabled={pending}
-        className="rounded-xl bg-zinc-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
+        className="rounded-full bg-zinc-900 px-5 py-2.5 text-sm font-medium text-white disabled:opacity-60"
       >
         Notiz speichern
       </button>

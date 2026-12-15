@@ -5,13 +5,13 @@ Checkliste, um eine Kunden-Landingpage ans Portal anzuschließen. Dauer: etwa 20
 ## 1. Kunde im Portal anlegen
 
 1. Im Portal als Admin anmelden, **Kunden > Neuer Kunde**.
-2. **Name** und **Kürzel** eintragen (Kürzel: nur Kleinbuchstaben, Ziffern, Bindestriche, z. B. `abdichtungsspezialisten`).
-3. **Empfänger der Lead-Mails**: die Adressen beim Kunden, eine pro Zeile. Adovation bekommt automatisch eine Kopie per BCC (`ADMIN_BCC_EMAIL`), die Kunden sehen das nicht.
-4. **Zusatzfelder** anlegen, die das Formular der Landingpage hat. Der **Schlüssel** muss genau dem Feldnamen entsprechen, den die Landingpage in `fields` schickt. Felder, die hier nicht stehen, werden verworfen und tauchen weder im Portal noch in der Mail auf.
+2. **Firmenname** eintragen. Die interne Kennung (z. B. `abdichtungsspezialisten`) entsteht automatisch daraus und steht unter **Erweitert**.
+3. **E-Mail-Empfänger für neue Leads**: die Adressen beim Kunden, eine pro Zeile. Adovation bekommt automatisch eine Kopie per BCC (`ADMIN_BCC_EMAIL`), die Kunden sehen das nicht.
+4. **Formularfelder** anlegen, die das Formular der Landingpage hat. Der **technische Name** (wird aus der Bezeichnung erzeugt, aufklappbar unter jedem Feld) muss genau dem Feldnamen entsprechen, den die Landingpage in `fields` schickt. Felder, die hier nicht stehen, werden verworfen und tauchen weder im Portal noch in der Mail auf.
 
    Beispiel Pilotkunde:
 
-   | Schlüssel          | Bezeichnung            | Typ  |
+   | Technischer Name   | Bezeichnung            | Typ  |
    | ------------------ | ---------------------- | ---- |
    | `gebaeudetyp`      | Gebäudetyp             | Text |
    | `eigentum`         | Eigentumsverhältnis    | Text |
@@ -21,11 +21,11 @@ Checkliste, um eine Kunden-Landingpage ans Portal anzuschließen. Dauer: etwa 20
 
    Die Reihenfolge hier ist die Reihenfolge in Mail und Portal.
 
-## 2. API-Schlüssel erzeugen
+## 2. Landingpage verbinden (API-Schlüssel erzeugen)
 
-1. Auf der Kundenseite unter **API-Schlüssel** eine Bezeichnung eingeben (z. B. „Landingpage Keller“) und **Schlüssel erzeugen**.
+1. Auf der Kundenseite unter **Verbindung zur Landingpage** den Namen der Landingpage eingeben (z. B. „Landingpage Keller“) und **Schlüssel erzeugen**.
 2. Der Schlüssel wird **nur einmal** angezeigt. Direkt in Vercel beim Landingpage-Projekt als `PORTAL_API_KEY` eintragen (Production und Preview). Nicht per Mail oder Chat weitergeben.
-3. Geht ein Schlüssel verloren oder ist er kompromittiert: neuen erzeugen, eintragen, alten **widerrufen**.
+3. Geht ein Schlüssel verloren oder ist er kompromittiert: neuen erzeugen, eintragen, alten **sperren**.
 
 ## 3. Landingpage anpassen
 

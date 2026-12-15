@@ -84,6 +84,10 @@ test("client A sees and works on own leads only", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Nicht gefunden" })).toBeVisible();
   await expect(page.getByText("Sabine Dach")).toHaveCount(0);
 
+  // Phone search ignores spaces in the stored number ("0170 1234567").
+  await page.goto("/leads?q=01701234567&status=all");
+  await expect(page.getByText("Max Muster")).toBeVisible();
+
   // Admin pages are not reachable.
   await page.goto("/admin");
   await expect(page).toHaveURL(/\/leads$/);
@@ -96,7 +100,7 @@ test("admin sees all clients, creates a key and receives a lead with it", async 
   await expect(page.getByRole("link", { name: "Dachbau Beispiel KG" })).toBeVisible();
 
   await page.getByRole("link", { name: "Dachbau Beispiel KG" }).click();
-  await page.getByPlaceholder("Bezeichnung, z. B. Landingpage Keller").fill(`E2E ${unique}`);
+  await page.getByLabel("Name der Landingpage").fill(`E2E ${unique}`);
   await page.getByRole("button", { name: "Schlüssel erzeugen" }).click();
   const notice = page.getByRole("status").filter({ hasText: "nur dieses eine Mal" });
   await expect(notice).toBeVisible();
@@ -117,14 +121,19 @@ test("admin sees all clients, creates a key and receives a lead with it", async 
   await expect(page.getByText(`Dach ${unique}`)).toBeVisible();
   await expect(page.getByText(leadName)).toBeVisible();
 
+  // Instant filters: ticking "Test-Leads zeigen" applies without a submit button.
+  await page.getByLabel("Test-Leads zeigen").check();
+  await expect(page).toHaveURL(/tests=1/);
+
   // Revoke the key; it must stop working.
   await page.goto("/admin");
   await page.getByRole("link", { name: "Dachbau Beispiel KG" }).click();
   await page
     .getByRole("listitem")
     .filter({ hasText: `E2E ${unique}` })
-    .getByRole("button", { name: "Widerrufen" })
+    .getByRole("button", { name: "Sperren" })
     .click();
-  await expect(page.getByRole("listitem").filter({ hasText: `E2E ${unique}` })).toContainText("widerrufen");
+  await page.getByText(/Gesperrte Schlüssel/).click();
+  await expect(page.getByRole("listitem").filter({ hasText: `E2E ${unique}` })).toContainText("gesperrt");
   expect((await postLead(request, key, { phone: "089 5550001" })).status()).toBe(401);
 });

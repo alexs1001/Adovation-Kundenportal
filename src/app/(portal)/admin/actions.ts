@@ -7,6 +7,7 @@ import { generateApiKey } from "@/lib/api-keys";
 import { requireAdmin } from "@/lib/auth";
 import { publicEnv } from "@/lib/env";
 import { fieldConfigSchema } from "@/lib/field-config";
+import { inviteErrorResult } from "@/lib/invite-errors";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -43,7 +44,7 @@ const clientSchema = z.object({
       try {
         return JSON.parse(v || "[]") as unknown;
       } catch {
-        ctx.addIssue({ code: "custom", message: "Zusatzfelder konnten nicht gelesen werden" });
+        ctx.addIssue({ code: "custom", message: "Formularfelder konnten nicht gelesen werden" });
         return z.NEVER;
       }
     })
@@ -65,7 +66,10 @@ function toFieldErrors(error: z.ZodError): Record<string, string> {
   const out: Record<string, string> = {};
   for (const issue of error.issues) {
     const key = String(issue.path[0] ?? "_");
-    out[key] ??= issue.message;
+    // Field config issues point at one row; say which one.
+    const row =
+      key === "field_config" && typeof issue.path[1] === "number" ? `Feld ${issue.path[1] + 1}: ` : "";
+    out[key] ??= row + issue.message;
   }
   return out;
 }
@@ -79,7 +83,7 @@ export async function createClientAction(_prev: FormState, formData: FormData): 
   const { data, error } = await supabase.from("clients").insert(parsed.data).select("id").single();
   if (error) {
     return error.code === "23505"
-      ? { fieldErrors: { slug: "Dieses Kürzel ist schon vergeben" } }
+      ? { fieldErrors: { slug: "Diese Kennung ist schon vergeben" } }
       : { error: "Kunde konnte nicht angelegt werden." };
   }
   revalidatePath("/admin");
@@ -97,7 +101,7 @@ export async function updateClientAction(_prev: FormState, formData: FormData): 
   const { error } = await supabase.from("clients").update(parsed.data).eq("id", id.data);
   if (error) {
     return error.code === "23505"
-      ? { fieldErrors: { slug: "Dieses Kürzel ist schon vergeben" } }
+      ? { fieldErrors: { slug: "Diese Kennung ist schon vergeben" } }
       : { error: "Änderungen konnten nicht gespeichert werden." };
   }
   revalidatePath(`/admin/clients/${id.data}`);
@@ -175,13 +179,12 @@ export async function inviteUserAction(_prev: FormState, formData: FormData): Pr
     data: { full_name },
   });
   if (error || !data.user) {
-    if (error?.code === "email_exists" || error?.status === 422) {
-      return { fieldErrors: { email: "Für diese Adresse gibt es schon einen Zugang." } };
-    }
+    const result = inviteErrorResult(error);
+    if ("field" in result) return { fieldErrors: { [result.field]: result.message } };
     console.error(
       JSON.stringify({ event: "invite_failed", code: error?.code ?? null, status: error?.status ?? null }),
     );
-    return { error: "Einladung konnte nicht gesendet werden." };
+    return { error: result.message };
   }
 
   const { error: profileError } = await admin.from("profiles").insert({

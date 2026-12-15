@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { NavLinks } from "@/components/nav-links";
 import { requireSession } from "@/lib/auth";
 
 // Every page here depends on the logged-in user, so there is no static shell to prerender.
@@ -11,8 +12,8 @@ export default async function PortalLayout({ children }: LayoutProps<"/">) {
 
   return (
     <div className="flex min-h-full flex-col">
-      <header className="sticky top-0 z-10 border-b border-zinc-100 bg-white/85 backdrop-blur">
-        <div className="mx-auto flex max-w-5xl items-center gap-4 px-4 py-3 sm:px-6">
+      <header className="sticky top-0 z-10 border-b border-zinc-200/60 bg-white/80 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-3 sm:gap-5 sm:px-6">
           <Link href="/" aria-label="Startseite" className="shrink-0">
             <Image
               src="/adovation-logo.png"
@@ -22,30 +23,21 @@ export default async function PortalLayout({ children }: LayoutProps<"/">) {
               className="h-auto w-24"
             />
           </Link>
-          <nav className="flex flex-1 items-center gap-1 text-sm">
-            <Link href="/leads" className="rounded-lg px-3 py-1.5 font-medium hover:bg-zinc-100">
-              Leads
-            </Link>
-            <Link href="/reports" className="rounded-lg px-3 py-1.5 font-medium hover:bg-zinc-100">
-              Auswertung
-            </Link>
-            {admin && (
-              <Link href="/admin" className="rounded-lg px-3 py-1.5 font-medium hover:bg-zinc-100">
-                Kunden
-              </Link>
-            )}
-          </nav>
+          <NavLinks admin={admin} />
           <form action="/auth/signout" method="post">
-            <button type="submit" className="text-muted rounded-lg px-3 py-1.5 text-sm hover:bg-zinc-100">
+            <button
+              type="submit"
+              className="text-muted rounded-full px-3 py-1.5 text-sm hover:bg-zinc-100 hover:text-zinc-900"
+            >
               Abmelden
             </button>
           </form>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 sm:py-8">{children}</main>
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 sm:py-10">{children}</main>
       <footer className="text-muted mx-auto w-full max-w-5xl px-4 pb-8 text-xs sm:px-6">
         Angemeldet als {session.email}
-        {session.clientName ? ` · ${session.clientName}` : admin ? " · Admin" : ""}
+        {session.clientName ? ` · ${session.clientName}` : admin ? " · Adovation (Admin)" : ""}
       </footer>
     </div>
   );

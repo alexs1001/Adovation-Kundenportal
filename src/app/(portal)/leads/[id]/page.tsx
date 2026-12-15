@@ -1,6 +1,6 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { StatusBadge } from "@/components/status-badge";
+import { BackLink, Card } from "@/components/ui";
 import { requireSession } from "@/lib/auth";
 import { parseFieldConfig } from "@/lib/field-config";
 import { formatCurrency, formatDateTime, telHref } from "@/lib/format";
@@ -38,27 +38,30 @@ export default async function LeadDetailPage({ params, searchParams }: PageProps
   const configured = fieldConfig.filter((f) => fields[f.key] !== undefined && fields[f.key] !== "");
   const extraKeys = Object.keys(fields).filter((k) => !fieldConfig.some((f) => f.key === k));
 
+  // Clients see the plain-language part; tracking details are for Adovation.
   const origin: [string, string | null][] = [
     ["Landingpage", lead.landing_page],
     ["Kampagne", lead.campaign],
-    ["Quelle / Medium", [lead.utm_source, lead.utm_medium].filter(Boolean).join(" / ") || null],
-    ["UTM-Kampagne", lead.utm_campaign],
-    ["Suchbegriff", lead.utm_term],
-    ["UTM-Content", lead.utm_content],
-    ["GCLID", lead.gclid],
+    ["Suchbegriff bei Google", lead.utm_term],
+    ...(admin
+      ? ([
+          ["Quelle / Medium", [lead.utm_source, lead.utm_medium].filter(Boolean).join(" / ") || null],
+          ["Anzeigen-Kampagne (UTM)", lead.utm_campaign],
+          ["Anzeigen-Variante (UTM)", lead.utm_content],
+          ["Google-Klick-ID (GCLID)", lead.gclid],
+        ] as [string, string | null][])
+      : []),
   ];
 
   const actorName = (actor: string | null, name: string | null | undefined) =>
     actor === null ? "System" : actor === session.userId ? "Sie" : (name ?? "Team");
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <div>
-        <Link href="/leads" className="text-muted text-sm hover:underline">
-          ← Alle Leads
-        </Link>
+        <BackLink href="/leads">Alle Leads</BackLink>
         <div className="mt-3 flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-semibold tracking-tight">{lead.name || "Ohne Namen"}</h1>
+          <h1 className="text-3xl font-semibold tracking-tight">{lead.name || "Ohne Namen"}</h1>
           <StatusBadge status={lead.status} />
           {lead.is_test && <span className="text-muted text-sm">(Test-Lead)</span>}
         </div>
@@ -81,7 +84,7 @@ export default async function LeadDetailPage({ params, searchParams }: PageProps
           {lead.email && (
             <a
               href={`mailto:${lead.email}`}
-              className="flex items-center justify-center truncate rounded-2xl border border-zinc-200 px-4 py-4 text-base font-medium"
+              className="flex items-center justify-center truncate rounded-2xl border border-zinc-200 bg-white px-4 py-4 text-base font-medium"
             >
               E-Mail: {lead.email}
             </a>
@@ -89,23 +92,23 @@ export default async function LeadDetailPage({ params, searchParams }: PageProps
         </div>
       )}
 
-      <section>
-        <h2 className="text-lg font-semibold">Status</h2>
-        {lead.status === "won" && lead.deal_value !== null && (
-          <p className="text-muted mt-1 text-sm">Auftragswert: {formatCurrency(Number(lead.deal_value))}</p>
-        )}
-        <div className="mt-3">
-          <StatusControls
-            leadId={lead.id}
-            status={lead.status}
-            dealValue={lead.deal_value !== null ? Number(lead.deal_value) : null}
-          />
-        </div>
-      </section>
+      <Card
+        title="Wie ist der Stand?"
+        description={
+          lead.status === "won" && lead.deal_value !== null
+            ? `Auftragswert: ${formatCurrency(Number(lead.deal_value))}`
+            : "Tippen Sie an, was zuletzt passiert ist. So behalten alle den Überblick."
+        }
+      >
+        <StatusControls
+          leadId={lead.id}
+          status={lead.status}
+          dealValue={lead.deal_value !== null ? Number(lead.deal_value) : null}
+        />
+      </Card>
 
-      <section>
-        <h2 className="text-lg font-semibold">Angaben</h2>
-        <dl className="mt-2 divide-y divide-zinc-100">
+      <Card title="Angaben aus dem Formular">
+        <dl className="-my-2.5 divide-y divide-zinc-100">
           <Row label="Name">{lead.name || "–"}</Row>
           <Row label="Telefonnummer">{lead.phone ? <a href={telHref(lead.phone)}>{lead.phone}</a> : "–"}</Row>
           <Row label="E-Mail">{lead.email ? <a href={`mailto:${lead.email}`}>{lead.email}</a> : "–"}</Row>
@@ -121,13 +124,10 @@ export default async function LeadDetailPage({ params, searchParams }: PageProps
             </Row>
           ))}
         </dl>
-      </section>
+      </Card>
 
-      <section>
-        <h2 className="text-lg font-semibold">Notizen und Verlauf</h2>
-        <div className="mt-3">
-          <NoteForm leadId={lead.id} />
-        </div>
+      <Card title="Notizen und Verlauf" description="Notizen sehen alle, die Zugang zu diesem Lead haben.">
+        <NoteForm leadId={lead.id} />
         <ol className="mt-6 space-y-4 border-l border-zinc-200 pl-4">
           {events.map((e) => (
             <li key={e.id} className="relative">
@@ -154,12 +154,11 @@ export default async function LeadDetailPage({ params, searchParams }: PageProps
             <p className="mt-0.5 text-sm">Lead eingegangen</p>
           </li>
         </ol>
-      </section>
+      </Card>
 
       {origin.some(([, v]) => v) && (
-        <section>
-          <h2 className="text-lg font-semibold">Herkunft</h2>
-          <dl className="mt-2 divide-y divide-zinc-100">
+        <Card title="Woher kam der Lead?">
+          <dl className="-my-2.5 divide-y divide-zinc-100">
             {origin
               .filter(([, v]) => v)
               .map(([label, value]) => (
@@ -168,12 +167,12 @@ export default async function LeadDetailPage({ params, searchParams }: PageProps
                 </Row>
               ))}
           </dl>
-        </section>
+        </Card>
       )}
 
       {admin && (
-        <section className="space-y-4 rounded-2xl border border-zinc-200 p-4">
-          <h2 className="text-sm font-semibold">Admin</h2>
+        <section className="space-y-4 rounded-3xl border border-dashed border-zinc-300 p-5 sm:p-6">
+          <h2 className="text-sm font-semibold">Verwaltung (nur für Adovation sichtbar)</h2>
           <form action={toggleTestLead}>
             <input type="hidden" name="leadId" value={lead.id} />
             <input type="hidden" name="isTest" value={lead.is_test ? "false" : "true"} />
