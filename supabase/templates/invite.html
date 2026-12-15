@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="de">
+  <body
+    style="
+      font-family:
+        -apple-system,
+        Segoe UI,
+        Helvetica,
+        Arial,
+        sans-serif;
+      color: #1d1d1f;
+      line-height: 1.5;
+    "
+  >
+    <p>Hallo,</p>
+    <p>
+      Sie wurden zum Adovation Kundenportal eingeladen. Dort sehen Sie alle Anfragen Ihrer Landingpages und
+      können den Bearbeitungsstand festhalten.
+    </p>
+    <p>
+      <a
+        href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=invite"
+        style="
+          display: inline-block;
+          background: #1d1d1f;
+          color: #ffffff;
+          padding: 12px 20px;
+          border-radius: 10px;
+          text-decoration: none;
+        "
+        >Einladung annehmen</a
+      >
+    </p>
+    <p style="color: #6e6e73; font-size: 14px">
+      Zukünftig melden Sie sich einfach mit Ihrer E-Mail-Adresse an und erhalten jedes Mal einen Anmeldelink.
+      Ein Passwort brauchen Sie nicht.
+    </p>
+    <p>Viele Grüße<br />Adovation</p>
+  </body>
+</html>

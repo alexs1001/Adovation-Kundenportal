@@ -1,0 +1,130 @@
+import { expect, test } from "@playwright/test";
+import { login, postLead, SEED } from "./helpers";
+
+const unique = Date.now().toString(36);
+const leadName = `E2E Kunde ${unique}`;
+
+test.describe.configure({ mode: "serial" });
+
+test("lead API: rejects bad keys, validates, accepts and deduplicates", async ({ request }) => {
+  const body = {
+    name: leadName,
+    phone: "0170 5550000",
+    email: `e2e-${unique}@example.de`,
+    postal_code: "63128",
+    fields: {
+      gebaeudetyp: "Einfamilienhaus",
+      eigentum: "Eigentümer",
+      problem: "Feuchter Keller",
+      unbekannt: "x",
+    },
+    meta: {
+      landing_page: "https://lp.example/keller",
+      campaign: "e2e",
+      gclid: `gclid-${unique}`,
+      external_id: unique,
+    },
+    website: "",
+  };
+
+  expect((await postLead(request, null, body)).status()).toBe(401);
+  expect((await postLead(request, "adv_live_" + "x".repeat(43), body)).status()).toBe(401);
+
+  const invalid = await postLead(request, SEED.keyA, { name: "Ohne Kontakt" });
+  expect(invalid.status()).toBe(422);
+
+  const created = await postLead(request, SEED.keyA, body);
+  expect(created.status()).toBe(201);
+  const { id } = (await created.json()) as { id: string };
+  expect(id).toMatch(/^[0-9a-f-]{36}$/);
+
+  const again = await postLead(request, SEED.keyA, body);
+  expect(again.status()).toBe(200);
+  expect(await again.json()).toEqual({ id, duplicate: true });
+});
+
+test("redirects logged-out visitors to the login page", async ({ page }) => {
+  await page.goto("/leads");
+  await expect(page).toHaveURL(/\/login/);
+});
+
+test("client A sees and works on own leads only", async ({ page }) => {
+  await login(page, SEED.clientA);
+  await expect(page).toHaveURL(/\/leads$/);
+  await expect(page.getByRole("heading", { name: "Leads" })).toBeVisible();
+
+  // Own new lead is listed, client B's lead and test leads are not.
+  await expect(page.getByText(leadName)).toBeVisible();
+  await expect(page.getByText("Sabine Dach")).toHaveCount(0);
+  await expect(page.getByText("(Test)")).toHaveCount(0);
+
+  await page.getByText(leadName).click();
+  await expect(page.getByRole("heading", { name: leadName })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Anrufen: 0170 5550000/ })).toHaveAttribute(
+    "href",
+    "tel:01705550000",
+  );
+  await expect(page.getByText("Feuchter Keller", { exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Kontaktiert", exact: true }).click();
+  await expect(page.getByText("Status: Neu → Kontaktiert")).toBeVisible();
+
+  await page.getByPlaceholder(/Notiz hinzufügen/).fill("Rückruf vereinbart");
+  await page.getByRole("button", { name: "Notiz speichern" }).click();
+  await expect(page.getByText("Rückruf vereinbart")).toBeVisible();
+
+  await page.getByRole("button", { name: "Auftrag", exact: true }).click();
+  await page.getByLabel("Auftragswert (€, netto)").fill("12500");
+  await page.getByRole("button", { name: "Als Auftrag speichern" }).click();
+  await expect(page.getByText(/Auftragswert: 12\.500,00/)).toBeVisible();
+
+  // Direct access to another client's lead shows "not found" (the HTTP status is
+  // 200 because the page shell is streamed before the lookup finishes).
+  await page.goto(`/leads/${SEED.leadOfB}`);
+  await expect(page.getByRole("heading", { name: "Nicht gefunden" })).toBeVisible();
+  await expect(page.getByText("Sabine Dach")).toHaveCount(0);
+
+  // Admin pages are not reachable.
+  await page.goto("/admin");
+  await expect(page).toHaveURL(/\/leads$/);
+});
+
+test("admin sees all clients, creates a key and receives a lead with it", async ({ page, request }) => {
+  await login(page, SEED.admin);
+  await expect(page).toHaveURL(/\/admin$/);
+  await expect(page.getByRole("link", { name: "Abdichtung Muster GmbH" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Dachbau Beispiel KG" })).toBeVisible();
+
+  await page.getByRole("link", { name: "Dachbau Beispiel KG" }).click();
+  await page.getByPlaceholder("Bezeichnung, z. B. Landingpage Keller").fill(`E2E ${unique}`);
+  await page.getByRole("button", { name: "Schlüssel erzeugen" }).click();
+  const notice = page.getByRole("status").filter({ hasText: "nur dieses eine Mal" });
+  await expect(notice).toBeVisible();
+  const key = (await notice
+    .locator("code", { hasText: /^adv_live_/ })
+    .first()
+    .textContent())!.trim();
+  expect(key).toMatch(/^adv_live_[A-Za-z0-9_-]{43}$/);
+
+  const res = await postLead(request, key, {
+    name: `Dach ${unique}`,
+    phone: "089 5550000",
+    fields: { dachart: "Flachdach" },
+  });
+  expect(res.status()).toBe(201);
+
+  await page.goto("/leads?status=all");
+  await expect(page.getByText(`Dach ${unique}`)).toBeVisible();
+  await expect(page.getByText(leadName)).toBeVisible();
+
+  // Revoke the key; it must stop working.
+  await page.goto("/admin");
+  await page.getByRole("link", { name: "Dachbau Beispiel KG" }).click();
+  await page
+    .getByRole("listitem")
+    .filter({ hasText: `E2E ${unique}` })
+    .getByRole("button", { name: "Widerrufen" })
+    .click();
+  await expect(page.getByRole("listitem").filter({ hasText: `E2E ${unique}` })).toContainText("widerrufen");
+  expect((await postLead(request, key, { phone: "089 5550001" })).status()).toBe(401);
+});

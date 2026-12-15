@@ -1,0 +1,423 @@
+# Adovation Kundenportal – Projektkonzept
+
+> Dieses Dokument ist die Grundlage für die Arbeit an diesem Repo. Lies es vollständig, bevor du Code schreibst.
+> Sprache der Oberfläche und der E-Mails: **Deutsch**. Code, Variablen, Commits, Kommentare: **Englisch**.
+
+@AGENTS.md
+
+---
+
+## 1. Worum es geht
+
+**Adovation** (Inhaber: Alexander Schmidt, Partner: Oscar) betreibt Google-Ads-Kampagnen und baut Landingpages für Handwerks- und Baubetriebe. Die Kunden zahlen teils auf Provisionsbasis. Bisher laufen Leads als Benachrichtigungsmail in ein Gmail-Postfach und werden dort von Hand an den Kunden weitergeleitet. Das ist langsam, fehleranfällig und gibt den Kunden keinen Überblick.
+
+**Ziel dieses Projekts:** Ein Kundenportal, in dem
+
+1. jede Kunden-Landingpage ihre Leads **automatisch** an eine zentrale Stelle schickt,
+2. jeder Kunde sich einloggt und **nur seine eigenen Leads** sieht und bearbeitet,
+3. Alex und Oscar als Admins **alle Kunden und Leads** sehen und Kunden verwalten,
+4. Adovation daraus ablesen kann, **welche Anzeige zu welchem Lead und welchem Auftrag** geführt hat.
+
+Das Portal ersetzt den manuellen Gmail-Weiterleitungs-Workflow und wird später die Datengrundlage für Reporting und den Rückkanal zu Google Ads (Offline-Conversions).
+
+### Nicht-Ziele (vorerst)
+
+- Kein Abrechnungs-/Rechnungssystem
+- Kein Chat, kein Ticketsystem
+- Keine Anzeigenverwaltung (das läuft in Google Ads)
+- Kein Landingpage-Baukasten: Landingpages sind eigene, selbst gecodete Next.js-Projekte, getrennt von diesem Repo
+
+---
+
+## 2. Beteiligte und Rollen
+
+| Rolle                  | Wer                         | Darf                                                                             |
+| ---------------------- | --------------------------- | -------------------------------------------------------------------------------- |
+| `admin`                | Alex, Oscar                 | Alles: Kunden anlegen, API-Schlüssel erzeugen, alle Leads sehen, Nutzer einladen |
+| `client`               | Mitarbeiter eines Kunden    | Nur Leads des eigenen Kunden sehen, Status ändern, Notizen schreiben             |
+| Landingpage (Maschine) | pro Kunde ein API-Schlüssel | Nur Leads für den eigenen Kunden **einliefern**, nichts lesen                    |
+
+Erster realer Kunde (Pilot): **Abdichtungsspezialisten** (Abdichtung/Bautenschutz). Dessen neue Landingpage wird als Erstes angebunden. Aktuelle Lead-Felder dort: Name, Telefonnummer, E-Mail, Postleitzahl, Gebäudetyp, Eigentumsverhältnis (z. B. Eigentümer), Problem, Auftreten des Problems, Kostenübernahme.
+
+---
+
+## 3. Architektur
+
+```
+Besucher → Landingpage (Next.js, Vercel)
+             └─ Server-Route /api/lead  (hält den Kunden-API-Schlüssel)
+                  └─ POST https://portal.adovation.de/api/leads   [Bearer <Kundenschlüssel>]
+                        ├─ Schlüssel prüfen → client_id bestimmen
+                        ├─ Eingabe validieren (zod), Spam prüfen
+                        ├─ Lead in Supabase (Postgres) speichern
+                        └─ Benachrichtigungsmail an Kunden (Resend)
+
+Kunde / Admin → Portal (Next.js, Vercel) → Supabase Auth + Row Level Security
+```
+
+**Stack (festgelegt):**
+
+- Next.js (App Router) + TypeScript (strict) + Tailwind CSS
+- Supabase: Postgres, Auth (E-Mail-Magic-Link), Row Level Security
+- Resend für E-Mails
+- Vercel fürs Hosting, GitHub fürs Repo
+- zod für Validierung
+- Region der Supabase-Datenbank: **EU (Frankfurt)**
+
+**Grundregel:** Der Browser des Besuchers oder Kunden bekommt niemals einen geheimen Schlüssel zu sehen. Die Landingpage spricht ausschließlich über ihre eigene Server-Route mit dem Portal und hat keinen Datenbankzugriff.
+
+---
+
+## 4. Datenmodell (Supabase / Postgres)
+
+Alle Tabellen mit RLS aktiviert. Migrationen als SQL-Dateien unter `supabase/migrations/`, nie von Hand im Dashboard ändern.
+
+Maßgeblich ist der Stand in `supabase/migrations/`. Die Übersicht unten ist die Kurzfassung; Ergänzungen gegenüber dem ursprünglichen Konzept stehen in Abschnitt 13.
+
+```sql
+-- Kunden
+create table clients (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  slug text unique not null,
+  notification_emails text[] not null default '{}',   -- Empfänger der Lead-Mails
+  field_config jsonb not null default '[]',            -- welche Zusatzfelder der Kunde hat (Label, Typ, Pflicht)
+  active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+
+-- Schlüssel der Landingpages (nur Hash speichern!)
+create table api_keys (
+  id uuid primary key default gen_random_uuid(),
+  client_id uuid not null references clients(id) on delete cascade,
+  key_hash text unique not null,        -- SHA-256 des Schlüssels
+  key_prefix text not null,             -- erste 8 Zeichen, zur Anzeige
+  label text,                           -- z. B. "Landingpage Keller"
+  created_at timestamptz not null default now(),
+  revoked_at timestamptz
+);
+
+-- Portal-Nutzer
+create table profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  role text not null check (role in ('admin','client')),
+  client_id uuid references clients(id),                -- Pflicht bei role='client'
+  full_name text,
+  created_at timestamptz not null default now(),
+  check ((role = 'admin') or (client_id is not null))
+);
+
+-- Leads
+create table leads (
+  id uuid primary key default gen_random_uuid(),
+  client_id uuid not null references clients(id),
+  created_at timestamptz not null default now(),
+  name text,
+  phone text,
+  email text,
+  postal_code text,
+  fields jsonb not null default '{}',                   -- kundenspezifische Felder (gebaeudetyp, eigentum, problem, ...)
+  status text not null default 'new'
+    check (status in ('new','contacted','appointment','won','lost','invalid')),
+  deal_value numeric(12,2),                             -- Auftragswert bei 'won' (für Provision)
+  closed_at timestamptz,
+  -- Herkunft
+  landing_page text,
+  campaign text,
+  utm_source text, utm_medium text, utm_campaign text, utm_term text, utm_content text,
+  gclid text,                                           -- für spätere Offline-Conversion-Importe
+  external_id text,                                     -- optional, zur Duplikat-Erkennung
+  is_test boolean not null default false,
+  unique (client_id, external_id)
+);
+create index on leads (client_id, created_at desc);
+create index on leads (client_id, status);
+
+-- Verlauf: Statuswechsel und Notizen
+create table lead_events (
+  id uuid primary key default gen_random_uuid(),
+  lead_id uuid not null references leads(id) on delete cascade,
+  type text not null check (type in ('status_change','note','email_sent','reminder_sent')),
+  from_status text, to_status text,
+  note text,
+  actor uuid references profiles(id),                   -- null = System
+  created_at timestamptz not null default now()
+);
+```
+
+### Row Level Security
+
+Hilfsfunktionen `is_admin()` und `current_client_id()` (security definer, lesen aus `profiles`), darauf aufbauend:
+
+- `leads`: `select`/`update` erlaubt, wenn `is_admin()` **oder** `client_id = current_client_id()`. Kein `insert`/`delete` für normale Nutzer (Einlieferung läuft über die API-Route mit Service-Role-Key).
+- `lead_events`: lesen/schreiben nur, wenn der zugehörige Lead sichtbar ist.
+- `clients`, `api_keys`: nur Admins; Kunden dürfen ihren eigenen `clients`-Eintrag lesen. `api_keys` nie für Kunden lesbar.
+- `profiles`: eigener Eintrag lesbar, Admins alle.
+- Kunden dürfen an Leads **nur** `status`, `deal_value`, `closed_at` ändern (per Trigger oder über Server Actions erzwingen), nicht Kontaktdaten oder Herkunft.
+
+**Pflicht:** Zu den RLS-Regeln gehören Tests (siehe Abschnitt 9), die beweisen, dass Kunde A keine Leads von Kunde B lesen oder ändern kann.
+
+---
+
+## 5. Lead-Einlieferung (API)
+
+`POST /api/leads`
+
+```
+Authorization: Bearer <api-key>
+Content-Type: application/json
+
+{
+  "name": "Max Muster",
+  "phone": "0170 1234567",
+  "email": "max@example.de",
+  "postal_code": "63128",
+  "fields": { "gebaeudetyp": "Einfamilienhaus", "eigentum": "Eigentümer", "problem": "Feuchter Keller" },
+  "meta": {
+    "landing_page": "https://…", "campaign": "abdichtung-keller",
+    "utm_source": "google", "utm_medium": "cpc", "utm_campaign": "…", "utm_term": "…",
+    "gclid": "…", "external_id": "optional-uuid"
+  },
+  "website": ""          // Honeypot: muss leer sein
+}
+```
+
+Ablauf in der Route:
+
+1. Bearer-Schlüssel hashen (SHA-256), in `api_keys` suchen (nicht widerrufen, Kunde aktiv) → `client_id`. Sonst `401`.
+2. Mit zod validieren. Pflicht: mindestens `phone` **oder** `email`. Zusatzfelder gegen `field_config` des Kunden prüfen (unbekannte Felder verwerfen). Sonst `422` mit klaren Fehlern.
+3. Spamschutz: Honeypot, Rate-Limit pro Schlüssel und IP, Längenlimits, Body-Größe begrenzen. Verdächtige Leads mit `status='invalid'` speichern statt wegzuwerfen, aber keine Mail senden.
+4. Duplikate: gleiche `external_id` → bestehenden Lead zurückgeben (idempotent).
+5. Lead speichern (Service-Role-Client, nur serverseitig).
+6. Benachrichtigungsmail an `notification_emails` senden (Format siehe Abschnitt 7). Schlägt der Mailversand fehl, bleibt der Lead gespeichert; Fehler loggen und Admin per Mail warnen.
+7. Antwort `201 { "id": "…" }`.
+
+Test-Leads (Name erkennbar als Test, z. B. "Test") bekommen `is_test=true`, werden im Portal ausgeblendet und lösen keine Kundenmail aus. Admin kann sie ein-/ausblenden.
+
+**Schlüssel:** Format `adv_live_<32 zufällige Bytes base64url>`. Der Klartext wird **nur einmal** beim Erzeugen angezeigt, danach nur der Hash. Widerrufen = `revoked_at` setzen.
+
+**Landingpage-Seite:** Im Ordner `docs/landingpage-snippet/` liegt ein kopierbares Beispiel (`app/api/lead/route.ts` + Formular-Handler), das Formulardaten und UTM/gclid einsammelt und an das Portal weiterleitet. Die Danke-Seite erscheint erst nach erfolgreicher Antwort vom Portal. Schlägt der Aufruf fehl, schickt die Landingpage eine Notfall-Mail an Adovation, damit nie ein Lead verloren geht.
+
+---
+
+## 6. Portal-Oberfläche
+
+Stil: minimalistisch, hell, Apple-nah (viel Weißraum, klare Typografie, dezente Akzentfarbe). Mobile zuerst, denn Handwerker schauen am Handy nach. Das offizielle Adovation-Logo (Wortmarke „adovation." mit Balken und „PERFORMANCE MARKETING") kommt als Datei in `public/` und wird als Branding verwendet, transparenter Hintergrund. Das Logo wird nicht nachgebaut.
+
+### Kunden-Ansicht
+
+- **Login:** E-Mail-Magic-Link, kein Passwort.
+- **Lead-Liste:** neueste zuerst, Filter nach Status und Zeitraum, Suche nach Name/Telefon/PLZ. Neue Leads deutlich markiert.
+- **Lead-Detail:** alle Angaben, Telefonnummer und E-Mail als Tipp-Links (`tel:`, `mailto:`), Statuswechsel mit einem Tipp, Notizen, Verlauf. Bei Status „Auftrag" Auftragswert eintragen.
+- **Kleine Kennzahlen oben:** neue Leads, Leads diesen Monat, Anteil kontaktiert, gewonnene Aufträge.
+
+### Admin-Ansicht
+
+- Alle Leads über alle Kunden, filterbar nach Kunde.
+- Kunden anlegen und bearbeiten (Name, Empfänger-Mails, Zusatzfelder).
+- API-Schlüssel erzeugen und widerrufen.
+- Nutzer einladen und einem Kunden zuordnen.
+- Kennzahlen je Kunde (Leads, Kontaktquote, Aufträge, Auftragswert).
+
+---
+
+## 7. E-Mails (Resend)
+
+Absender: `leads@adovation.de` (Domain bei Resend verifizieren: SPF, DKIM, DMARC).
+
+**Neuer Lead** – Betreff: `Neuer Lead über das Adovation-System`. Inhalt, in dieser Form (das ist das bestehende Format, die Kunden kennen es):
+
+```
+Hallo,
+
+es ist ein neuer Lead über das Adovation-System eingegangen.
+
+Lead-Details:
+Name: …
+Telefonnummer: …
+E-Mail: …
+Postleitzahl: …
+<weitere Felder des Kunden, z. B. Gebäudetyp, Eigentumsverhältnis, Problem, Auftreten des Problems, Kostenübernahme>
+
+Bitte nehmen Sie zeitnah Kontakt mit dem Interessenten auf.
+[Button: Lead im Portal öffnen]
+
+Viele Grüße
+Adovation Lead System
+```
+
+Felder, die der Lead nicht hat, werden weggelassen. Die Kundenempfänger dürfen nie sehen, wer sonst noch in Kopie ist; interne Kopien an Adovation gehen als **BCC** (Adresse über Umgebungsvariable `ADMIN_BCC_EMAIL`).
+
+**Erinnerungen (Phase 2):**
+
+- Ist der Lead ein Eigentümer: ca. 1 Stunde nach Eingang eine Erinnerung, falls noch `new`.
+- 24 Stunden nach Eingang: Nachfrage, ob der Lead kontaktiert wurde, falls noch `new`.
+- Umsetzung über Vercel Cron, Ergebnis als `lead_events` (`reminder_sent`) protokollieren.
+
+---
+
+## 8. Sicherheit und Datenschutz
+
+- **DSGVO:** Adovation verarbeitet Leaddaten im Auftrag der Kunden. Das Repo enthält Vorlagen/Hinweise: Auftragsverarbeitungsvertrag je Kunde (Text kommt von Alex, nicht erfinden), Datenschutzhinweis auf der Landingpage, EU-Region für Supabase und Resend, Löschkonzept (siehe unten).
+- **Löschkonzept:** Admin kann Leads eines Kunden vollständig löschen. Optional automatische Löschung nach X Monaten (Wert konfigurierbar, Standard noch offen, siehe Abschnitt 11).
+- **Secrets** nur in Umgebungsvariablen, nie im Repo, nie im Chat. `.env.local` ist in `.gitignore`. `.env.example` mit leeren Werten wird mitgepflegt.
+- **Service-Role-Key** nur in Server-Code (`server-only`-Import), nie in Client-Bundles.
+- **Eingaben** immer serverseitig validieren und ausgeben-escapen (auch in E-Mails).
+- **Rate-Limiting** auf `/api/leads` und Login.
+- **Logs** enthalten keine Kontaktdaten im Klartext.
+- Admin-Konten mit Zwei-Faktor-Authentifizierung, sobald Supabase es im gewählten Tarif anbietet.
+
+Umgebungsvariablen (alle in Vercel setzen):
+
+```
+NEXT_PUBLIC_SUPABASE_URL=
+NEXT_PUBLIC_SUPABASE_ANON_KEY=
+SUPABASE_SERVICE_ROLE_KEY=      # nur Server
+RESEND_API_KEY=                 # nur Server
+ADMIN_BCC_EMAIL=
+NEXT_PUBLIC_APP_URL=            # z. B. https://portal.adovation.de
+CRON_SECRET=                    # schützt Cron-Routen
+```
+
+---
+
+## 9. Qualität und Tests
+
+- TypeScript strict, ESLint, Prettier.
+- **Pflichttests (Vitest):** API-Route (gültiger/ungültiger Schlüssel, Validierung, Duplikat, Honeypot), Hash-Funktion, Mail-Template (fehlende Felder werden ausgelassen).
+- **RLS-Tests:** gegen eine lokale Supabase-Instanz (`supabase start`) – Kunde A sieht und ändert keine Leads von Kunde B, `api_keys` ist für Kunden unlesbar, Admin sieht alles.
+- Ein Testlauf (`npm test`) muss vor jedem Deploy grün sein; GitHub Action führt Lint, Typecheck und Tests aus.
+- Seed-Skript mit zwei Fake-Kunden und Beispiel-Leads für die lokale Entwicklung.
+
+---
+
+## 10. Umsetzungsplan
+
+Arbeite in dieser Reihenfolge. Nach jeder Phase lauffähigen Stand liefern, kurz zusammenfassen, was fertig ist, und auf Rückmeldung warten, bevor die nächste Phase beginnt.
+
+**Phase 0 – Grundlage** ✅ (Stand siehe Abschnitt 13)
+
+1. Next.js-Projekt (TypeScript, Tailwind, App Router) anlegen, ESLint/Prettier, `.env.example`, README mit Setup.
+2. Supabase-Projekt anbinden (lokal per Supabase CLI), Migrationen für alle Tabellen aus Abschnitt 4, RLS-Policies, Seed-Skript.
+3. RLS-Tests schreiben und grün bekommen.
+
+**Phase 1 – MVP (Ziel: Pilotkunde produktiv)** ✅ bis auf 10 (Stand siehe Abschnitt 13)
+
+4. Auth: Magic-Link-Login, `profiles`, Middleware, Rollen-Weiche (Admin / Kunde).
+5. `POST /api/leads` komplett nach Abschnitt 5, mit Tests.
+6. Benachrichtigungsmail über Resend im Format aus Abschnitt 7.
+7. Kunden-Ansicht: Lead-Liste, Detail, Statuswechsel, Notizen, Verlauf.
+8. Admin-Ansicht: Kunden anlegen, Zusatzfelder, API-Schlüssel erzeugen/widerrufen, Nutzer einladen.
+9. Landingpage-Snippet in `docs/landingpage-snippet/` und eine Anleitung „Neuen Kunden anbinden" in `docs/onboarding-neuer-kunde.md`.
+10. Deployment auf Vercel (Domain `portal.adovation.de`), Produktions-Umgebungsvariablen dokumentieren, Testlead von der echten Landingpage durchspielen.
+
+**Phase 2 – Komfort**
+
+11. Erinnerungsmails (Eigentümer nach 1 h, allgemein nach 24 h) per Vercel Cron.
+12. Statuswechsel direkt aus der Benachrichtigungsmail (signierte Einmal-Links, z. B. „Kontaktiert", „Termin", „Kein Interesse").
+13. Kennzahlen-Dashboard je Kunde und für Admins.
+14. CSV-Export.
+
+**Phase 3 – Auswertung und Rückkanal**
+
+15. Auswertung nach Kampagne/Suchbegriff: Leads, Kontaktquote, Aufträge, Auftragswert.
+16. Export der gewonnenen Leads mit `gclid` und Auftragswert als Datei für den Offline-Conversion-Import in Google Ads.
+17. Optionaler Perspective-Webhook-Eingang (`/api/leads/perspective`), falls bestehende Funnels angebunden werden sollen.
+
+---
+
+## 11. Offene Entscheidungen (nicht raten – bei Bedarf nachfragen)
+
+1. **Aufbewahrungsfrist** für Leads (Monate) und ob automatisch gelöscht wird.
+2. **Provisionsmodell:** Soll das Portal Provisionen berechnen oder nur den Auftragswert festhalten? (Vorerst nur festhalten.)
+3. **Wer pflegt den Status?** Annahme: die Kunden. Falls das nicht klappt, kann Adovation per Telefon nachfassen und Status selbst setzen.
+4. **Domain:** `portal.adovation.de` wird angenommen, muss von Alex in DNS/Vercel bestätigt werden.
+5. **Tarife:** Vercel Hobby ist für geschäftliche Nutzung nicht erlaubt, produktiv ist Vercel Pro nötig. Supabase Free pausiert inaktive Projekte, produktiv ist Supabase Pro nötig. Beides muss Alex vor dem Livegang buchen. **Entschieden 2026-12-15:** Während der privaten Testphase (keine Kunden, keine echten Leads) laufen Free bzw. Hobby; Wechsel auf Pro vor dem ersten echten Kunden.
+
+---
+
+## 12. Arbeitsweise für Claude Code
+
+- Beginne mit Phase 0. Plane kurz, was du anlegst, dann arbeite es ab.
+- Frag **nie** nach Passwörtern oder API-Schlüsseln im Chat. Zugangsdaten setzt Alex selbst in `.env.local` bzw. in Vercel. Wenn etwas fehlt, nenne die Variable und wo sie herkommt.
+- Keine Änderungen an Produktionsdaten, Produktions-Umgebungsvariablen oder DNS ohne ausdrückliche Zustimmung.
+- Kleine, nachvollziehbare Commits mit englischen Nachrichten (`feat:`, `fix:`, `chore:`).
+- Entscheidungen, die diese Datei nicht abdeckt und die schwer rückgängig zu machen sind (Datenmodell, Auth, Kosten), vorher kurz vorschlagen statt einfach umsetzen.
+- Halte dieses Dokument aktuell: Wenn sich Architektur oder Datenmodell ändern, `CLAUDE.md` im selben Commit anpassen.
+- Fertig heißt: läuft lokal, Tests grün, Lint und Typecheck sauber, kurze Notiz in der README.
+
+---
+
+## 13. Umsetzungsstand und Entscheidungen
+
+### Phase 0 (erledigt)
+
+**Projektstruktur**
+
+```
+src/app/                    Next.js App Router (Platzhalter-Startseite)
+src/lib/env.ts              zod-Validierung der Umgebungsvariablen
+src/lib/supabase/server.ts  Supabase-Client als eingeloggter Nutzer (RLS greift)
+src/lib/supabase/browser.ts Supabase-Client für Client Components (nur Anon-Key)
+src/lib/supabase/admin.ts   Service-Role-Client (server-only, umgeht RLS)
+supabase/config.jsonc       Lokale Supabase-Konfiguration (CLI)
+supabase/migrations/        Schema + RLS
+supabase/seed.sql           Fake-Daten für lokal
+supabase/tests/             RLS-Tests (Vitest, direkt gegen Postgres)
+scripts/db/supabase-shim.sql  Nur für RLS-Tests ohne Docker (siehe README)
+.github/workflows/ci.yml    Lint, Format, Typecheck, Tests (mit lokaler Supabase), Build
+```
+
+**Ergänzungen am Datenmodell gegenüber Abschnitt 4** (alle rückgängig machbar, keine neuen Spalten):
+
+- Check-Constraints: `clients.slug` nur `a-z0-9` mit Bindestrichen, `field_config` muss ein JSON-Array sein, `leads.fields` ein JSON-Objekt, `deal_value >= 0`.
+- Zusätzliche Indizes auf Fremdschlüssel (`api_keys.client_id`, `profiles.client_id`, `lead_events(lead_id, created_at)`, `lead_events.actor`).
+- `lead_events.actor` mit `on delete set null`, damit das Löschen eines Nutzers den Verlauf nicht blockiert.
+- `field_config`-Format (Vorschlag, wird in Phase 1 mit zod festgezurrt): `[{ "key": "gebaeudetyp", "label": "Gebäudetyp", "type": "text" | "number", "required": false }]`.
+
+**RLS-Details** (`supabase/migrations/20261215000200_rls_policies.sql`):
+
+- `is_admin()` / `current_client_id()` als `security definer` mit leerem `search_path`; nur für `authenticated`/`service_role` ausführbar.
+- `anon` hat auf keine Tabelle Rechte.
+- Leads: Admin darf auch löschen (Löschkonzept). Einfügen nur per Service Role.
+- Kunden-Einschränkung auf `status`, `deal_value`, `closed_at` per Trigger `leads_enforce_client_update` (Fehlercode `42501`).
+- `lead_events`: Nutzer dürfen nur `status_change` und `note` anlegen, nur im eigenen Namen (`actor = auth.uid()`), nur für sichtbare Leads. Kein Update, Löschen nur durch Admins. `email_sent`/`reminder_sent` schreibt das System per Service Role.
+- `profiles`: Nutzer können ihre Rolle oder Kundenzuordnung nicht selbst ändern; Anlegen/Ändern nur durch Admins.
+- Selbstregistrierung ist in `supabase/config.jsonc` abgeschaltet (`enable_signup: false`); Nutzer kommen nur per Einladung. In der Produktion muss das im Supabase-Dashboard genauso eingestellt werden.
+
+**Branding:** Logo `public/adovation-logo.png` (transparent, 1063×226), Favicon `src/app/favicon.ico` und `src/app/apple-icon.png`, alle unverändert von www.adovation.de übernommen.
+
+### Phase 1 (erledigt bis auf Deployment)
+
+**Struktur**
+
+```
+src/proxy.ts                         Session-Refresh, Weiterleitung nicht Angemeldeter auf /login
+src/app/login, src/app/auth/*        Magic-Link-Login, /auth/confirm (token_hash), Abmelden
+src/app/(portal)/leads               Lead-Liste, Detail, Server Actions (Status, Notizen, Admin: Test/Löschen)
+src/app/(portal)/admin               Kunden, Zusatzfelder, API-Schlüssel, Zugänge, Leads eines Kunden löschen
+src/app/api/leads/route.ts           Lead-Einlieferung
+src/lib/leads/ingest.ts              Logik der Einlieferung, I/O über injizierte deps (testbar)
+src/lib/leads/ingest-deps.ts         Produktions-Verdrahtung (Supabase Service Role + Resend)
+src/lib/mail/                        Mail-Template, Resend-Versand, HTML-Escaping
+src/lib/field-config.ts              Format und Prüfung der Zusatzfelder
+src/lib/database.types.ts            DB-Typen (von Hand, Format wie supabase gen types)
+supabase/templates/                  Auth-Mails (Magic Link, Einladung) auf Deutsch
+e2e/                                 Playwright-Tests (laufen in der CI gegen lokale Supabase)
+docs/                                Landingpage-Snippet, Onboarding, Produktion
+```
+
+**Entscheidungen**
+
+- Migration `20261215000300_portal_functions.sql`: Tabelle `rate_limits` + `hit_rate_limit()` (Rate-Limit in Postgres, damit es auf Vercel über alle Instanzen gilt; nur Service Role), `set_lead_status()` (Status + Verlauf atomar, security invoker, RLS greift), `lead_stats()` (Kennzahlen, security invoker, ohne Test-Leads), neue Spalte `api_keys.last_used_at`.
+- `api_keys.key_prefix` speichert `adv_live_` plus die ersten 8 Zufallszeichen (die ersten 8 Zeichen allein wären bei allen Schlüsseln gleich).
+- Login-Links nutzen `token_hash` statt PKCE, damit sie auch funktionieren, wenn die Mail in einer anderen App geöffnet wird als der, in der der Link angefordert wurde. Unbekannte Adressen bekommen dieselbe Antwort wie bekannte. Rate-Limit: 10 Anfragen pro IP und 5 pro Adresse in 15 Minuten.
+- Lead-API: Duplikat (gleiche `external_id`) antwortet `200 { id, duplicate: true }`. Die Landingpage gibt die Besucher-IP im Header `X-Lead-Client-IP` weiter (für das Rate-Limit pro Besucher; die IP wird nur gehasht und nicht gespeichert). Weitere Antworten: `401`, `413` (> 32 KB), `415`, `422`, `429`.
+- Spam-Erkennung: Honeypot gefüllt, Link im Namen oder mehrere Links in Zusatzfeldern → `status = 'invalid'`, keine Mail. Test-Lead: Name beginnt mit „Test“ (z. B. „Test“, „test lead“, „TEST-123“).
+- Statusnamen im Portal: Neu, Kontaktiert, Termin, Auftrag, Kein Auftrag, Ungültig. Standardfilter der Liste: offene Leads (ohne „Kein Auftrag“ und „Ungültig“).
+- `closed_at` wird bei Auftrag/Kein Auftrag automatisch gesetzt und beim Wiederöffnen geleert; `deal_value` nur bei Auftrag.
+- Kunden sehen Zusatzfelder in der Reihenfolge der `field_config`. Unbekannte Felder werden schon bei der Einlieferung verworfen.
+- `cacheComponents` ist aktiv (Next-Standard). Alle Portal-Seiten hängen vom Nutzer ab, daher `export const instant = false` in `(portal)/layout.tsx`, `login/page.tsx` und `page.tsx`.
+- Optionale Variable `MAIL_FROM` (Standard `Adovation Lead System <leads@adovation.de>`).
+
+**Offen:** Schritt 10 (Deployment) braucht Alex' Konten und Entscheidungen, Anleitung in `docs/produktion.md`. Datenbank-Typen sind von Hand geschrieben, bei Gelegenheit mit `npx supabase gen types typescript --local` ersetzen.
