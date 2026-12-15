@@ -5,7 +5,11 @@ import { usePathname } from "next/navigation";
 
 export function NavLinks({ admin }: { admin: boolean }) {
   const pathname = usePathname();
-  const items = [...(admin ? [{ href: "/admin", label: "Kunden" }] : []), { href: "/leads", label: "Leads" }];
+  const items = [
+    ...(admin ? [{ href: "/admin", label: "Kunden" }] : []),
+    { href: "/leads", label: "Leads" },
+    { href: "/reports", label: "Auswertung" },
+  ];
   return (
     <nav className="flex flex-1 items-center gap-1 text-sm">
       {items.map((item) => {

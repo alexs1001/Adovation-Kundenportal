@@ -16,6 +16,8 @@ const serverSchema = z.object({
   ADMIN_BCC_EMAIL: z.email(),
   CRON_SECRET: z.string().min(16),
   MAIL_FROM: z.string().min(3).default("Adovation Lead System <leads@adovation.de>"),
+  /** Signs the status links in lead e-mails. Without it, mails go out without those links. */
+  MAIL_LINK_SECRET: z.string().min(32).optional(),
 });
 
 export type PublicEnv = z.infer<typeof publicSchema>;

@@ -199,8 +199,27 @@ export type Database = {
         Returns: boolean;
       };
       set_lead_status: {
-        Args: { p_lead_id: string; p_status: string; p_deal_value?: number | null };
+        Args: { p_lead_id: string; p_status: string; p_deal_value?: number | null; p_note?: string | null };
         Returns: undefined;
+      };
+      lead_report: {
+        Args: { p_client_id?: string | null; p_from?: string | null; p_to?: string | null };
+        Returns: {
+          client_id: string;
+          total: number;
+          invalid: number;
+          open_new: number;
+          contacted: number;
+          appointments: number;
+          won: number;
+          lost: number;
+          won_value: number;
+          avg_first_response_minutes: number | null;
+        }[];
+      };
+      lead_monthly: {
+        Args: { p_client_id?: string | null; p_months?: number };
+        Returns: { month: string; leads: number; won: number; won_value: number }[];
       };
       lead_stats: {
         Args: { p_client_id?: string | null };

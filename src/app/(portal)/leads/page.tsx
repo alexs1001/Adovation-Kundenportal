@@ -73,7 +73,16 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
         </div>
       ) : (
         <>
-          <p className="text-muted px-1 text-xs">{total === 1 ? "1 Lead" : `${total} Leads`}</p>
+          <div className="flex items-center justify-between gap-3 px-1">
+            <p className="text-muted text-xs">{total === 1 ? "1 Lead" : `${total} Leads`}</p>
+            <a
+              href={filterKey.replace(/^\/leads/, "/leads/export")}
+              download
+              className="text-accent text-xs font-medium hover:underline"
+            >
+              Als CSV herunterladen
+            </a>
+          </div>
           <ul className="divide-y divide-zinc-100 overflow-hidden rounded-3xl border border-zinc-200/70 bg-white">
             {leads.map((lead) => {
               const problem =

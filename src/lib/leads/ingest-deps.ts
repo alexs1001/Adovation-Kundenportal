@@ -1,6 +1,7 @@
 import "server-only";
 import { parseServerEnv, publicEnv } from "@/lib/env";
 import { sendMail } from "@/lib/mail/resend";
+import { actionLinksFor } from "@/lib/mail/action-links";
 import { renderLeadNotification } from "@/lib/mail/lead-notification";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { toIngestClient, type IngestDeps } from "./ingest";
@@ -71,7 +72,12 @@ export function createIngestDeps(): IngestDeps {
         throw new Error("Client has no notification e-mail addresses");
       }
       const env = mailConfig();
-      const mail = renderLeadNotification(lead, client.fieldConfig, publicEnv().NEXT_PUBLIC_APP_URL);
+      const appUrl = publicEnv().NEXT_PUBLIC_APP_URL;
+      const { MAIL_LINK_SECRET } = parseServerEnv(process.env, ["MAIL_LINK_SECRET"]);
+      const actions = MAIL_LINK_SECRET
+        ? actionLinksFor({ id: lead.id, status: "new" }, appUrl, MAIL_LINK_SECRET)
+        : [];
+      const mail = renderLeadNotification(lead, client.fieldConfig, appUrl, actions);
       await sendMail(
         {
           to: client.notificationEmails,

@@ -52,33 +52,66 @@ export type LeadListItem = Pick<
   | "fields"
 >;
 
+/** Applies the list filters to a leads query (shared by the list and the CSV export). */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- the builder type differs per select()
+function applyFilters<Q extends { not: any; eq: any; gte: any; or: any }>(
+  query: Q,
+  filters: LeadFilters,
+  opts: { admin: boolean },
+): Q {
+  let q = query;
+  if (filters.status === "open") q = q.not("status", "in", "(lost,invalid)");
+  else if (filters.status !== "all") q = q.eq("status", filters.status);
+
+  const since = periodStart(filters.period);
+  if (since) q = q.gte("created_at", since);
+
+  if (filters.q) q = q.or(searchFilter(filters.q));
+
+  // Test leads are hidden for clients; admins can show them.
+  if (!(opts.admin && filters.showTests)) q = q.eq("is_test", false);
+  if (opts.admin && filters.clientId) q = q.eq("client_id", filters.clientId);
+  return q;
+}
+
 export async function listLeads(filters: LeadFilters, opts: { admin: boolean }) {
   const supabase = await createClient();
   const from = (filters.page - 1) * PAGE_SIZE;
 
-  let query = supabase
-    .from("leads")
-    .select("id, client_id, created_at, name, phone, postal_code, status, is_test, campaign, fields", {
-      count: "exact",
-    })
-    .order("created_at", { ascending: false })
-    .range(from, from + PAGE_SIZE - 1);
-
-  if (filters.status === "open") query = query.not("status", "in", "(lost,invalid)");
-  else if (filters.status !== "all") query = query.eq("status", filters.status);
-
-  const since = periodStart(filters.period);
-  if (since) query = query.gte("created_at", since);
-
-  if (filters.q) query = query.or(searchFilter(filters.q));
-
-  // Test leads are hidden for clients; admins can show them.
-  if (!(opts.admin && filters.showTests)) query = query.eq("is_test", false);
-  if (opts.admin && filters.clientId) query = query.eq("client_id", filters.clientId);
+  const query = applyFilters(
+    supabase
+      .from("leads")
+      .select("id, client_id, created_at, name, phone, postal_code, status, is_test, campaign, fields", {
+        count: "exact",
+      })
+      .order("created_at", { ascending: false })
+      .range(from, from + PAGE_SIZE - 1),
+    filters,
+    opts,
+  );
 
   const { data, error, count } = await query;
   if (error) throw error;
   return { leads: data, total: count ?? 0 };
+}
+
+export const EXPORT_LIMIT = 5000;
+
+/** All leads matching the filters (up to EXPORT_LIMIT), with the client's field labels. */
+export async function exportLeads(filters: LeadFilters, opts: { admin: boolean }) {
+  const supabase = await createClient();
+  const query = applyFilters(
+    supabase
+      .from("leads")
+      .select("*, clients(name, field_config)")
+      .order("created_at", { ascending: false })
+      .limit(EXPORT_LIMIT),
+    filters,
+    opts,
+  );
+  const { data, error } = await query;
+  if (error) throw error;
+  return data;
 }
 
 export async function getLeadStats(clientId: string | null) {
