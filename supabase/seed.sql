@@ -1,0 +1,137 @@
+-- Local development seed data. Runs automatically on `supabase db reset`.
+-- Everything here is fake. Never run this against production.
+--
+-- Logins (magic link, see Inbucket/Mailpit at http://127.0.0.1:54324):
+--   admin@adovation.test        -> admin
+--   kunde-a@example.com         -> client "Abdichtung Muster GmbH"
+--   kunde-b@example.com         -> client "Dachbau Beispiel KG"
+
+-- ---------------------------------------------------------------------------
+-- Auth users (+ email identities so magic-link sign-in works locally)
+-- ---------------------------------------------------------------------------
+insert into auth.users (
+  instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+  confirmation_token, recovery_token, email_change_token_new, email_change
+)
+select
+  '00000000-0000-0000-0000-000000000000', u.id, 'authenticated', 'authenticated', u.email, '', now(),
+  '{"provider":"email","providers":["email"]}', '{}', now(), now(),
+  '', '', '', ''
+from (values
+  ('00000000-0000-4000-a000-000000000001'::uuid, 'admin@adovation.test'),
+  ('00000000-0000-4000-a000-0000000000a1'::uuid, 'kunde-a@example.com'),
+  ('00000000-0000-4000-a000-0000000000b1'::uuid, 'kunde-b@example.com')
+) as u(id, email);
+
+insert into auth.identities (id, user_id, provider_id, provider, identity_data, last_sign_in_at, created_at, updated_at)
+select gen_random_uuid(), u.id, u.id::text, 'email',
+       jsonb_build_object('sub', u.id::text, 'email', u.email, 'email_verified', true),
+       now(), now(), now()
+from auth.users u
+where u.id in (
+  '00000000-0000-4000-a000-000000000001',
+  '00000000-0000-4000-a000-0000000000a1',
+  '00000000-0000-4000-a000-0000000000b1'
+);
+
+-- ---------------------------------------------------------------------------
+-- Clients
+-- ---------------------------------------------------------------------------
+insert into public.clients (id, name, slug, notification_emails, field_config) values
+(
+  '10000000-0000-4000-a000-00000000000a',
+  'Abdichtung Muster GmbH',
+  'abdichtung-muster',
+  array['kunde-a@example.com'],
+  '[
+    {"key": "gebaeudetyp", "label": "Gebäudetyp", "type": "text", "required": false},
+    {"key": "eigentum", "label": "Eigentumsverhältnis", "type": "text", "required": false},
+    {"key": "problem", "label": "Problem", "type": "text", "required": false},
+    {"key": "auftreten", "label": "Auftreten des Problems", "type": "text", "required": false},
+    {"key": "kostenuebernahme", "label": "Kostenübernahme", "type": "text", "required": false}
+  ]'
+),
+(
+  '10000000-0000-4000-a000-00000000000b',
+  'Dachbau Beispiel KG',
+  'dachbau-beispiel',
+  array['kunde-b@example.com'],
+  '[
+    {"key": "dachart", "label": "Dachart", "type": "text", "required": false},
+    {"key": "dachflaeche", "label": "Dachfläche (m²)", "type": "number", "required": false}
+  ]'
+);
+
+-- ---------------------------------------------------------------------------
+-- Profiles
+-- ---------------------------------------------------------------------------
+insert into public.profiles (id, role, client_id, full_name) values
+  ('00000000-0000-4000-a000-000000000001', 'admin', null, 'Admin Lokal'),
+  ('00000000-0000-4000-a000-0000000000a1', 'client', '10000000-0000-4000-a000-00000000000a', 'Kunde A Mitarbeiter'),
+  ('00000000-0000-4000-a000-0000000000b1', 'client', '10000000-0000-4000-a000-00000000000b', 'Kunde B Mitarbeiter');
+
+-- ---------------------------------------------------------------------------
+-- API keys (hashes of fake keys, for display only; plain keys are not stored)
+--   adv_live_seedKeyClientA_do_not_use_in_production_
+--   adv_live_seedKeyClientB_do_not_use_in_production_
+-- ---------------------------------------------------------------------------
+insert into public.api_keys (client_id, key_hash, key_prefix, label) values
+  ('10000000-0000-4000-a000-00000000000a',
+   encode(sha256(convert_to('adv_live_seedKeyClientA_do_not_use_in_production_', 'UTF8')), 'hex'),
+   'adv_live', 'Landingpage Keller (Seed)'),
+  ('10000000-0000-4000-a000-00000000000b',
+   encode(sha256(convert_to('adv_live_seedKeyClientB_do_not_use_in_production_', 'UTF8')), 'hex'),
+   'adv_live', 'Landingpage Dach (Seed)');
+
+-- ---------------------------------------------------------------------------
+-- Leads
+-- ---------------------------------------------------------------------------
+insert into public.leads (
+  id, client_id, created_at, name, phone, email, postal_code, fields, status, deal_value, closed_at,
+  landing_page, campaign, utm_source, utm_medium, utm_campaign, utm_term, gclid, is_test
+) values
+  ('20000000-0000-4000-a000-0000000000a1', '10000000-0000-4000-a000-00000000000a', now() - interval '20 minutes',
+   'Max Muster', '0170 1234567', 'max@example.de', '63128',
+   '{"gebaeudetyp":"Einfamilienhaus","eigentum":"Eigentümer","problem":"Feuchter Keller","auftreten":"Seit einigen Monaten","kostenuebernahme":"Selbst"}',
+   'new', null, null, 'https://abdichtung-muster.example/keller', 'abdichtung-keller', 'google', 'cpc', 'Keller Abdichtung', 'keller abdichten', 'seed-gclid-a1', false),
+  ('20000000-0000-4000-a000-0000000000a2', '10000000-0000-4000-a000-00000000000a', now() - interval '2 days',
+   'Erika Beispiel', '06074 987654', null, '63303',
+   '{"gebaeudetyp":"Mehrfamilienhaus","eigentum":"Eigentümer","problem":"Nasse Wände","auftreten":"Nach Starkregen"}',
+   'contacted', null, null, 'https://abdichtung-muster.example/keller', 'abdichtung-keller', 'google', 'cpc', 'Keller Abdichtung', 'nasse wand', 'seed-gclid-a2', false),
+  ('20000000-0000-4000-a000-0000000000a3', '10000000-0000-4000-a000-00000000000a', now() - interval '9 days',
+   'Hans Probe', null, 'hans.probe@example.de', '60311',
+   '{"gebaeudetyp":"Reihenhaus","eigentum":"Mieter","problem":"Schimmel"}',
+   'appointment', null, null, 'https://abdichtung-muster.example/schimmel', 'abdichtung-schimmel', 'google', 'cpc', 'Schimmel', 'schimmel keller', null, false),
+  ('20000000-0000-4000-a000-0000000000a4', '10000000-0000-4000-a000-00000000000a', now() - interval '21 days',
+   'Petra Demo', '0151 2223334', 'petra@example.de', '64283',
+   '{"gebaeudetyp":"Einfamilienhaus","eigentum":"Eigentümer","problem":"Feuchter Keller","kostenuebernahme":"Versicherung"}',
+   'won', 12500.00, now() - interval '5 days', 'https://abdichtung-muster.example/keller', 'abdichtung-keller', 'google', 'cpc', 'Keller Abdichtung', 'kellerabdichtung kosten', 'seed-gclid-a4', false),
+  ('20000000-0000-4000-a000-0000000000a5', '10000000-0000-4000-a000-00000000000a', now() - interval '30 days',
+   'Klaus Fiktiv', '0160 5556667', null, '65428',
+   '{"problem":"Risse im Mauerwerk"}',
+   'lost', null, now() - interval '25 days', 'https://abdichtung-muster.example/keller', 'abdichtung-keller', 'google', 'cpc', 'Keller Abdichtung', null, null, false),
+  ('20000000-0000-4000-a000-0000000000a6', '10000000-0000-4000-a000-00000000000a', now() - interval '1 hour',
+   'Test', '0000 000000', 'test@adovation.test', '00000',
+   '{}', 'new', null, null, 'https://abdichtung-muster.example/keller', null, null, null, null, null, null, true),
+  ('20000000-0000-4000-a000-0000000000b1', '10000000-0000-4000-a000-00000000000b', now() - interval '3 hours',
+   'Sabine Dach', '0171 7778889', 'sabine@example.de', '80331',
+   '{"dachart":"Satteldach","dachflaeche":140}',
+   'new', null, null, 'https://dachbau-beispiel.example/', 'dach-sanierung', 'google', 'cpc', 'Dachsanierung', 'dach sanieren', 'seed-gclid-b1', false),
+  ('20000000-0000-4000-a000-0000000000b2', '10000000-0000-4000-a000-00000000000b', now() - interval '6 days',
+   'Jürgen Ziegel', '089 1112223', null, '81539',
+   '{"dachart":"Flachdach"}',
+   'contacted', null, null, 'https://dachbau-beispiel.example/', 'dach-sanierung', 'google', 'cpc', 'Flachdach', 'flachdach abdichten', null, false),
+  ('20000000-0000-4000-a000-0000000000b3', '10000000-0000-4000-a000-00000000000b', now() - interval '40 days',
+   'Spam Bot', null, 'spam@example.invalid', null,
+   '{}', 'invalid', null, null, 'https://dachbau-beispiel.example/', null, null, null, null, null, null, false);
+
+-- ---------------------------------------------------------------------------
+-- Lead history
+-- ---------------------------------------------------------------------------
+insert into public.lead_events (lead_id, type, from_status, to_status, note, actor, created_at) values
+  ('20000000-0000-4000-a000-0000000000a1', 'email_sent', null, null, 'Benachrichtigung an Kunde gesendet', null, now() - interval '20 minutes'),
+  ('20000000-0000-4000-a000-0000000000a2', 'status_change', 'new', 'contacted', null, '00000000-0000-4000-a000-0000000000a1', now() - interval '1 day'),
+  ('20000000-0000-4000-a000-0000000000a2', 'note', null, null, 'Rückruf am Donnerstag vereinbart.', '00000000-0000-4000-a000-0000000000a1', now() - interval '1 day'),
+  ('20000000-0000-4000-a000-0000000000a4', 'status_change', 'appointment', 'won', null, '00000000-0000-4000-a000-0000000000a1', now() - interval '5 days'),
+  ('20000000-0000-4000-a000-0000000000b2', 'status_change', 'new', 'contacted', null, '00000000-0000-4000-a000-0000000000b1', now() - interval '5 days');
