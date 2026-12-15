@@ -78,9 +78,11 @@ test("client A sees and works on own leads only", async ({ page }) => {
   await page.getByRole("button", { name: "Als Auftrag speichern" }).click();
   await expect(page.getByText(/Auftragswert: 12\.500,00/)).toBeVisible();
 
-  // Direct access to another client's lead is a 404.
-  const response = await page.goto(`/leads/${SEED.leadOfB}`);
-  expect(response?.status()).toBe(404);
+  // Direct access to another client's lead shows "not found" (the HTTP status is
+  // 200 because the page shell is streamed before the lookup finishes).
+  await page.goto(`/leads/${SEED.leadOfB}`);
+  await expect(page.getByRole("heading", { name: "Nicht gefunden" })).toBeVisible();
+  await expect(page.getByText("Sabine Dach")).toHaveCount(0);
 
   // Admin pages are not reachable.
   await page.goto("/admin");
