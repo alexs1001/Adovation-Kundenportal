@@ -2,10 +2,11 @@ import "server-only";
 import type { LeadStatus, Tables } from "@/lib/database.types";
 import { createClient } from "@/lib/supabase/server";
 import { isLeadStatus } from "./constants";
+import { periodStart, searchFilter, type Period } from "./filters";
+
+export type { Period };
 
 export const PAGE_SIZE = 50;
-
-export type Period = "7" | "30" | "month" | "all";
 
 export interface LeadFilters {
   status: LeadStatus | "open" | "all";
@@ -35,16 +36,6 @@ export function parseLeadFilters(sp: SearchParams): LeadFilters {
     showTests: first(sp.tests) === "1",
     page: Number.isFinite(page) && page > 0 ? page : 1,
   };
-}
-
-function periodStart(period: Period, now = new Date()): string | null {
-  if (period === "all") return null;
-  if (period === "month") {
-    const berlin = new Date(now.toLocaleString("en-US", { timeZone: "Europe/Berlin" }));
-    const offset = berlin.getTime() - now.getTime();
-    return new Date(new Date(berlin.getFullYear(), berlin.getMonth(), 1).getTime() - offset).toISOString();
-  }
-  return new Date(now.getTime() - Number(period) * 86_400_000).toISOString();
 }
 
 export type LeadListItem = Pick<
@@ -79,10 +70,7 @@ export async function listLeads(filters: LeadFilters, opts: { admin: boolean }) 
   const since = periodStart(filters.period);
   if (since) query = query.gte("created_at", since);
 
-  if (filters.q) {
-    const like = `%${filters.q}%`;
-    query = query.or(`name.ilike.${like},phone.ilike.${like},postal_code.ilike.${like},email.ilike.${like}`);
-  }
+  if (filters.q) query = query.or(searchFilter(filters.q));
 
   // Test leads are hidden for clients; admins can show them.
   if (!(opts.admin && filters.showTests)) query = query.eq("is_test", false);
