@@ -49,3 +49,56 @@ jobs:
       - name: Stop Supabase
         if: always()
         run: npx supabase stop --no-backup
+
+  e2e:
+    name: End-to-end (app + local Supabase)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      NEXT_PUBLIC_APP_URL: http://localhost:3000
+      RESEND_API_KEY: re_ci_dummy_key_not_valid
+      ADMIN_BCC_EMAIL: admin@adovation.test
+      CRON_SECRET: ci-cron-secret-not-used-0000
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Start local Supabase
+        run: npx supabase start -x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+
+      - name: Export local Supabase credentials
+        run: |
+          eval "$(npx supabase status -o env)"
+          {
+            echo "NEXT_PUBLIC_SUPABASE_URL=${API_URL}"
+            echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=${ANON_KEY:-$PUBLISHABLE_KEY}"
+            echo "SUPABASE_SERVICE_ROLE_KEY=${SERVICE_ROLE_KEY:-$SECRET_KEY}"
+          } >> "$GITHUB_ENV"
+
+      - name: Build
+        run: npm run build
+
+      - name: Start app
+        run: |
+          npm start > /tmp/next.log 2>&1 &
+          npx --yes wait-on@8 -t 60000 http-get://localhost:3000/login
+
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+
+      - name: E2E tests
+        run: npx playwright test
+
+      - name: App log
+        if: failure()
+        run: tail -n 200 /tmp/next.log
+
+      - name: Stop Supabase
+        if: always()
+        run: npx supabase stop --no-backup
