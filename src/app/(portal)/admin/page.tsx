@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Card, primaryButton } from "@/components/ui";
 import { listPortalUsers } from "@/lib/admin-queries";
 import { requireAdmin } from "@/lib/auth";
 import { formatCurrency, formatPercent } from "@/lib/format";
@@ -8,6 +9,17 @@ import { InviteForm } from "./invite-form";
 import { UsersList } from "./users-list";
 
 export const metadata = { title: "Kunden · Adovation Kundenportal" };
+
+function Figure({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
+  return (
+    <div>
+      <dt className="text-muted text-xs">{label}</dt>
+      <dd className={`text-sm tabular-nums ${strong ? "text-accent font-semibold" : "font-medium"}`}>
+        {value}
+      </dd>
+    </div>
+  );
+}
 
 export default async function AdminPage() {
   const session = await requireAdmin();
@@ -20,70 +32,66 @@ export default async function AdminPage() {
   const byClient = new Map(stats.map((s) => [s.clientId, s]));
 
   return (
-    <div className="space-y-10">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">Kunden</h1>
-        <Link
-          href="/admin/clients/new"
-          className="rounded-xl bg-zinc-900 px-4 py-2 text-sm font-medium text-white"
-        >
-          Neuer Kunde
+    <div className="space-y-8">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-3xl font-semibold tracking-tight">Kunden</h1>
+          <p className="text-muted mt-1 text-sm">
+            Alle Kunden mit ihren Leads und Aufträgen auf einen Blick.
+          </p>
+        </div>
+        <Link href="/admin/clients/new" className={primaryButton}>
+          + Neuer Kunde
         </Link>
       </div>
 
-      <div className="overflow-x-auto rounded-2xl border border-zinc-100">
-        <table className="w-full min-w-[640px] text-sm">
-          <thead className="text-muted bg-zinc-50 text-left text-xs">
-            <tr>
-              <th className="px-4 py-2.5 font-medium">Kunde</th>
-              <th className="px-4 py-2.5 text-right font-medium">Leads</th>
-              <th className="px-4 py-2.5 text-right font-medium">Neu</th>
-              <th className="px-4 py-2.5 text-right font-medium">Kontaktquote</th>
-              <th className="px-4 py-2.5 text-right font-medium">Aufträge</th>
-              <th className="px-4 py-2.5 text-right font-medium">Auftragswert</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-zinc-100">
-            {(clients ?? []).map((c) => {
-              const s = byClient.get(c.id);
-              return (
-                <tr key={c.id} className="hover:bg-zinc-50">
-                  <td className="px-4 py-3">
-                    <Link href={`/admin/clients/${c.id}`} className="font-medium hover:underline">
-                      {c.name}
-                    </Link>
-                    {!c.active && <span className="text-muted ml-2 text-xs">inaktiv</span>}
-                  </td>
-                  <td className="px-4 py-3 text-right tabular-nums">
-                    <Link href={`/leads?client=${c.id}&status=all`} className="hover:underline">
-                      {s?.total ?? 0}
-                    </Link>
-                  </td>
-                  <td className="px-4 py-3 text-right tabular-nums">{s?.newCount ?? 0}</td>
-                  <td className="px-4 py-3 text-right tabular-nums">
-                    {formatPercent(s?.contacted ?? 0, s?.total ?? 0)}
-                  </td>
-                  <td className="px-4 py-3 text-right tabular-nums">{s?.won ?? 0}</td>
-                  <td className="px-4 py-3 text-right tabular-nums">{formatCurrency(s?.wonValue ?? 0)}</td>
-                </tr>
-              );
-            })}
-            {(clients ?? []).length === 0 && (
-              <tr>
-                <td colSpan={6} className="text-muted px-4 py-6 text-center">
-                  Noch keine Kunden angelegt.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+      {(clients ?? []).length === 0 ? (
+        <p className="text-muted rounded-3xl bg-white p-10 text-center text-sm">
+          Noch keine Kunden angelegt. Legen Sie oben rechts den ersten Kunden an.
+        </p>
+      ) : (
+        <ul className="grid gap-3 sm:grid-cols-2">
+          {(clients ?? []).map((c) => {
+            const s = byClient.get(c.id);
+            return (
+              <li key={c.id} className="relative rounded-3xl border border-zinc-200/70 bg-white p-5">
+                <div className="flex items-start justify-between gap-3">
+                  <Link
+                    href={`/admin/clients/${c.id}`}
+                    className="text-base font-semibold tracking-tight after:absolute after:inset-0 after:rounded-3xl"
+                  >
+                    {c.name}
+                  </Link>
+                  <span
+                    className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                      c.active ? "bg-emerald-50 text-emerald-800" : "bg-zinc-100 text-zinc-500"
+                    }`}
+                  >
+                    {c.active ? "Aktiv" : "Pausiert"}
+                  </span>
+                </div>
+                <dl className="mt-4 grid grid-cols-3 gap-3 sm:grid-cols-5">
+                  <Figure label="Leads" value={String(s?.total ?? 0)} />
+                  <Figure label="Neu" value={String(s?.newCount ?? 0)} strong={(s?.newCount ?? 0) > 0} />
+                  <Figure label="Kontaktiert" value={formatPercent(s?.contacted ?? 0, s?.total ?? 0)} />
+                  <Figure label="Aufträge" value={String(s?.won ?? 0)} />
+                  <Figure label="Auftragswert" value={formatCurrency(s?.wonValue ?? 0)} />
+                </dl>
+              </li>
+            );
+          })}
+        </ul>
+      )}
 
-      <section className="space-y-3">
-        <h2 className="text-lg font-semibold">Admins</h2>
-        <UsersList users={admins} back="/admin" currentUserId={session.userId} />
-        <InviteForm clientId={null} role="admin" />
-      </section>
+      <Card
+        title="Team Adovation"
+        description="Diese Personen sind Admins: Sie sehen alle Kunden und Leads und können Kunden verwalten."
+      >
+        <div className="space-y-4">
+          <UsersList users={admins} back="/admin" currentUserId={session.userId} />
+          <InviteForm clientId={null} role="admin" />
+        </div>
+      </Card>
     </div>
   );
 }

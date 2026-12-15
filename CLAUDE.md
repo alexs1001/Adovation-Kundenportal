@@ -420,4 +420,12 @@ docs/                                Landingpage-Snippet, Onboarding, Produktion
 - `cacheComponents` ist aktiv (Next-Standard). Alle Portal-Seiten hängen vom Nutzer ab, daher `export const instant = false` in `(portal)/layout.tsx`, `login/page.tsx` und `page.tsx`.
 - Optionale Variable `MAIL_FROM` (Standard `Adovation Lead System <leads@adovation.de>`).
 
+### Oberfläche überarbeitet (2026-12-15)
+
+- Ziel: verständlich für Handwerker und Admins, keine Fachbegriffe ohne Erklärung. Hellgrauer Hintergrund, weiße Karten (`src/components/ui.tsx`: `Card`, `BackLink`, Button- und Input-Klassen), aktive Navigation (`src/components/nav-links.tsx`).
+- Begriffe im Portal: „Kürzel“ → „Interne Kennung“ (unter „Erweitert“), „Zusatzfelder“ → „Formularfelder“ mit „Technischer Name“ (wird aus der Bezeichnung erzeugt), „API-Schlüssel“ → „Verbindung zur Landingpage“, „Widerrufen“ → „Sperren“, „Admins“ → „Team Adovation“. Datenmodell und Aktionen unverändert.
+- Lead-Liste: Filter wirken sofort (Status als Chips, Zeitraum/Kunde/Test-Leads ohne „Filtern“-Knopf, Suche nach kurzer Tipp-Pause). URL-Aufbau in `src/lib/leads/filter-href.ts`, Komponente `src/app/(portal)/leads/lead-filters.tsx`.
+- Lead-Detail: Herkunft zeigt Kunden nur Landingpage, Kampagne und Suchbegriff; UTM-Details und GCLID nur Admins.
+- Vorher/Nachher-Screenshots: `docs/screenshots/ui-ueberarbeitung/`.
+
 **Offen:** Schritt 10 (Deployment) braucht Alex' Konten und Entscheidungen, Anleitung in `docs/produktion.md`. Datenbank-Typen sind von Hand geschrieben, bei Gelegenheit mit `npx supabase gen types typescript --local` ersetzen.
