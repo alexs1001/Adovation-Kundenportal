@@ -84,6 +84,10 @@ test("client A sees and works on own leads only", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Nicht gefunden" })).toBeVisible();
   await expect(page.getByText("Sabine Dach")).toHaveCount(0);
 
+  // Phone search ignores spaces in the stored number ("0170 1234567").
+  await page.goto("/leads?q=01701234567&status=all");
+  await expect(page.getByText("Max Muster")).toBeVisible();
+
   // Admin pages are not reachable.
   await page.goto("/admin");
   await expect(page).toHaveURL(/\/leads$/);

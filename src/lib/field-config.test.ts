@@ -38,6 +38,14 @@ describe("validateFields", () => {
     });
   });
 
+  it("reads German thousands separators in number fields", () => {
+    // "1.200" (m²) used to be stored as 1.2.
+    expect(validateFields(config, { eigentum: "Mieter", flaeche: "1.200" })).toEqual({
+      ok: true,
+      values: { eigentum: "Mieter", flaeche: 1200 },
+    });
+  });
+
   it("rejects overly long text and objects", () => {
     const result = validateFields(config, { eigentum: "Mieter", gebaeudetyp: "x".repeat(1001) });
     expect(result.ok).toBe(false);

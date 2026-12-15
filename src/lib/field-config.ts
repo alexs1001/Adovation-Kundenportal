@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseDecimal } from "@/lib/format";
 
 /**
  * Per-client extra fields (clients.field_config). Keys are what the landing
@@ -66,9 +67,8 @@ export function validateFields(config: FieldConfig, input: Record<string, unknow
     }
 
     if (field.type === "number") {
-      const num =
-        typeof raw === "number" ? raw : typeof raw === "string" ? Number(raw.replace(",", ".")) : NaN;
-      if (!Number.isFinite(num)) {
+      const num = typeof raw === "number" ? raw : typeof raw === "string" ? parseDecimal(raw) : null;
+      if (num === null || !Number.isFinite(num)) {
         errors[field.key] = "Muss eine Zahl sein";
         continue;
       }
