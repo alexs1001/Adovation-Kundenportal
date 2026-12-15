@@ -1,38 +1,13 @@
 import Link from "next/link";
 import { StatTiles } from "@/components/stat-tiles";
 import { StatusBadge } from "@/components/status-badge";
+import { filtersToHref } from "@/lib/leads/filter-href";
+import { LeadFilters } from "./lead-filters";
 import { requireSession } from "@/lib/auth";
 import { formatRelative } from "@/lib/format";
-import { LEAD_STATUSES, STATUS_LABELS } from "@/lib/leads/constants";
-import {
-  getLeadStats,
-  listClients,
-  listLeads,
-  PAGE_SIZE,
-  parseLeadFilters,
-  type LeadFilters,
-} from "@/lib/leads/queries";
+import { getLeadStats, listClients, listLeads, PAGE_SIZE, parseLeadFilters } from "@/lib/leads/queries";
 
 export const metadata = { title: "Leads · Adovation Kundenportal" };
-
-const PERIODS: { value: LeadFilters["period"]; label: string }[] = [
-  { value: "all", label: "Gesamter Zeitraum" },
-  { value: "7", label: "Letzte 7 Tage" },
-  { value: "30", label: "Letzte 30 Tage" },
-  { value: "month", label: "Dieser Monat" },
-];
-
-function pageHref(filters: LeadFilters, page: number) {
-  const p = new URLSearchParams();
-  if (filters.status !== "open") p.set("status", filters.status);
-  if (filters.period !== "all") p.set("period", filters.period);
-  if (filters.q) p.set("q", filters.q);
-  if (filters.clientId) p.set("client", filters.clientId);
-  if (filters.showTests) p.set("tests", "1");
-  if (page > 1) p.set("page", String(page));
-  const s = p.toString();
-  return s ? `/leads?${s}` : "/leads";
-}
 
 export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
   const session = await requireSession();
@@ -61,117 +36,93 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
   );
 
   const lastPage = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const select =
-    "rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm outline-none focus:border-accent focus:ring-4 focus:ring-accent/20";
+  const filterKey = filtersToHref(filters);
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Leads</h1>
-        {!admin && session.clientName && <p className="text-muted mt-1 text-sm">{session.clientName}</p>}
+        <h1 className="text-3xl font-semibold tracking-tight">Leads</h1>
+        <p className="text-muted mt-1 text-sm">
+          {!admin && session.clientName
+            ? session.clientName
+            : admin && filters.clientId
+              ? clientNames.get(filters.clientId)
+              : admin
+                ? "Alle Kunden"
+                : "Anfragen über Ihre Landingpage"}
+        </p>
       </div>
 
       <StatTiles stats={combined} showValue={admin} />
 
-      <form className="flex flex-wrap gap-2" role="search">
-        <input
-          type="search"
-          name="q"
-          defaultValue={filters.q}
-          placeholder="Name, Telefon, PLZ"
-          aria-label="Suche"
-          className={`${select} min-w-0 flex-1 basis-full sm:basis-48`}
-        />
-        <select name="status" defaultValue={filters.status} aria-label="Status" className={select}>
-          <option value="open">Offene</option>
-          <option value="all">Alle Status</option>
-          {LEAD_STATUSES.map((s) => (
-            <option key={s} value={s}>
-              {STATUS_LABELS[s]}
-            </option>
-          ))}
-        </select>
-        <select name="period" defaultValue={filters.period} aria-label="Zeitraum" className={select}>
-          {PERIODS.map((p) => (
-            <option key={p.value} value={p.value}>
-              {p.label}
-            </option>
-          ))}
-        </select>
-        {admin && (
-          <>
-            <select name="client" defaultValue={filters.clientId ?? ""} aria-label="Kunde" className={select}>
-              <option value="">Alle Kunden</option>
-              {clients.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-            <label className="flex items-center gap-2 px-1 text-sm">
-              <input type="checkbox" name="tests" value="1" defaultChecked={filters.showTests} />
-              Test-Leads zeigen
-            </label>
-          </>
-        )}
-        <button type="submit" className="rounded-xl bg-zinc-900 px-4 py-2 text-sm font-medium text-white">
-          Filtern
-        </button>
-      </form>
+      <LeadFilters
+        key={filterKey.replace(/([?&])q=[^&]*/, "$1")}
+        initial={filters}
+        admin={admin}
+        clients={clients}
+      />
 
       {leads.length === 0 ? (
-        <p className="text-muted rounded-2xl bg-zinc-50 p-8 text-center text-sm">
-          Keine Leads für diese Auswahl.
-        </p>
+        <div className="rounded-3xl bg-white p-10 text-center">
+          <p className="font-medium">Keine Leads gefunden</p>
+          <p className="text-muted mt-1 text-sm">
+            {filters.status === "open" && !filters.q
+              ? "Gerade ist nichts offen. Neue Leads erscheinen hier automatisch."
+              : "Für diese Auswahl gibt es keine Leads. Ändern Sie die Filter oben."}
+          </p>
+        </div>
       ) : (
-        <ul className="divide-y divide-zinc-100 overflow-hidden rounded-2xl border border-zinc-100">
-          {leads.map((lead) => {
-            const problem =
-              lead.fields && typeof lead.fields === "object" && !Array.isArray(lead.fields)
-                ? (lead.fields as Record<string, unknown>).problem
-                : undefined;
-            return (
-              <li key={lead.id}>
-                <Link
-                  href={`/leads/${lead.id}`}
-                  className={`flex items-center gap-3 px-4 py-3.5 transition hover:bg-zinc-50 ${
-                    lead.status === "new" ? "bg-sky-50/40" : ""
-                  }`}
-                >
-                  {lead.status === "new" && (
-                    <span className="bg-accent size-2 shrink-0 rounded-full" aria-label="Neu" />
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <p className={`truncate ${lead.status === "new" ? "font-semibold" : "font-medium"}`}>
-                      {lead.name || lead.phone || "Ohne Namen"}
-                      {lead.is_test && <span className="text-muted ml-2 text-xs font-normal">(Test)</span>}
-                    </p>
-                    <p className="text-muted truncate text-sm">
-                      {[
-                        lead.postal_code,
-                        typeof problem === "string" ? problem : null,
-                        admin ? clientNames.get(lead.client_id) : null,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ") || "–"}
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 flex-col items-end gap-1">
-                    <StatusBadge status={lead.status} />
-                    <span className="text-muted text-xs">{formatRelative(lead.created_at)}</span>
-                  </div>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
+        <>
+          <p className="text-muted px-1 text-xs">{total === 1 ? "1 Lead" : `${total} Leads`}</p>
+          <ul className="divide-y divide-zinc-100 overflow-hidden rounded-3xl border border-zinc-200/70 bg-white">
+            {leads.map((lead) => {
+              const problem =
+                lead.fields && typeof lead.fields === "object" && !Array.isArray(lead.fields)
+                  ? (lead.fields as Record<string, unknown>).problem
+                  : undefined;
+              return (
+                <li key={lead.id}>
+                  <Link
+                    href={`/leads/${lead.id}`}
+                    className={`flex items-center gap-3 px-4 py-3.5 transition hover:bg-zinc-50 ${
+                      lead.status === "new" ? "bg-accent/[0.04]" : ""
+                    }`}
+                  >
+                    {lead.status === "new" && (
+                      <span className="bg-accent size-2 shrink-0 rounded-full" aria-label="Neu" />
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className={`truncate ${lead.status === "new" ? "font-semibold" : "font-medium"}`}>
+                        {lead.name || lead.phone || "Ohne Namen"}
+                        {lead.is_test && <span className="text-muted ml-2 text-xs font-normal">(Test)</span>}
+                      </p>
+                      <p className="text-muted truncate text-sm">
+                        {[
+                          lead.postal_code,
+                          typeof problem === "string" ? problem : null,
+                          admin ? clientNames.get(lead.client_id) : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ") || "–"}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 flex-col items-end gap-1">
+                      <StatusBadge status={lead.status} />
+                      <span className="text-muted text-xs">{formatRelative(lead.created_at)}</span>
+                    </div>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </>
       )}
 
       {lastPage > 1 && (
         <nav className="flex items-center justify-between text-sm" aria-label="Seiten">
           {filters.page > 1 ? (
             <Link
-              href={pageHref(filters, filters.page - 1)}
+              href={filtersToHref(filters, filters.page - 1)}
               className="rounded-lg px-3 py-1.5 hover:bg-zinc-100"
             >
               ← Neuere
@@ -184,7 +135,7 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
           </span>
           {filters.page < lastPage ? (
             <Link
-              href={pageHref(filters, filters.page + 1)}
+              href={filtersToHref(filters, filters.page + 1)}
               className="rounded-lg px-3 py-1.5 hover:bg-zinc-100"
             >
               Ältere →

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { StatTiles } from "@/components/stat-tiles";
+import { BackLink, Card, inputClass, secondaryButton } from "@/components/ui";
 import { listPortalUsers } from "@/lib/admin-queries";
 import { requireAdmin } from "@/lib/auth";
 import { parseFieldConfig } from "@/lib/field-config";
@@ -16,7 +17,7 @@ import { UsersList } from "../../users-list";
 export const metadata = { title: "Kunde · Adovation Kundenportal" };
 
 const PURGE_MESSAGES: Record<string, string> = {
-  confirm: "Bitte zur Bestätigung das Kürzel des Kunden eingeben.",
+  confirm: "Die Bestätigung stimmt nicht. Bitte genau wie angezeigt eingeben.",
   failed: "Löschen fehlgeschlagen.",
   done: "Alle Leads dieses Kunden wurden gelöscht.",
 };
@@ -36,94 +37,143 @@ export default async function ClientDetailPage({ params, searchParams }: PagePro
   ]);
   if (!client) notFound();
   const back = `/admin/clients/${id}`;
+  const activeKeys = (keys ?? []).filter((k) => !k.revoked_at);
+  const revokedKeys = (keys ?? []).filter((k) => k.revoked_at);
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-6">
       <div>
-        <Link href="/admin" className="text-muted text-sm hover:underline">
-          ← Kunden
-        </Link>
+        <BackLink href="/admin">Kunden</BackLink>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-2xl font-semibold tracking-tight">{client.name}</h1>
-          <Link href={`/leads?client=${id}&status=all`} className="text-sm font-medium hover:underline">
-            Leads ansehen →
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-3xl font-semibold tracking-tight">{client.name}</h1>
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                client.active ? "bg-emerald-50 text-emerald-800" : "bg-zinc-200 text-zinc-600"
+              }`}
+            >
+              {client.active ? "Aktiv" : "Pausiert"}
+            </span>
+          </div>
+          <Link href={`/leads?client=${id}&status=all`} className={secondaryButton}>
+            Leads ansehen ›
           </Link>
         </div>
       </div>
 
       <StatTiles stats={stats[0]} showValue />
 
-      <section className="max-w-2xl space-y-3">
-        <h2 className="text-lg font-semibold">Stammdaten</h2>
-        <ClientForm
-          action={updateClientAction}
-          submitLabel="Speichern"
-          initial={{ ...client, field_config: parseFieldConfig(client.field_config) }}
-        />
-      </section>
+      <ClientForm
+        action={updateClientAction}
+        submitLabel="Änderungen speichern"
+        initial={{ ...client, field_config: parseFieldConfig(client.field_config) }}
+      />
 
-      <section className="space-y-3">
-        <h2 className="text-lg font-semibold">API-Schlüssel der Landingpages</h2>
-        <ul className="divide-y divide-zinc-100 rounded-2xl border border-zinc-100">
-          {(keys ?? []).map((k) => (
-            <li key={k.id} className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm">
-              <code className="font-mono text-xs">{k.key_prefix}…</code>
-              <span className="min-w-0 flex-1 truncate">{k.label || "Ohne Bezeichnung"}</span>
-              <span className="text-muted text-xs">
-                {k.revoked_at
-                  ? `widerrufen am ${formatDate(k.revoked_at)}`
-                  : k.last_used_at
-                    ? `zuletzt genutzt ${formatDate(k.last_used_at)}`
-                    : `erstellt ${formatDate(k.created_at)}`}
-              </span>
-              {!k.revoked_at && (
-                <form action={revokeApiKeyAction}>
-                  <input type="hidden" name="keyId" value={k.id} />
-                  <input type="hidden" name="clientId" value={id} />
-                  <button type="submit" className="text-xs text-red-600 hover:underline">
-                    Widerrufen
-                  </button>
-                </form>
-              )}
-            </li>
-          ))}
-          {(keys ?? []).length === 0 && (
-            <li className="text-muted px-4 py-3 text-sm">Noch kein Schlüssel.</li>
+      <Card
+        title="Verbindung zur Landingpage"
+        description="Jede Landingpage des Kunden bekommt einen eigenen Schlüssel. Damit schickt sie neue Leads automatisch hierher. Wird eine Landingpage abgeschaltet, sperren Sie ihren Schlüssel."
+      >
+        <div className="space-y-5">
+          {activeKeys.length === 0 ? (
+            <p className="text-muted rounded-2xl bg-zinc-50 px-4 py-3 text-sm">
+              Noch keine Landingpage verbunden.
+            </p>
+          ) : (
+            <ul className="divide-y divide-zinc-100 overflow-hidden rounded-2xl bg-zinc-50">
+              {activeKeys.map((k) => (
+                <li key={k.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+                  <span aria-hidden className="size-2 shrink-0 rounded-full bg-emerald-500" />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium">{k.label || "Landingpage ohne Namen"}</p>
+                    <p className="text-muted truncate text-xs">
+                      {k.last_used_at
+                        ? `Letzter Lead am ${formatDate(k.last_used_at)}`
+                        : `Eingerichtet am ${formatDate(k.created_at)}, noch kein Lead`}
+                      {" · "}
+                      <code className="font-mono">{k.key_prefix}…</code>
+                    </p>
+                  </div>
+                  <form action={revokeApiKeyAction}>
+                    <input type="hidden" name="keyId" value={k.id} />
+                    <input type="hidden" name="clientId" value={id} />
+                    <button type="submit" className="text-muted text-xs hover:text-red-600">
+                      Sperren
+                    </button>
+                  </form>
+                </li>
+              ))}
+            </ul>
           )}
-        </ul>
-        <ApiKeyForm clientId={id} />
-      </section>
+          <ApiKeyForm clientId={id} />
+          {revokedKeys.length > 0 && (
+            <details>
+              <summary className="text-muted cursor-pointer text-sm select-none hover:text-zinc-900">
+                Gesperrte Schlüssel ({revokedKeys.length})
+              </summary>
+              <ul className="mt-2 space-y-1">
+                {revokedKeys.map((k) => (
+                  <li key={k.id} className="text-muted text-xs">
+                    {k.label || "Ohne Namen"} · <code className="font-mono">{k.key_prefix}…</code> · gesperrt
+                    am {formatDate(k.revoked_at!)}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </div>
+      </Card>
 
-      <section className="space-y-3">
-        <h2 className="text-lg font-semibold">Zugänge</h2>
-        <UsersList users={users} back={back} currentUserId={session.userId} />
-        <InviteForm clientId={id} role="client" />
-      </section>
+      <Card
+        title="Zugänge für den Kunden"
+        description="Mitarbeiter des Kunden, die sich im Portal anmelden und ihre Leads bearbeiten können. Sie sehen nur die Leads dieses Kunden."
+      >
+        <div className="space-y-4">
+          <UsersList users={users} back={back} currentUserId={session.userId} />
+          <InviteForm clientId={id} role="client" />
+        </div>
+      </Card>
 
-      <section className="max-w-2xl space-y-3 rounded-2xl border border-red-200 p-4">
-        <h2 className="text-sm font-semibold text-red-700">Alle Leads dieses Kunden löschen</h2>
-        <p className="text-muted text-sm">
-          Löscht alle Leads mit Verlauf endgültig (Löschkonzept). Kunde, Zugänge und Schlüssel bleiben
-          bestehen. Zur Bestätigung das Kürzel <code>{client.slug}</code> eingeben.
-        </p>
-        <form action={deleteClientLeadsAction} className="flex flex-wrap gap-2">
-          <input type="hidden" name="clientId" value={id} />
-          <input
-            name="confirmation"
-            autoComplete="off"
-            placeholder={client.slug}
-            className="min-w-0 flex-1 rounded-xl border border-zinc-200 px-3 py-2 font-mono text-sm"
-          />
-          <button type="submit" className="rounded-xl bg-red-600 px-4 py-2 text-sm font-medium text-white">
-            Endgültig löschen
-          </button>
-        </form>
-        {typeof purge === "string" && PURGE_MESSAGES[purge] && (
-          <p className={`text-sm ${purge === "done" ? "text-emerald-700" : "text-red-600"}`}>
-            {PURGE_MESSAGES[purge]}
+      <details
+        className="group rounded-3xl border border-zinc-200/70 bg-white p-5 sm:p-6"
+        open={Boolean(purge)}
+      >
+        <summary className="text-muted cursor-pointer text-sm font-medium select-none hover:text-red-700">
+          Alle Leads dieses Kunden löschen …
+        </summary>
+        <div className="mt-4 space-y-3">
+          <p className="text-muted text-sm leading-6">
+            Löscht alle Leads dieses Kunden mit Notizen und Verlauf endgültig, z. B. wenn die Zusammenarbeit
+            endet. Der Kunde selbst, seine Zugänge und die Landingpage-Verbindungen bleiben bestehen. Das
+            lässt sich nicht rückgängig machen.
           </p>
-        )}
-      </section>
+          <form action={deleteClientLeadsAction} className="space-y-2">
+            <input type="hidden" name="clientId" value={id} />
+            <label className="block text-sm">
+              Zur Bestätigung <strong className="font-mono font-medium">{client.slug}</strong> eingeben:
+            </label>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <input
+                name="confirmation"
+                autoComplete="off"
+                aria-label="Bestätigung"
+                placeholder={client.slug}
+                className={`font-mono text-sm sm:flex-1 ${inputClass}`}
+              />
+              <button
+                type="submit"
+                className="rounded-full bg-red-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-red-700"
+              >
+                Endgültig löschen
+              </button>
+            </div>
+          </form>
+          {typeof purge === "string" && PURGE_MESSAGES[purge] && (
+            <p className={`text-sm ${purge === "done" ? "text-emerald-700" : "text-red-600"}`}>
+              {PURGE_MESSAGES[purge]}
+            </p>
+          )}
+        </div>
+      </details>
     </div>
   );
 }
