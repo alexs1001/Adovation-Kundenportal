@@ -418,6 +418,10 @@ docs/                                Landingpage-Snippet, Onboarding, Produktion
 - `closed_at` wird bei Auftrag/Kein Auftrag automatisch gesetzt und beim Wiederöffnen geleert; `deal_value` nur bei Auftrag.
 - Kunden sehen Zusatzfelder in der Reihenfolge der `field_config`. Unbekannte Felder werden schon bei der Einlieferung verworfen.
 - `cacheComponents` ist aktiv (Next-Standard). Alle Portal-Seiten hängen vom Nutzer ab, daher `export const instant = false` in `(portal)/layout.tsx`, `login/page.tsx` und `page.tsx`.
+- Duplikate (gleiche `external_id`) werden vor dem Rate-Limit pro Besucher erkannt, damit Wiederholungen der Landingpage nie mit `429` abgewiesen werden. Ein nicht-textueller Honeypot-Wert gilt als Spam, nicht als Validierungsfehler.
+- Das Rate-Limit (Postgres) schlägt beim Login offen fehl: Ist es nicht erreichbar, wird der Fehler geloggt und die Anfrage durchgelassen (Supabase Auth begrenzt zusätzlich).
+- Zahlen werden deutsch gelesen (`parseDecimal`): „12.500“ = 12500, „12.500,50“ und „12500.50“ = 12500,5. Gilt für den Auftragswert und Zahlen-Zusatzfelder.
+- Suche nach Telefonnummern ignoriert Leer- und Trennzeichen in der gespeicherten Nummer.
 - Optionale Variable `MAIL_FROM` (Standard `Adovation Lead System <leads@adovation.de>`).
 
 **Offen:** Schritt 10 (Deployment) braucht Alex' Konten und Entscheidungen, Anleitung in `docs/produktion.md`. Datenbank-Typen sind von Hand geschrieben, bei Gelegenheit mit `npx supabase gen types typescript --local` ersetzen.
