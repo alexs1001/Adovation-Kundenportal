@@ -7,6 +7,7 @@ import { generateApiKey } from "@/lib/api-keys";
 import { requireAdmin } from "@/lib/auth";
 import { publicEnv } from "@/lib/env";
 import { fieldConfigSchema } from "@/lib/field-config";
+import { inviteErrorResult } from "@/lib/invite-errors";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -175,13 +176,12 @@ export async function inviteUserAction(_prev: FormState, formData: FormData): Pr
     data: { full_name },
   });
   if (error || !data.user) {
-    if (error?.code === "email_exists" || error?.status === 422) {
-      return { fieldErrors: { email: "Für diese Adresse gibt es schon einen Zugang." } };
-    }
+    const result = inviteErrorResult(error);
+    if ("field" in result) return { fieldErrors: { [result.field]: result.message } };
     console.error(
       JSON.stringify({ event: "invite_failed", code: error?.code ?? null, status: error?.status ?? null }),
     );
-    return { error: "Einladung konnte nicht gesendet werden." };
+    return { error: result.message };
   }
 
   const { error: profileError } = await admin.from("profiles").insert({
