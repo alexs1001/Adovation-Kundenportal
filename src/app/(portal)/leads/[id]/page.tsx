@@ -139,7 +139,7 @@ export default async function LeadDetailPage({ params, searchParams }: PageProps
                 {e.type === "status_change"
                   ? `Status: ${isLeadStatus(e.from_status) ? STATUS_LABELS[e.from_status] : "–"} → ${
                       isLeadStatus(e.to_status) ? STATUS_LABELS[e.to_status] : "–"
-                    }`
+                    }${e.note ? ` (${e.note})` : ""}`
                   : e.type === "note"
                     ? e.note
                     : e.type === "email_sent"

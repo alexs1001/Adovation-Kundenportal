@@ -98,4 +98,33 @@ describe("renderLeadNotification", () => {
     expect(mail.html).toContain("&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;");
     expect(mail.html).toContain("&lt;b&gt;fett&lt;/b&gt; &amp; so");
   });
+
+  it("adds status links when given, after the portal button", () => {
+    const mail = renderLeadNotification(
+      { id: "x", name: "Max", phone: "0170 1", email: null, postal_code: null, fields: {} },
+      config,
+      "https://portal.adovation.de",
+      [
+        { label: "Kontaktiert", url: "https://portal.adovation.de/l/abc.def" },
+        { label: "Kein Interesse", url: "https://portal.adovation.de/l/ghi&x" },
+      ],
+    );
+    expect(mail.text).toContain(
+      "Lead im Portal öffnen: https://portal.adovation.de/leads/x\n\nStatus direkt setzen:\nKontaktiert: https://portal.adovation.de/l/abc.def\nKein Interesse: https://portal.adovation.de/l/ghi&x\n\nViele Grüße",
+    );
+    expect(mail.html).toContain('href="https://portal.adovation.de/l/ghi&amp;x"');
+    expect(mail.html.indexOf("Status direkt setzen")).toBeGreaterThan(
+      mail.html.indexOf("Lead im Portal öffnen"),
+    );
+  });
+
+  it("has no status block without links", () => {
+    const mail = renderLeadNotification(
+      { id: "x", name: "Max", phone: "1", email: null, postal_code: null, fields: {} },
+      config,
+      "https://p",
+    );
+    expect(mail.text).not.toContain("Status direkt setzen");
+    expect(mail.html).not.toContain("Status direkt setzen");
+  });
 });

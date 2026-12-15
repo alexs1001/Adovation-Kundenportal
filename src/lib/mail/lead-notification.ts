@@ -12,6 +12,11 @@ export interface LeadForMail {
   fields: Record<string, string | number>;
 }
 
+export interface MailActionLink {
+  label: string;
+  url: string;
+}
+
 export interface RenderedMail {
   subject: string;
   text: string;
@@ -43,6 +48,7 @@ export function renderLeadNotification(
   lead: LeadForMail,
   fieldConfig: FieldConfig,
   portalUrl: string,
+  actions: MailActionLink[] = [],
 ): RenderedMail {
   const rows = leadDetailRows(lead, fieldConfig);
   const leadUrl = `${portalUrl.replace(/\/$/, "")}/leads/${encodeURIComponent(lead.id)}`;
@@ -57,6 +63,7 @@ export function renderLeadNotification(
     "",
     "Bitte nehmen Sie zeitnah Kontakt mit dem Interessenten auf.",
     `Lead im Portal öffnen: ${leadUrl}`,
+    ...actionLinesText(actions),
     "",
     "Viele Grüße",
     "Adovation Lead System",
@@ -84,9 +91,29 @@ export function renderLeadNotification(
 <table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-size:15px">${rowHtml}</table>
 <p>Bitte nehmen Sie zeitnah Kontakt mit dem Interessenten auf.</p>
 <p><a href="${escapeHtml(leadUrl)}" style="display:inline-block;background:#1d1d1f;color:#ffffff;padding:12px 20px;border-radius:10px;text-decoration:none">Lead im Portal öffnen</a></p>
-<p>Viele Grüße<br>Adovation Lead System</p>
+${actionLinksHtml(actions)}<p>Viele Grüße<br>Adovation Lead System</p>
 </body>
 </html>`;
 
   return { subject: LEAD_NOTIFICATION_SUBJECT, text, html };
+}
+
+/** "Status direkt setzen" block: plain-text lines. */
+export function actionLinesText(actions: MailActionLink[]): string[] {
+  if (actions.length === 0) return [];
+  return ["", "Status direkt setzen:", ...actions.map((a) => `${a.label}: ${a.url}`)];
+}
+
+/** "Status direkt setzen" block: small outlined buttons. */
+export function actionLinksHtml(actions: MailActionLink[]): string {
+  if (actions.length === 0) return "";
+  const buttons = actions
+    .map(
+      (a) =>
+        `<a href="${escapeHtml(a.url)}" style="display:inline-block;margin:0 8px 8px 0;border:1px solid #d2d2d7;color:#1d1d1f;padding:8px 14px;border-radius:10px;text-decoration:none;font-size:14px">${escapeHtml(a.label)}</a>`,
+    )
+    .join("");
+  return `<p style="margin:16px 0 6px;color:#6e6e73;font-size:13px">Status direkt setzen:</p>
+<p style="margin-top:0">${buttons}</p>
+`;
 }

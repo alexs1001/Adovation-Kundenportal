@@ -2,7 +2,8 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import type { Database } from "@/lib/database.types";
 
-const PUBLIC_PATHS = ["/login", "/auth/"];
+// "/l/" are the status links from lead e-mails; they carry their own signature.
+const PUBLIC_PATHS = ["/login", "/auth/", "/l/"];
 
 /**
  * Refreshes the Supabase session cookie on every request and sends
