@@ -22,16 +22,26 @@ const PERIODS: { value: LeadFilters["period"]; label: string }[] = [
   { value: "month", label: "Dieser Monat" },
 ];
 
-function pageHref(filters: LeadFilters, page: number) {
+function filterParams(filters: LeadFilters) {
   const p = new URLSearchParams();
   if (filters.status !== "open") p.set("status", filters.status);
   if (filters.period !== "all") p.set("period", filters.period);
   if (filters.q) p.set("q", filters.q);
   if (filters.clientId) p.set("client", filters.clientId);
   if (filters.showTests) p.set("tests", "1");
+  return p;
+}
+
+function pageHref(filters: LeadFilters, page: number) {
+  const p = filterParams(filters);
   if (page > 1) p.set("page", String(page));
   const s = p.toString();
   return s ? `/leads?${s}` : "/leads";
+}
+
+function exportHref(filters: LeadFilters) {
+  const s = filterParams(filters).toString();
+  return s ? `/leads/export?${s}` : "/leads/export";
 }
 
 export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
@@ -117,6 +127,15 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
         <button type="submit" className="rounded-xl bg-zinc-900 px-4 py-2 text-sm font-medium text-white">
           Filtern
         </button>
+        {total > 0 && (
+          <a
+            href={exportHref(filters)}
+            download
+            className="rounded-xl border border-zinc-200 px-4 py-2 text-sm font-medium hover:bg-zinc-50"
+          >
+            Als CSV herunterladen
+          </a>
+        )}
       </form>
 
       {leads.length === 0 ? (
