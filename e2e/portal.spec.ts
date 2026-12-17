@@ -93,7 +93,10 @@ test("client A sees and works on own leads only", async ({ page }) => {
   await expect(page).toHaveURL(/\/leads$/);
 });
 
-test("admin sees all clients, creates a key and receives a lead with it", async ({ page, request }) => {
+test("admin sees all clients, creates a key, receives a lead with it and deletes a client", async ({
+  page,
+  request,
+}) => {
   await login(page, SEED.admin);
   await expect(page).toHaveURL(/\/admin$/);
   await expect(page.getByRole("link", { name: "Abdichtung Muster GmbH" })).toBeVisible();
@@ -136,12 +139,10 @@ test("admin sees all clients, creates a key and receives a lead with it", async 
   await page.getByText(/Gesperrte Schlüssel/).click();
   await expect(page.getByRole("listitem").filter({ hasText: `E2E ${unique}` })).toContainText("gesperrt");
   expect((await postLead(request, key, { phone: "089 5550001" })).status()).toBe(401);
-});
 
-test("admin deletes a client completely", async ({ page }) => {
+  // Delete a client completely (same session: a second link login would hit the mail rate limit).
   const name = `Loeschtest ${unique}`;
   const slug = `loeschtest-${unique}`;
-  await login(page, SEED.admin);
   await page.goto("/admin/clients/new");
   await page.getByLabel("Firmenname").fill(name);
   await page.getByRole("button", { name: "Kunde anlegen" }).click();
