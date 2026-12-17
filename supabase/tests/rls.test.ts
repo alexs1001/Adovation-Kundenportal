@@ -235,6 +235,40 @@ describe("clients", () => {
   );
 });
 
+describe("deleting a client", () => {
+  it(
+    "client users cannot delete clients",
+    scenario(async ({ f, q, as }) => {
+      await as({ kind: "user", id: f.userA });
+      expect(await q("delete from clients where id = $1 returning id", [f.clientA])).toHaveLength(0);
+      expect(await q("delete from clients where id = $1 returning id", [f.clientB])).toHaveLength(0);
+    }),
+  );
+
+  it(
+    "admin deletes a client in the portal's order: logins, leads, client",
+    scenario(async ({ f, q, fail, as }) => {
+      await as({ kind: "user", id: f.adminId });
+      // Leads (and logins) still reference the client, so it cannot go first.
+      expect((await fail("delete from clients where id = $1", [f.clientA])).code).toBe("23503");
+
+      // Logins are removed through the auth admin API (service role) in the app.
+      await q("reset role");
+      await q("delete from auth.users where id in (select id from public.profiles where client_id = $1)", [
+        f.clientA,
+      ]);
+
+      await as({ kind: "user", id: f.adminId });
+      await q("delete from leads where client_id = $1", [f.clientA]);
+      expect(await q("delete from clients where id = $1 returning id", [f.clientA])).toHaveLength(1);
+      expect(await q("select id from api_keys where client_id = $1", [f.clientA])).toHaveLength(0);
+      expect(await q("select id from lead_events where id = $1", [f.eventA])).toHaveLength(0);
+      // Client B is untouched.
+      expect(await q("select id from leads where id = $1", [f.leadB])).toHaveLength(1);
+    }),
+  );
+});
+
 describe("api_keys", () => {
   it(
     "clients can never read or create api keys",

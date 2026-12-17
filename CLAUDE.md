@@ -436,7 +436,7 @@ src/proxy.ts                         Session-Refresh, Weiterleitung nicht Angeme
 src/app/login, src/app/auth/*        Login (Passwort oder Magic Link), /auth/confirm (token_hash), Abmelden
 src/app/(portal)/konto               „Mein Zugang“: Passwort festlegen/ändern, Willkommensschritt nach erstem Link-Login
 src/app/(portal)/leads               Lead-Liste, Detail, Server Actions (Status, Notizen, Admin: Test/Löschen)
-src/app/(portal)/admin               Kunden, Zusatzfelder, API-Schlüssel, Zugänge, Leads eines Kunden löschen
+src/app/(portal)/admin               Kunden, Zusatzfelder, API-Schlüssel, Zugänge, Leads eines Kunden bzw. ganzen Kunden löschen
 src/app/api/leads/route.ts           Lead-Einlieferung
 src/lib/leads/ingest.ts              Logik der Einlieferung, I/O über injizierte deps (testbar)
 src/lib/leads/ingest-deps.ts         Produktions-Verdrahtung (Supabase Service Role + Resend)
@@ -482,6 +482,8 @@ docs/                                Landingpage-Snippet, Onboarding, Produktion
 - Passwort ändern braucht nur eine gültige Sitzung, nicht das alte Passwort (wer es vergessen hat, meldet sich per Link an und setzt ein neues).
 - Rate-Limit Passwort-Login: 20 Versuche pro IP und 8 pro Adresse in 15 Minuten (eigene Zähler, getrennt vom Magic Link). Falsches Passwort, unbekannte Adresse und Konto ohne Passwort bekommen dieselbe Meldung.
 - Lokal `minimum_password_length = 10` in `supabase/config.jsonc`. In der Produktion reicht die Standard-Einstellung (E-Mail-Anbieter an), weil die App die Regeln selbst prüft; optional dieselbe Mindestlänge im Dashboard setzen.
+
+- Kunden löschen (Admin, Kundenseite unten, Bestätigung mit der internen Kennung): entfernt erst die Zugänge der Kunden-Mitarbeiter (Auth-Admin-API, Profile per Cascade; Admins werden nur vom Kunden gelöst), dann alle Leads mit Verlauf, dann den Kunden (API-Schlüssel per Cascade). Bricht ein Schritt ab, bleibt der Kunde bestehen und kann erneut gelöscht werden. Ablauf in `src/lib/admin/delete-client.ts`, keine Schemaänderung.
 
 **Offen:** Schritt 10 (Deployment) braucht Alex' Konten und Entscheidungen, Anleitung in `docs/produktion.md`. Datenbank-Typen sind von Hand geschrieben, bei Gelegenheit mit `npx supabase gen types typescript --local` ersetzen.
 

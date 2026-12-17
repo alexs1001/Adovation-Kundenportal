@@ -9,6 +9,7 @@ Stack: Next.js (App Router, TypeScript strict, Tailwind) · Supabase (Postgres, 
 - **Phase 0 (Grundlage):** Next.js-Gerüst, Supabase-Migrationen, RLS-Policies, Seed-Daten, RLS-Tests, CI.
 - **Phase 1 (MVP):** Login per Magic Link oder Passwort, Lead-API `POST /api/leads`, Benachrichtigungsmail, Kunden- und Admin-Ansicht, Landingpage-Snippet, Anleitungen. Offen ist nur das Deployment, das Alex' Konten braucht: [`docs/produktion.md`](./docs/produktion.md).
 - **Oberfläche überarbeitet:** verständlichere Texte, klarere Gliederung, Filter wirken sofort. Vorher/Nachher: [`docs/screenshots/ui-ueberarbeitung/`](./docs/screenshots/ui-ueberarbeitung/).
+- **Kunden löschen:** Admins können auf der Kundenseite ganz unten einen Kunden mit allen Leads, Zugängen und Landingpage-Verbindungen endgültig löschen (Bestätigung mit der internen Kennung).
 
 Weitere Doku: [Neuen Kunden anbinden](./docs/onboarding-neuer-kunde.md) · [Landingpage-Snippet](./docs/landingpage-snippet/README.md)
 
