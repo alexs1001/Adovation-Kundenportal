@@ -151,7 +151,7 @@ test("admin sees all clients, creates a key, receives a lead with it and deletes
   await page.getByRole("button", { name: "Kunde anlegen" }).click();
   await expect(page).toHaveURL(/\/admin\/clients\/[0-9a-f-]{36}$/);
 
-  await page.getByText("Kunden löschen …").click();
+  await page.getByText("Kunden löschen …", { exact: true }).click();
   const confirmation = page.getByLabel("Bestätigung Kunden löschen");
   await confirmation.fill("falsch");
   await page.getByRole("button", { name: "Kunden endgültig löschen" }).click();
