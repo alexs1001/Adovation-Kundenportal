@@ -30,9 +30,6 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         className="h-auto w-36"
       />
       <h1 className="mt-10 text-2xl font-semibold tracking-tight">Anmelden</h1>
-      <p className="text-muted mt-2 text-sm leading-6">
-        Geben Sie Ihre E-Mail-Adresse ein. Sie erhalten einen Link, mit dem Sie sich ohne Passwort anmelden.
-      </p>
       {message && (
         <p className="mt-6 rounded-xl bg-amber-50 p-4 text-sm leading-6 text-amber-900" role="alert">
           {message}

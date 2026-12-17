@@ -14,7 +14,7 @@ Was für den Livegang nötig ist.
    npx supabase db push
    ```
    Die Seed-Daten (`supabase/seed.sql`) **nicht** in Produktion einspielen.
-3. **Authentication > Sign In / Providers**: E-Mail an, „Allow new users to sign up“ **aus** (Zugänge nur per Einladung).
+3. **Authentication > Sign In / Providers**: E-Mail an, „Allow new users to sign up“ **aus** (Zugänge nur per Einladung). Der Passwort-Login braucht keine weitere Einstellung. Optional: „Minimum password length“ auf 10 (prüft die App ohnehin); „Prevent use of leaked passwords“ gibt es erst im Pro-Tarif.
 4. **Authentication > URL Configuration**: Site URL `https://portal.adovation.de`, Redirect URL `https://portal.adovation.de/auth/confirm`.
 5. **Authentication > Email Templates**: „Magic Link“ und „Invite user“ mit dem Inhalt aus `supabase/templates/magic_link.html` und `supabase/templates/invite.html` ersetzen, Betreff wie in `supabase/config.jsonc`.
 6. **Authentication > SMTP Settings**: eigenes SMTP aktivieren (Supabase-eigener Versand ist stark begrenzt). Mit Resend: Host `smtp.resend.com`, Port `465`, Benutzer `resend`, Passwort = Resend-API-Key, Absender z. B. `portal@adovation.de`.

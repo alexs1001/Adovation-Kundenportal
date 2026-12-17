@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import type { Tables } from "@/lib/database.types";
+import { PASSWORD_SET_FLAG } from "@/lib/password";
 import { createClient } from "@/lib/supabase/server";
 
 export interface Session {
@@ -9,6 +10,8 @@ export interface Session {
   email: string | null;
   profile: Tables<"profiles">;
   clientName: string | null;
+  /** True once the user has set a password in the portal (see lib/password.ts). */
+  hasPassword: boolean;
 }
 
 /** Logged-in user with profile, or null. Cached per request. */
@@ -30,7 +33,13 @@ export const getSession = cache(async (): Promise<Session | null> => {
       .maybeSingle();
     clientName = client?.name ?? null;
   }
-  return { userId: user.id, email: user.email ?? null, profile, clientName };
+  return {
+    userId: user.id,
+    email: user.email ?? null,
+    profile,
+    clientName,
+    hasPassword: user.user_metadata?.[PASSWORD_SET_FLAG] === true,
+  };
 });
 
 export async function requireSession(): Promise<Session> {
