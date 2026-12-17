@@ -21,7 +21,8 @@ function Figure({ label, value, strong = false }: { label: string; value: string
   );
 }
 
-export default async function AdminPage() {
+export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
+  const { kunde } = await searchParams;
   const session = await requireAdmin();
   const supabase = await createClient();
   const [{ data: clients }, stats, admins] = await Promise.all([
@@ -44,6 +45,12 @@ export default async function AdminPage() {
           + Neuer Kunde
         </Link>
       </div>
+
+      {kunde === "geloescht" && (
+        <p role="status" className="rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+          Der Kunde wurde mit allen Leads, Zugängen und Verbindungen gelöscht.
+        </p>
+      )}
 
       {(clients ?? []).length === 0 ? (
         <p className="text-muted rounded-3xl bg-white p-10 text-center text-sm">

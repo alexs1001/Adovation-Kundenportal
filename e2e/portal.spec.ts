@@ -137,3 +137,27 @@ test("admin sees all clients, creates a key and receives a lead with it", async 
   await expect(page.getByRole("listitem").filter({ hasText: `E2E ${unique}` })).toContainText("gesperrt");
   expect((await postLead(request, key, { phone: "089 5550001" })).status()).toBe(401);
 });
+
+test("admin deletes a client completely", async ({ page }) => {
+  const name = `Loeschtest ${unique}`;
+  const slug = `loeschtest-${unique}`;
+  await login(page, SEED.admin);
+  await page.goto("/admin/clients/new");
+  await page.getByLabel("Firmenname").fill(name);
+  await page.getByRole("button", { name: "Kunde anlegen" }).click();
+  await expect(page).toHaveURL(/\/admin\/clients\/[0-9a-f-]{36}$/);
+
+  await page.getByText("Kunden löschen …").click();
+  const confirmation = page.getByLabel("Bestätigung Kunden löschen");
+  await confirmation.fill("falsch");
+  await page.getByRole("button", { name: "Kunden endgültig löschen" }).click();
+  await expect(page.getByText("Die Bestätigung stimmt nicht.").last()).toBeVisible();
+
+  await confirmation.fill(slug);
+  await page.getByRole("button", { name: "Kunden endgültig löschen" }).click();
+  await expect(page).toHaveURL(/\/admin\?kunde=geloescht$/);
+  await expect(page.getByRole("status")).toContainText("Der Kunde wurde");
+  await expect(page.getByRole("link", { name })).toHaveCount(0);
+  // Seed clients are untouched.
+  await expect(page.getByRole("link", { name: "Abdichtung Muster GmbH" })).toBeVisible();
+});
