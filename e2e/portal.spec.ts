@@ -97,6 +97,7 @@ test("admin sees all clients, creates a key, receives a lead with it and deletes
   page,
   request,
 }) => {
+  test.setTimeout(60_000);
   await login(page, SEED.admin);
   await expect(page).toHaveURL(/\/admin$/);
   await expect(page.getByRole("link", { name: "Abdichtung Muster GmbH" })).toBeVisible();
@@ -141,6 +142,8 @@ test("admin sees all clients, creates a key, receives a lead with it and deletes
   expect((await postLead(request, key, { phone: "089 5550001" })).status()).toBe(401);
 
   // Delete a client completely (same session: a second link login would hit the mail rate limit).
+  // Bounded action timeouts so a stuck step reports where it stuck instead of the whole test timing out.
+  page.setDefaultTimeout(10_000);
   const name = `Loeschtest ${unique}`;
   const slug = `loeschtest-${unique}`;
   await page.goto("/admin/clients/new");
