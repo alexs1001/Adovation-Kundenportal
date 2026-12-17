@@ -1,9 +1,48 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
 # Adovation Kundenportal – Projektkonzept
 
 > Dieses Dokument ist die Grundlage für die Arbeit an diesem Repo. Lies es vollständig, bevor du Code schreibst.
 > Sprache der Oberfläche und der E-Mails: **Deutsch**. Code, Variablen, Commits, Kommentare: **Englisch**.
 
 @AGENTS.md
+
+---
+
+## 0. Kurzreferenz für die Entwicklung
+
+### Befehle
+
+```bash
+npm run dev                 # http://localhost:3000 (braucht .env.local, siehe README)
+npm run db:start            # lokale Supabase (Docker): Migrationen + Seed
+npm run db:reset            # Migrationen + seed.sql neu einspielen
+npm run lint && npm run format:check && npm run typecheck   # typecheck = next typegen + tsc
+npm test                    # Unit + RLS (RLS braucht laufende Datenbank)
+npm run test:unit           # nur src/**/*.test.ts, ohne Datenbank
+npm run test:rls            # nur supabase/tests/**, gegen Postgres
+npx vitest run src/lib/leads/ingest.test.ts        # eine Datei
+npx vitest run --project unit -t "honeypot"         # Tests nach Name
+npm run build && npm start && npm run test:e2e      # Playwright (e2e/), braucht db:reset + lokale Mailpit
+npx supabase migration new <name>                   # neue Migration
+```
+
+Die CI (`.github/workflows/ci.yml`) führt Lint, Format-Check, Typecheck, Unit- und RLS-Tests, Build und in einem zweiten Job die E2E-Tests gegen eine lokale Supabase aus. Vor einem PR mindestens Lint, Format-Check, Typecheck und `test:unit` lokal grün haben.
+
+**Ohne Docker** (z. B. im Cloud-Container, wo die Supabase-Images nicht ladbar sind): RLS-Tests gegen ein normales Postgres 16 mit `scripts/db/supabase-shim.sql` laufen lassen, Befehle im README unter „RLS-Tests ohne Docker“. Der Shim nie gegen eine echte Supabase-Datenbank ausführen. E2E-Tests laufen dann nur in der CI.
+
+### Architektur im Überblick
+
+- **Drei Supabase-Clients**, je nach Vertrauensstufe: `src/lib/supabase/server.ts` (eingeloggter Nutzer, RLS greift; Standard für Seiten und Server Actions), `admin.ts` (Service Role, `server-only`, umgeht RLS; nur für Lead-Einlieferung, Cron, Mail-Links, Einladungen), `browser.ts` (nur Anon-Key). Berechtigungen gehören in RLS-Policies bzw. Trigger der Migrationen, nicht nur in die App.
+- **Auth-Fluss:** `src/proxy.ts` (Next 16: Middleware heißt „proxy“) erneuert die Session und schickt Nicht-Angemeldete auf `/login`; `/api/*` ist ausgenommen. In Seiten/Actions `requireSession()` / `requireAdmin()` aus `src/lib/auth.ts` verwenden.
+- **Testbare Kernlogik mit injizierten Abhängigkeiten:** `src/lib/leads/ingest.ts` und `reminder-job.ts` enthalten die Abläufe und bekommen alle I/O (Datenbank, Mail, Log) als `deps`, die Uhrzeit als Parameter. Die Produktions-Verdrahtung steht in `ingest-deps.ts` / `reminder-deps.ts`; die Route-Handler sind dünn. Neue Logik mit I/O genauso aufbauen, damit Unit-Tests ohne Datenbank auskommen.
+- **Datenbank-Funktionen statt Mehrfach-Queries:** Statuswechsel + Verlauf (`set_lead_status`), Kennzahlen (`lead_stats`, `lead_report`, `lead_monthly`) und Rate-Limit (`hit_rate_limit`) sind Postgres-Funktionen in `supabase/migrations/`. Sie werden in `supabase/tests/functions.test.ts` getestet. Eine Signatur ändern heißt: neue Migration (alte nie editieren) plus `src/lib/database.types.ts` von Hand nachziehen.
+- **RLS-Tests** (`supabase/tests/db.ts`) laufen direkt über `pg` in einer Transaktion, die immer zurückgerollt wird, und wechseln wie PostgREST per JWT-Claims auf `authenticated`/`anon`. Fixtures legt jeder Test selbst an.
+- **Umgebungsvariablen** nur über `src/lib/env.ts` (zod) lesen: `publicEnv()` bzw. `parseServerEnv(process.env, [...])` mit den tatsächlich benötigten Schlüsseln, damit fehlende optionale Dienste (Resend, `MAIL_LINK_SECRET`) nur die betroffene Funktion abschalten.
+- **Next.js 16 mit `cacheComponents`:** Seiten mit Nutzerdaten brauchen `export const instant = false` oder `await connection()`. `notFound()` liefert wegen Streaming HTTP 200. Vor Next-APIs die Doku in `node_modules/next/dist/docs/` lesen (siehe AGENTS.md).
+- **UI-Bausteine** in `src/components/ui.tsx` (`Card`, `BackLink`, Button-/Input-Klassen) wiederverwenden; Begriffe im Portal siehe Abschnitt 13 „Oberfläche überarbeitet“.
 
 ---
 
