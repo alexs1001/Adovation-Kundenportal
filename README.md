@@ -7,7 +7,7 @@ Stack: Next.js (App Router, TypeScript strict, Tailwind) · Supabase (Postgres, 
 ## Stand
 
 - **Phase 0 (Grundlage):** Next.js-Gerüst, Supabase-Migrationen, RLS-Policies, Seed-Daten, RLS-Tests, CI.
-- **Phase 1 (MVP):** Magic-Link-Login, Lead-API `POST /api/leads`, Benachrichtigungsmail, Kunden- und Admin-Ansicht, Landingpage-Snippet, Anleitungen. Offen ist nur das Deployment, das Alex' Konten braucht: [`docs/produktion.md`](./docs/produktion.md).
+- **Phase 1 (MVP):** Login per Magic Link oder Passwort, Lead-API `POST /api/leads`, Benachrichtigungsmail, Kunden- und Admin-Ansicht, Landingpage-Snippet, Anleitungen. Offen ist nur das Deployment, das Alex' Konten braucht: [`docs/produktion.md`](./docs/produktion.md).
 - **Oberfläche überarbeitet:** verständlichere Texte, klarere Gliederung, Filter wirken sofort. Vorher/Nachher: [`docs/screenshots/ui-ueberarbeitung/`](./docs/screenshots/ui-ueberarbeitung/).
 
 Weitere Doku: [Neuen Kunden anbinden](./docs/onboarding-neuer-kunde.md) · [Landingpage-Snippet](./docs/landingpage-snippet/README.md)
@@ -44,7 +44,7 @@ Dann:
 npm run dev               # http://localhost:3000
 ```
 
-Lokale Mails (Magic Links) landen in Mailpit: http://127.0.0.1:54324. Supabase Studio: http://127.0.0.1:54323.
+Lokale Mails (Magic Links) landen in Mailpit: http://127.0.0.1:54324. Beim ersten Link-Login fragt das Portal nach einem Passwort (überspringbar); danach geht die Anmeldung auch mit Passwort. Supabase Studio: http://127.0.0.1:54323.
 
 ### Seed-Daten
 
@@ -107,7 +107,7 @@ SUPABASE_DB_URL=postgresql://postgres:postgres@127.0.0.1:5432/portal_test npm ru
 
 ## E2E-Tests
 
-`e2e/portal.spec.ts` spielt den ganzen Weg durch: Lead per API einliefern, als Kunde A per Magic Link (aus Mailpit) anmelden, Lead bearbeiten, Zugriff auf Kunde B prüfen, als Admin Schlüssel erzeugen und sperren, Filter wirken ohne Knopf. Voraussetzung: `npm run db:reset`, `.env.local` mit den lokalen Werten, `npm run build && npm start`, dann `npm run test:e2e`. Die CI macht das automatisch im Job „End-to-end“.
+`e2e/portal.spec.ts` spielt den ganzen Weg durch: Lead per API einliefern, als Kunde A per Magic Link (aus Mailpit) anmelden, Lead bearbeiten, Zugriff auf Kunde B prüfen, als Admin Schlüssel erzeugen und sperren, Filter wirken ohne Knopf. `e2e/password.spec.ts` prüft Passwort festlegen nach dem ersten Link-Login und die Anmeldung mit Passwort (Seed-Nutzer `kunde-a2@example.com`). Voraussetzung: `npm run db:reset`, `.env.local` mit den lokalen Werten, `npm run build && npm start`, dann `npm run test:e2e`. Die CI macht das automatisch im Job „End-to-end“.
 
 ## Datenbank-Änderungen
 

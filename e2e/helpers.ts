@@ -6,6 +6,7 @@ export const SEED = {
   admin: "admin@adovation.test",
   clientA: "kunde-a@example.com",
   clientB: "kunde-b@example.com",
+  clientA2: "kunde-a2@example.com",
   keyA: "adv_live_seedKeyClientA_localDevelopmentOnly_000000A",
   keyB: "adv_live_seedKeyClientB_localDevelopmentOnly_000000B",
   leadOfB: "20000000-0000-4000-a000-0000000000b1",
@@ -38,9 +39,11 @@ async function magicLinkFor(request: APIRequestContext, email: string, after: nu
   throw new Error(`No magic link mail for ${email}`);
 }
 
-export async function login(page: Page, email: string) {
+/** Logs in by e-mail link and lands on the first portal page. */
+export async function loginWithLink(page: Page, email: string) {
   const started = Date.now();
   await page.goto("/login");
+  await page.getByRole("button", { name: /Anmeldelink per E-Mail/ }).click();
   await page.getByLabel("E-Mail-Adresse").fill(email);
   await page.getByRole("button", { name: "Anmeldelink senden" }).click();
   await expect(page.getByText("Bitte prüfen Sie Ihr Postfach.")).toBeVisible();
@@ -48,6 +51,15 @@ export async function login(page: Page, email: string) {
   // The link points at the configured site URL; follow it on the app under test.
   const url = new URL(link);
   await page.goto(url.pathname + url.search);
+}
+
+/** Logs in by e-mail link and skips the "set a password" prompt of the first login. */
+export async function login(page: Page, email: string) {
+  await loginWithLink(page, email);
+  if (/\/konto\?willkommen=1/.test(page.url())) {
+    await page.getByRole("button", { name: "Später festlegen" }).click();
+    await expect(page).not.toHaveURL(/\/konto/);
+  }
 }
 
 export async function postLead(request: APIRequestContext, key: string | null, body: unknown, headers = {}) {

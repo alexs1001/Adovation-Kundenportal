@@ -38,6 +38,10 @@ export default async function PortalLayout({ children }: LayoutProps<"/">) {
       <footer className="text-muted mx-auto w-full max-w-5xl px-4 pb-8 text-xs sm:px-6">
         Angemeldet als {session.email}
         {session.clientName ? ` · ${session.clientName}` : admin ? " · Adovation (Admin)" : ""}
+        {" · "}
+        <Link href="/konto" className="underline-offset-2 hover:text-zinc-900 hover:underline">
+          {session.hasPassword ? "Passwort ändern" : "Passwort festlegen"}
+        </Link>
       </footer>
     </div>
   );

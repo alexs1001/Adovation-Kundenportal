@@ -47,7 +47,7 @@ Checkliste, um eine Kunden-Landingpage ans Portal anzuschließen. Dauer: etwa 20
 ## 5. Kunden-Zugang einladen
 
 1. Auf der Kundenseite unter **Zugänge** die E-Mail-Adresse des Mitarbeiters eingeben, **Einladen**.
-2. Der Mitarbeiter bekommt eine Mail mit Link. Danach meldet er sich immer mit seiner E-Mail-Adresse an und bekommt einen Anmeldelink, ein Passwort gibt es nicht.
+2. Der Mitarbeiter bekommt eine Mail mit Link. Nach dem ersten Klick bietet das Portal an, ein Passwort festzulegen. Danach meldet er sich auf jedem Gerät mit E-Mail-Adresse und Passwort an. Ohne Passwort (oder wenn es vergessen ist) geht es weiter mit einem Anmeldelink per E-Mail.
 3. Auftragsverarbeitungsvertrag mit dem Kunden abschließen (Vorlage von Alex).
 
 ## Fehlerbilder
