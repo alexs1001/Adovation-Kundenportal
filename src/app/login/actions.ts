@@ -1,5 +1,6 @@
 "use server";
 
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import { publicEnv } from "@/lib/env";
 import { allowRequest, requestIp } from "@/lib/rate-limit";
@@ -12,6 +13,9 @@ export interface LoginState {
 }
 
 const emailSchema = z.email().max(254);
+
+const TOO_MANY_ATTEMPTS =
+  "Zu viele Anmeldeversuche. Bitte warten Sie einige Minuten und versuchen Sie es dann erneut.";
 
 export async function requestMagicLink(_prev: LoginState, formData: FormData): Promise<LoginState> {
   const parsed = emailSchema.safeParse(
@@ -30,10 +34,7 @@ export async function requestMagicLink(_prev: LoginState, formData: FormData): P
     allowRequest("login-email", email, 5, 15 * 60),
   ]);
   if (!ipOk || !emailOk) {
-    return {
-      status: "error",
-      message: "Zu viele Anmeldeversuche. Bitte warten Sie einige Minuten und versuchen Sie es dann erneut.",
-    };
+    return { status: "error", message: TOO_MANY_ATTEMPTS, email };
   }
 
   const supabase = await createClient();
@@ -60,4 +61,56 @@ export async function requestMagicLink(_prev: LoginState, formData: FormData): P
   }
 
   return { status: "sent", email };
+}
+
+export async function signInWithPassword(_prev: LoginState, formData: FormData): Promise<LoginState> {
+  const rawEmail = String(formData.get("email") ?? "")
+    .trim()
+    .toLowerCase();
+  const password = String(formData.get("password") ?? "");
+  const parsed = emailSchema.safeParse(rawEmail);
+  if (!parsed.success) {
+    return { status: "error", message: "Bitte geben Sie eine gültige E-Mail-Adresse ein.", email: rawEmail };
+  }
+  const email = parsed.data;
+  if (!password || password.length > 200) {
+    return { status: "error", message: "Bitte geben Sie Ihr Passwort ein.", email };
+  }
+
+  // Separate buckets from the magic link, a little looser because typos are common.
+  const ip = await requestIp();
+  const [ipOk, emailOk] = await Promise.all([
+    allowRequest("password-ip", ip, 20, 15 * 60),
+    allowRequest("password-email", email, 8, 15 * 60),
+  ]);
+  if (!ipOk || !emailOk) {
+    return { status: "error", message: TOO_MANY_ATTEMPTS, email };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error) {
+    if (error.status === 429) {
+      return { status: "error", message: TOO_MANY_ATTEMPTS, email };
+    }
+    if (error.status && error.status >= 500) {
+      console.error(
+        JSON.stringify({ event: "password_login_failed", code: error.code ?? null, status: error.status }),
+      );
+      return {
+        status: "error",
+        message: "Die Anmeldung hat gerade nicht geklappt. Bitte später erneut versuchen.",
+        email,
+      };
+    }
+    // Same answer for unknown addresses, wrong passwords and accounts without a password.
+    return {
+      status: "error",
+      message:
+        "E-Mail-Adresse oder Passwort stimmen nicht. Noch kein Passwort oder vergessen? Melden Sie sich mit einem Link an.",
+      email,
+    };
+  }
+
+  redirect("/");
 }
