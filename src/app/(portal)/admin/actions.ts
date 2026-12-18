@@ -8,6 +8,10 @@ import { requireAdmin } from "@/lib/auth";
 import { publicEnv } from "@/lib/env";
 import { fieldConfigSchema } from "@/lib/field-config";
 import { inviteErrorResult } from "@/lib/invite-errors";
+import { mailConfigOrNull } from "@/lib/mail/config";
+import { escapeHtml } from "@/lib/mail/escape";
+import { sendMail } from "@/lib/mail/resend";
+import { allowRequest } from "@/lib/rate-limit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -226,4 +230,47 @@ export async function deleteClientLeadsAction(formData: FormData) {
   }
   const { error } = await supabase.from("leads").delete().eq("client_id", clientId);
   redirect(`/admin/clients/${clientId}?purge=${error ? "failed" : "done"}`);
+}
+
+/** Sends a short test mail to the signed-in admin, to check the Resend setup end to end. */
+export async function sendTestMailAction(): Promise<FormState> {
+  const session = await requireAdmin();
+  if (!session.email) return { error: "Ihr Zugang hat keine E-Mail-Adresse." };
+  const config = mailConfigOrNull();
+  if (!config) return { error: "Der Mailversand ist noch nicht eingerichtet." };
+  if (!(await allowRequest("test-mail", session.userId, 5, 3600))) {
+    return { error: "Zu viele Testmails. Bitte in einer Stunde erneut versuchen." };
+  }
+
+  const text = [
+    "Hallo,",
+    "",
+    "dies ist eine Testmail aus dem Adovation-Kundenportal.",
+    "Wenn sie angekommen ist, funktioniert der Versand der Lead-Benachrichtigungen.",
+    "",
+    "Viele Grüße",
+    "Adovation Lead System",
+  ].join("\n");
+  try {
+    await sendMail(
+      {
+        to: [session.email],
+        subject: "Testmail aus dem Adovation-Kundenportal",
+        text,
+        html: text
+          .split("\n")
+          .map((line) => (line ? `<p style="margin:0 0 4px">${escapeHtml(line)}</p>` : "<br>"))
+          .join(""),
+      },
+      config.RESEND_API_KEY,
+      config.MAIL_FROM,
+    );
+  } catch (error) {
+    console.error(JSON.stringify({ event: "test_mail_failed", error: String(error).slice(0, 300) }));
+    return {
+      error:
+        "Die Testmail konnte nicht verschickt werden. Meist ist die Domain bei Resend noch nicht bestätigt oder der API-Schlüssel falsch.",
+    };
+  }
+  return { ok: true };
 }

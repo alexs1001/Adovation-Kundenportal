@@ -4,8 +4,10 @@ import { listPortalUsers } from "@/lib/admin-queries";
 import { requireAdmin } from "@/lib/auth";
 import { formatCurrency, formatPercent } from "@/lib/format";
 import { getLeadStats } from "@/lib/leads/queries";
+import { mailConfigOrNull } from "@/lib/mail/config";
 import { createClient } from "@/lib/supabase/server";
 import { InviteForm } from "./invite-form";
+import { TestMailForm } from "./test-mail-form";
 import { UsersList } from "./users-list";
 
 export const metadata = { title: "Kunden · Adovation Kundenportal" };
@@ -30,6 +32,7 @@ export default async function AdminPage() {
     listPortalUsers({ role: "admin" }),
   ]);
   const byClient = new Map(stats.map((s) => [s.clientId, s]));
+  const mail = mailConfigOrNull();
 
   return (
     <div className="space-y-8">
@@ -91,6 +94,32 @@ export default async function AdminPage() {
           <UsersList users={admins} back="/admin" currentUserId={session.userId} />
           <InviteForm clientId={null} role="admin" />
         </div>
+      </Card>
+
+      <Card
+        title="E-Mail-Versand"
+        description="Über diesen Weg bekommen Kunden die Nachricht über neue Leads und Erinnerungen."
+      >
+        {mail ? (
+          <div className="space-y-4">
+            <dl className="grid gap-3 text-sm sm:grid-cols-2">
+              <div>
+                <dt className="text-muted text-xs">Absender</dt>
+                <dd className="font-medium break-all">{mail.MAIL_FROM}</dd>
+              </div>
+              <div>
+                <dt className="text-muted text-xs">Kopie aller Lead-Mails an</dt>
+                <dd className="font-medium break-all">{mail.ADMIN_BCC_EMAIL}</dd>
+              </div>
+            </dl>
+            <TestMailForm email={session.email} />
+          </div>
+        ) : (
+          <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            Noch nicht eingerichtet: Neue Leads werden gespeichert, aber niemand bekommt eine E-Mail. Es
+            fehlen die Einstellungen <code>RESEND_API_KEY</code> und <code>ADMIN_BCC_EMAIL</code> in Vercel.
+          </p>
+        )}
       </Card>
     </div>
   );
