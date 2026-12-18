@@ -25,6 +25,10 @@ test("first link login offers a password, which then works for the next login", 
   await page.getByRole("button", { name: "Abmelden" }).click();
   await expect(page).toHaveURL(/\/login/);
 
+  // Link login is the default; returning users switch to the password form.
+  await expect(page.getByRole("button", { name: "Anmeldelink senden" })).toBeVisible();
+  await page.getByRole("button", { name: "Mit Passwort anmelden" }).click();
+
   // Wrong password: generic message, no hint whether the address exists.
   await page.getByLabel("E-Mail-Adresse").fill(SEED.clientA2);
   await page.getByLabel("Passwort", { exact: true }).fill("falsches Passwort 1");

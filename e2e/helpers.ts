@@ -43,7 +43,6 @@ async function magicLinkFor(request: APIRequestContext, email: string, after: nu
 export async function loginWithLink(page: Page, email: string) {
   const started = Date.now();
   await page.goto("/login");
-  await page.getByRole("button", { name: /Anmeldelink per E-Mail/ }).click();
   await page.getByLabel("E-Mail-Adresse").fill(email);
   await page.getByRole("button", { name: "Anmeldelink senden" }).click();
   await expect(page.getByText("Bitte prüfen Sie Ihr Postfach.")).toBeVisible();
