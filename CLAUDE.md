@@ -371,7 +371,7 @@ Arbeite in dieser Reihenfolge. Nach jeder Phase lauffähigen Stand liefern, kurz
 1. **Aufbewahrungsfrist** für Leads (Monate) und ob automatisch gelöscht wird.
 2. **Provisionsmodell:** Soll das Portal Provisionen berechnen oder nur den Auftragswert festhalten? (Vorerst nur festhalten.)
 3. **Wer pflegt den Status?** Annahme: die Kunden. Falls das nicht klappt, kann Adovation per Telefon nachfassen und Status selbst setzen.
-4. **Domain:** `portal.adovation.de` wird angenommen, muss von Alex in DNS/Vercel bestätigt werden.
+4. **Domain:** `portal.adovation.de` ist entschieden (Alex, 2026-12-18), seit 2026-12-18 live (CNAME `portal` bei IONOS, `NEXT_PUBLIC_APP_URL` und Supabase-Site-URL umgestellt, siehe `docs/produktion.md`). `adovation-kundenportal.vercel.app` bleibt als Ausweichadresse.
 5. **Tarife:** Vercel Hobby ist für geschäftliche Nutzung nicht erlaubt, produktiv ist Vercel Pro nötig. Supabase Free pausiert inaktive Projekte, produktiv ist Supabase Pro nötig. Beides muss Alex vor dem Livegang buchen. **Entschieden 2026-12-15:** Während der privaten Testphase (keine Kunden, keine echten Leads) laufen Free bzw. Hobby; Wechsel auf Pro vor dem ersten echten Kunden.
 
 ---
