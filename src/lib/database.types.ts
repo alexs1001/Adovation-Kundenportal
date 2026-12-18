@@ -198,6 +198,7 @@ export type Database = {
         Args: { p_key: string; p_limit: number; p_window_seconds: number };
         Returns: boolean;
       };
+      is_protected_account: { Args: { p_user_id: string }; Returns: boolean };
       set_lead_status: {
         Args: { p_lead_id: string; p_status: string; p_deal_value?: number | null; p_note?: string | null };
         Returns: undefined;

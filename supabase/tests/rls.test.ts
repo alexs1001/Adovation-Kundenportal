@@ -325,3 +325,120 @@ describe("profiles", () => {
     }),
   );
 });
+
+describe("protected owner account", () => {
+  /** Makes the fixture admin a protected account, plus a second, ordinary admin. */
+  async function protect(q: <T>(sql: string, params?: unknown[]) => Promise<T[]>, f: Fixture) {
+    const otherAdmin = crypto.randomUUID();
+    await q("insert into public.protected_accounts (email) values ($1)", [`${f.adminId}@rls-test.example`]);
+    await q(
+      `insert into auth.users (instance_id, id, aud, role, email, encrypted_password, created_at, updated_at)
+       values ('00000000-0000-0000-0000-000000000000', $1, 'authenticated', 'authenticated', $2, '', now(), now())`,
+      [otherAdmin, `${otherAdmin}@rls-test.example`],
+    );
+    await q("insert into public.profiles (id, role) values ($1, 'admin')", [otherAdmin]);
+    return otherAdmin;
+  }
+
+  it(
+    "another admin can neither demote nor remove the protected admin",
+    scenario(async ({ f, q, fail, as }) => {
+      const otherAdmin = await protect(q, f);
+      await as({ kind: "user", id: otherAdmin });
+      expect(
+        (
+          await fail("update profiles set role = 'client', client_id = $2 where id = $1", [
+            f.adminId,
+            f.clientA,
+          ])
+        ).code,
+      ).toBe("42501");
+      expect((await fail("delete from profiles where id = $1", [f.adminId])).code).toBe("42501");
+      // Detaching from a client (as "delete client" does) stays possible.
+      expect(
+        await q("update profiles set client_id = null where id = $1 returning id", [f.adminId]),
+      ).toHaveLength(1);
+      // The ordinary admin can still be managed by the protected one.
+      await as({ kind: "user", id: f.adminId });
+      expect(await q("delete from profiles where id = $1 returning id", [otherAdmin])).toHaveLength(1);
+    }),
+  );
+
+  it(
+    "the protected login cannot be deleted, banned or renamed, even with full database rights",
+    scenario(async ({ f, q, fail, as }) => {
+      await protect(q, f);
+      // Like the service role / Supabase Auth admin API: triggers apply to every role.
+      await as({ kind: "anon" });
+      await q("reset role");
+      expect((await fail("delete from auth.users where id = $1", [f.adminId])).code).toBe("42501");
+      expect(
+        (
+          await fail("update auth.users set banned_until = now() + interval '1 year' where id = $1", [
+            f.adminId,
+          ])
+        ).code,
+      ).toBe("42501");
+      expect((await fail("update auth.users set deleted_at = now() where id = $1", [f.adminId])).code).toBe(
+        "42501",
+      );
+      expect(
+        (await fail("update auth.users set email = 'evil@example.com' where id = $1", [f.adminId])).code,
+      ).toBe("42501");
+      // Normal sign-in bookkeeping still works.
+      expect(
+        await q("update auth.users set updated_at = now() where id = $1 returning id", [f.adminId]),
+      ).toHaveLength(1);
+      // Other users stay deletable.
+      expect(await q("delete from auth.users where id = $1 returning id", [f.userB])).toHaveLength(1);
+    }),
+  );
+
+  it(
+    "the list of protected accounts is not reachable through the API",
+    scenario(async ({ f, fail, as }) => {
+      for (const actor of [f.adminId, f.userA]) {
+        await as({ kind: "user", id: actor });
+        expect((await fail("select * from protected_accounts")).code).toBe("42501");
+        expect((await fail("delete from protected_accounts")).code).toBe("42501");
+        expect((await fail("select is_protected_account($1)", [actor])).code).toBe("42501");
+      }
+      await as({ kind: "anon" });
+      expect((await fail("select * from protected_accounts")).code).toBe("42501");
+    }),
+  );
+});
+
+describe("status history", () => {
+  it(
+    "clients cannot forge status changes in the history, set_lead_status still records them",
+    scenario(async ({ f, q, fail, as }) => {
+      await as({ kind: "user", id: f.userA });
+      expect(
+        (
+          await fail(
+            `insert into lead_events (lead_id, type, from_status, to_status, actor)
+             values ($1, 'status_change', 'new', 'won', $2)`,
+            [f.leadA, f.userA],
+          )
+        ).code,
+      ).toBe("42501");
+      await q("select set_lead_status($1, 'contacted')", [f.leadA]);
+      const rows = await q<{ to_status: string }>(
+        "select to_status from lead_events where lead_id = $1 and type = 'status_change'",
+        [f.leadA],
+      );
+      expect(rows.map((r) => r.to_status)).toEqual(["contacted"]);
+      // The marker does not leak into later statements of the same transaction.
+      expect(
+        (
+          await fail(
+            `insert into lead_events (lead_id, type, from_status, to_status, actor)
+             values ($1, 'status_change', 'contacted', 'won', $2)`,
+            [f.leadA, f.userA],
+          )
+        ).code,
+      ).toBe("42501");
+    }),
+  );
+});
