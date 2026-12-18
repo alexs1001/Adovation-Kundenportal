@@ -17,7 +17,11 @@ Was für den Livegang nötig ist.
 3. **Authentication > Sign In / Providers**: E-Mail an, „Allow new users to sign up“ **aus** (Zugänge nur per Einladung). Der Passwort-Login braucht keine weitere Einstellung. Optional: „Minimum password length“ auf 10 (prüft die App ohnehin); „Prevent use of leaked passwords“ gibt es erst im Pro-Tarif.
 4. **Authentication > URL Configuration**: Site URL `https://portal.adovation.de`, Redirect URLs `https://portal.adovation.de/auth/confirm` und als Ausweichadresse `https://adovation-kundenportal.vercel.app/auth/confirm`.
 5. **Authentication > Email Templates**: „Magic Link“ und „Invite user“ mit dem Inhalt aus `supabase/templates/magic_link.html` und `supabase/templates/invite.html` ersetzen, Betreff wie in `supabase/config.jsonc`.
-6. **Authentication > SMTP Settings**: eigenes SMTP aktivieren (Supabase-eigener Versand ist stark begrenzt). Mit Resend: Host `smtp.resend.com`, Port `465`, Benutzer `resend`, Passwort = Resend-API-Key, Absender z. B. `portal@adovation.de`.
+6. **Authentication > Emails > SMTP Settings**: „Enable custom SMTP“ an (der eingebaute Supabase-Versand schickt nur wenige Mails pro Stunde und nur an Team-Mitglieder). Erst wenn die Domain bei Resend bestätigt ist (Abschnitt 2):
+   - Sender email `portal@adovation.de`, Sender name `Adovation Kundenportal`
+   - Host `smtp.resend.com`, Port `465`, Username `resend`
+   - Password: ein eigener Resend-API-Schlüssel nur für Supabase (siehe Abschnitt 2)
+   - Danach unter **Authentication > Rate Limits** „Rate limit for sending emails“ prüfen (Standard 30 pro Stunde reicht).
 7. Ersten Admin anlegen: **Authentication > Users > Invite user** mit Alex' Adresse, danach im SQL-Editor:
    ```sql
    insert into public.profiles (id, role, full_name)
@@ -27,8 +31,27 @@ Was für den Livegang nötig ist.
 
 ## 2. Resend
 
-1. Domain `adovation.de` verifizieren (SPF, DKIM, DMARC-Einträge im DNS), Region EU wählen, falls angeboten.
-2. API-Key mit Sende-Rechten erzeugen.
+Free-Tarif reicht: 3.000 Mails im Monat, höchstens 100 am Tag, eine eigene Domain. Wird es mehr, ist der nächste Tarif nötig.
+
+1. Domain `adovation.de` ist in Resend angelegt (Region **EU, Irland**, ohne Öffnungs- und Klick-Tracking). Die DNS-Einträge liegen bei IONOS und betreffen nur Unteradressen, das bestehende Postfach von adovation.de bleibt unberührt:
+
+   | Typ   | Name (Host)         | Wert                                                             |
+   | ----- | ------------------- | ---------------------------------------------------------------- |
+   | TXT   | `resend._domainkey` | DKIM-Schlüssel aus Resend (Domains > adovation.de)               |
+   | MX    | `send`              | `feedback-smtp.eu-west-1.amazonses.com`, Priorität 10            |
+   | TXT   | `send`              | `v=spf1 include:amazonses.com ~all`                              |
+   | CNAME | `rsend`             | `send.forge.rmta.net`                                            |
+   | TXT   | `_dmarc`            | `v=DMARC1; p=none;` (empfohlen, nur falls noch keiner existiert) |
+
+   Am einfachsten über den Ein-Klick-Link, den Resend für IONOS anbietet (Domains > adovation.de > „Auto configure“).
+
+2. Zwei API-Schlüssel unter **API Keys** anlegen, beide mit „Sending access“ und auf die Domain `adovation.de` beschränkt:
+   - `portal-vercel` → in Vercel als `RESEND_API_KEY`
+   - `supabase-smtp` → in Supabase als SMTP-Passwort (Abschnitt 1, Schritt 6)
+
+   Getrennte Schlüssel, damit einer gesperrt werden kann, ohne den anderen Versand zu stoppen. Den Schlüssel zeigt Resend nur einmal an.
+
+3. Prüfen: Im Portal unter **Kunden** unten „E-Mail-Versand“ auf „Testmail an mich senden“ tippen. Die Karte zeigt auch, ob die Variablen fehlen.
 
 ## 3. Vercel
 
@@ -42,7 +65,7 @@ Was für den Livegang nötig ist.
    | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | anon/publishable key                                                               |
    | `SUPABASE_SERVICE_ROLE_KEY`     | service_role/secret key (nur Server)                                               |
    | `RESEND_API_KEY`                | aus Resend                                                                         |
-   | `ADMIN_BCC_EMAIL`               | interne Kopie aller Lead-Mails, z. B. `leads@adovation.de`                         |
+   | `ADMIN_BCC_EMAIL`               | interne Kopie aller Lead-Mails und Fehlerwarnungen, ein Postfach, das jemand liest |
    | `NEXT_PUBLIC_APP_URL`           | `https://portal.adovation.de`                                                      |
    | `CRON_SECRET`                   | zufällige Zeichenkette, mind. 16 Zeichen (schützt die Erinnerungs-Route)           |
    | `MAIL_LINK_SECRET`              | zufällige Zeichenkette, mind. 32 Zeichen (signiert die Status-Links in Lead-Mails) |
