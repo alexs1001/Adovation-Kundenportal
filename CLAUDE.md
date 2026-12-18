@@ -421,7 +421,7 @@ scripts/db/supabase-shim.sql  Nur für RLS-Tests ohne Docker (siehe README)
 - `anon` hat auf keine Tabelle Rechte.
 - Leads: Admin darf auch löschen (Löschkonzept). Einfügen nur per Service Role.
 - Kunden-Einschränkung auf `status`, `deal_value`, `closed_at` per Trigger `leads_enforce_client_update` (Fehlercode `42501`).
-- `lead_events`: Nutzer dürfen nur `status_change` und `note` anlegen, nur im eigenen Namen (`actor = auth.uid()`), nur für sichtbare Leads. Kein Update, Löschen nur durch Admins. `email_sent`/`reminder_sent` schreibt das System per Service Role.
+- `lead_events`: Nutzer dürfen nur `note` anlegen (`status_change` nur über `set_lead_status()`, seit 2026-12-18), nur im eigenen Namen (`actor = auth.uid()`), nur für sichtbare Leads. Kein Update, Löschen nur durch Admins. `email_sent`/`reminder_sent` schreibt das System per Service Role.
 - `profiles`: Nutzer können ihre Rolle oder Kundenzuordnung nicht selbst ändern; Anlegen/Ändern nur durch Admins.
 - Selbstregistrierung ist in `supabase/config.jsonc` abgeschaltet (`enable_signup: false`); Nutzer kommen nur per Einladung. In der Produktion muss das im Supabase-Dashboard genauso eingestellt werden.
 
