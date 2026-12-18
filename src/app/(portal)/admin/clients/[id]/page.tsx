@@ -34,7 +34,7 @@ const REMOVE_MESSAGES: Record<string, string> = {
 
 export default async function ClientDetailPage({ params, searchParams }: PageProps<"/admin/clients/[id]">) {
   const { id } = await params;
-  const { purge, remove } = await searchParams;
+  const { purge, remove, zugang } = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const session = await requireAdmin();
   const supabase = await createClient();
@@ -138,7 +138,7 @@ export default async function ClientDetailPage({ params, searchParams }: PagePro
         description="Mitarbeiter des Kunden, die sich im Portal anmelden und ihre Leads bearbeiten können. Sie sehen nur die Leads dieses Kunden."
       >
         <div className="space-y-4">
-          <UsersList users={users} back={back} currentUserId={session.userId} />
+          <UsersList users={users} back={back} currentUserId={session.userId} notice={zugang} />
           <InviteForm clientId={id} role="client" />
         </div>
       </Card>

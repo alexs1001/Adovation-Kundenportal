@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { isProtectedAccount } from "@/lib/admin-queries";
 import { deleteClient, type DeleteClientDeps } from "@/lib/admin/delete-client";
 import { generateApiKey } from "@/lib/api-keys";
 import { requireAdmin } from "@/lib/auth";
@@ -213,8 +214,14 @@ export async function removeUserAction(formData: FormData) {
   const rawBack = String(formData.get("back") ?? "");
   const back = /^\/admin(\/clients\/[0-9a-f-]{36})?$/.test(rawBack) ? rawBack : "/admin";
   if (userId === session.userId) redirect(back);
+  // The owner's login can never be removed (also enforced by a database trigger).
+  if (await isProtectedAccount(userId)) redirect(`${back}?zugang=geschuetzt`);
   // Deleting the auth user cascades to profiles; history entries keep actor = null.
-  await createAdminClient().auth.admin.deleteUser(userId);
+  const { error } = await createAdminClient().auth.admin.deleteUser(userId);
+  if (error) {
+    console.error(JSON.stringify({ event: "user_remove_failed", code: error.code ?? null }));
+    redirect(`${back}?zugang=fehler`);
+  }
   revalidatePath(back);
   redirect(back);
 }

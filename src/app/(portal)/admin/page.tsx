@@ -24,7 +24,7 @@ function Figure({ label, value, strong = false }: { label: string; value: string
 }
 
 export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
-  const { kunde } = await searchParams;
+  const { kunde, zugang } = await searchParams;
   const session = await requireAdmin();
   const supabase = await createClient();
   const [{ data: clients }, stats, admins] = await Promise.all([
@@ -98,7 +98,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
         description="Diese Personen sind Admins: Sie sehen alle Kunden und Leads und können Kunden verwalten."
       >
         <div className="space-y-4">
-          <UsersList users={admins} back="/admin" currentUserId={session.userId} />
+          <UsersList users={admins} back="/admin" currentUserId={session.userId} notice={zugang} />
           <InviteForm clientId={null} role="admin" />
         </div>
       </Card>

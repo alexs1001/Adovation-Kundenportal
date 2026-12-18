@@ -10,6 +10,7 @@ export const SEED = {
   keyA: "adv_live_seedKeyClientA_localDevelopmentOnly_000000A",
   keyB: "adv_live_seedKeyClientB_localDevelopmentOnly_000000B",
   leadOfB: "20000000-0000-4000-a000-0000000000b1",
+  clientBId: "10000000-0000-4000-a000-00000000000b",
 };
 
 interface MailpitSummary {
