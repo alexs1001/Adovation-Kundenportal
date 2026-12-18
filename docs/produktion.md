@@ -15,7 +15,7 @@ Was für den Livegang nötig ist.
    ```
    Die Seed-Daten (`supabase/seed.sql`) **nicht** in Produktion einspielen.
 3. **Authentication > Sign In / Providers**: E-Mail an, „Allow new users to sign up“ **aus** (Zugänge nur per Einladung). Der Passwort-Login braucht keine weitere Einstellung. Optional: „Minimum password length“ auf 10 (prüft die App ohnehin); „Prevent use of leaked passwords“ gibt es erst im Pro-Tarif.
-4. **Authentication > URL Configuration**: Site URL `https://portal.adovation.de`, Redirect URL `https://portal.adovation.de/auth/confirm`.
+4. **Authentication > URL Configuration**: Site URL `https://portal.adovation.de`, Redirect URLs `https://portal.adovation.de/auth/confirm` und als Ausweichadresse `https://adovation-kundenportal.vercel.app/auth/confirm`.
 5. **Authentication > Email Templates**: „Magic Link“ und „Invite user“ mit dem Inhalt aus `supabase/templates/magic_link.html` und `supabase/templates/invite.html` ersetzen, Betreff wie in `supabase/config.jsonc`.
 6. **Authentication > SMTP Settings**: eigenes SMTP aktivieren (Supabase-eigener Versand ist stark begrenzt). Mit Resend: Host `smtp.resend.com`, Port `465`, Benutzer `resend`, Passwort = Resend-API-Key, Absender z. B. `portal@adovation.de`.
 7. Ersten Admin anlegen: **Authentication > Users > Invite user** mit Alex' Adresse, danach im SQL-Editor:
@@ -50,7 +50,7 @@ Was für den Livegang nötig ist.
 
 4. Erinnerungsmails: `/api/cron/reminders` muss alle 10–15 Minuten aufgerufen werden (Header `Authorization: Bearer <CRON_SECRET>`). Auf Vercel Pro in `vercel.json` eintragen:
    `"crons": [{ "path": "/api/cron/reminders", "schedule": "*/10 * * * *" }]`. Vercel Hobby erlaubt nur einen Lauf pro Tag, das reicht für die 1-Stunden-Erinnerung nicht. Ohne `RESEND_API_KEY` antwortet die Route nur mit `skipped`.
-5. Domain `portal.adovation.de` hinzufügen und den angezeigten DNS-Eintrag (CNAME) beim Domain-Anbieter setzen.
+5. Domain `portal.adovation.de` (im Projekt hinzugefügt am 2026-12-18). DNS bei IONOS (Nameserver `ui-dns`): ein CNAME-Eintrag, Hostname `portal`, zeigt auf `52b80b46048b792d.vercel-dns-017.com` (Wert, den Vercel für dieses Projekt empfiehlt; `cname.vercel-dns.com` geht ebenfalls). Die übrigen Einträge von `adovation.de` (Website, E-Mail, Resend) bleiben unberührt. Sobald Vercel die Domain als gültig meldet: `NEXT_PUBLIC_APP_URL` auf `https://portal.adovation.de` setzen und neu deployen (die Variable steckt in Login-Links, Einladungen, Lead-Mails und Status-Links). `adovation-kundenportal.vercel.app` bleibt als Ausweichadresse erreichbar.
 
 ## 4. Abnahme
 
