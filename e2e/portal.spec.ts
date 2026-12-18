@@ -44,8 +44,36 @@ test("lead API: rejects bad keys, validates, accepts and deduplicates", async ({
 });
 
 test("redirects logged-out visitors to the login page", async ({ page }) => {
-  await page.goto("/leads");
-  await expect(page).toHaveURL(/\/login/);
+  for (const path of [
+    "/leads",
+    "/admin",
+    "/admin/clients/new",
+    `/admin/clients/${SEED.clientBId}`,
+    "/reports",
+  ]) {
+    await page.goto(path);
+    await expect(page).toHaveURL(/\/login/);
+    await expect(page.getByRole("heading", { name: "Anmelden" })).toBeVisible();
+  }
+});
+
+test("logged-out requests get no data from export or cron", async ({ request }) => {
+  const exported = await request.get("/leads/export?status=all", { maxRedirects: 0 });
+  expect([302, 303, 307]).toContain(exported.status());
+  expect(exported.headers()["location"]).toContain("/login");
+  expect((await request.get("/api/cron/reminders")).status()).toBe(401);
+  expect(
+    (await request.get("/api/cron/reminders", { headers: { authorization: "Bearer falsch" } })).status(),
+  ).toBe(401);
+});
+
+test("pages send security headers", async ({ request }) => {
+  const res = await request.get("/login");
+  const headers = res.headers();
+  expect(headers["content-security-policy"]).toContain("frame-ancestors 'none'");
+  expect(headers["x-frame-options"]).toBe("DENY");
+  expect(headers["x-content-type-options"]).toBe("nosniff");
+  expect(headers["x-powered-by"]).toBeUndefined();
 });
 
 test("client A sees and works on own leads only", async ({ page }) => {
@@ -88,9 +116,16 @@ test("client A sees and works on own leads only", async ({ page }) => {
   await page.goto("/leads?q=01701234567&status=all");
   await expect(page.getByText("Max Muster")).toBeVisible();
 
+  // The CSV export only contains own leads, even when asking for client B.
+  const csv = await (await page.request.get(`/leads/export?status=all&client=${SEED.clientBId}`)).text();
+  expect(csv).toContain(leadName);
+  expect(csv).not.toContain("Sabine Dach");
+
   // Admin pages are not reachable.
-  await page.goto("/admin");
-  await expect(page).toHaveURL(/\/leads$/);
+  for (const path of ["/admin", "/admin/clients/new", `/admin/clients/${SEED.clientBId}`]) {
+    await page.goto(path);
+    await expect(page).toHaveURL(/\/leads$/);
+  }
 });
 
 test("admin sees all clients, creates a key, receives a lead with it and deletes a client", async ({
