@@ -511,3 +511,9 @@ src/lib/leads/reminder-job.ts       Ablauf eines Erinnerungslaufs (I/O über dep
 - Auswertung „Erste Reaktion“: Zeit vom Eingang bis zum ersten Statuswechsel weg von „Neu“, Durchschnitt.
 - Mailversand (2026-12-18): Resend Free-Tarif, Domain `adovation.de` in Region EU (eu-west-1), ohne Öffnungs-/Klick-Tracking. `sendMail` wiederholt `429` und `5xx` bis zu dreimal (Idempotency-Key verhindert Doppelversand). Admin-Startseite zeigt unter „E-Mail-Versand“, ob Resend eingerichtet ist, mit „Testmail an mich senden“ (5 pro Stunde). Supabase-Auth-Mails gehen über Resend-SMTP mit eigenem Schlüssel, Einrichtung in `docs/produktion.md`.
 - CSV: Semikolon, UTF-8 mit BOM, Dezimalkomma (Excel auf Deutsch). Werte, die mit `= + - @` beginnen, bekommen ein `'` davor (Schutz vor Formeln). Höchstens 5000 Zeilen.
+
+### Sicherheitsprüfung (2026-12-18)
+
+- Migration `20261218000100_security_hardening.sql`: Tabelle `protected_accounts` (E-Mail, ohne API-Zugriff, auch nicht für die Service Role) mit dem Inhaber-Zugang. Trigger auf `profiles` (nicht löschen, Rolle bleibt `admin`) und auf `auth.users` (nicht löschen, sperren, soft-löschen oder E-Mail ändern) gelten für jede Datenbankrolle, also auch für `auth.admin.deleteUser()`. Aufheben nur per SQL als `postgres` (Zeile in `protected_accounts` löschen). Die App fragt `is_protected_account()` (nur Service Role) ab, blendet „Zugang entfernen“ aus und weist es serverseitig ab; schlägt die Abfrage fehl, gilt der Zugang als geschützt.
+- `lead_events` vom Typ `status_change` können Nutzer nicht mehr selbst schreiben, nur `set_lead_status()` (markiert die Zeile per transaktionslokaler Einstellung `portal.status_change_lead`).
+- Sicherheits-Header in `next.config.ts` (CSP ohne Fremd-Origins, `frame-ancestors 'none'`, `X-Frame-Options`, `nosniff`, Referrer-/Permissions-Policy, HSTS, kein `X-Powered-By`). Lädt eine Seite künftig etwas von einer anderen Domain, muss die CSP ergänzt werden.
