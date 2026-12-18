@@ -1,9 +1,48 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
 # Adovation Kundenportal – Projektkonzept
 
 > Dieses Dokument ist die Grundlage für die Arbeit an diesem Repo. Lies es vollständig, bevor du Code schreibst.
 > Sprache der Oberfläche und der E-Mails: **Deutsch**. Code, Variablen, Commits, Kommentare: **Englisch**.
 
 @AGENTS.md
+
+---
+
+## 0. Kurzreferenz für die Entwicklung
+
+### Befehle
+
+```bash
+npm run dev                 # http://localhost:3000 (braucht .env.local, siehe README)
+npm run db:start            # lokale Supabase (Docker): Migrationen + Seed
+npm run db:reset            # Migrationen + seed.sql neu einspielen
+npm run lint && npm run format:check && npm run typecheck   # typecheck = next typegen + tsc
+npm test                    # Unit + RLS (RLS braucht laufende Datenbank)
+npm run test:unit           # nur src/**/*.test.ts, ohne Datenbank
+npm run test:rls            # nur supabase/tests/**, gegen Postgres
+npx vitest run src/lib/leads/ingest.test.ts        # eine Datei
+npx vitest run --project unit -t "honeypot"         # Tests nach Name
+npm run build && npm start && npm run test:e2e      # Playwright (e2e/), braucht db:reset + lokale Mailpit
+npx supabase migration new <name>                   # neue Migration
+```
+
+Die CI (`.github/workflows/ci.yml`) führt Lint, Format-Check, Typecheck, Unit- und RLS-Tests, Build und in einem zweiten Job die E2E-Tests gegen eine lokale Supabase aus. Vor einem PR mindestens Lint, Format-Check, Typecheck und `test:unit` lokal grün haben.
+
+**Ohne Docker** (z. B. im Cloud-Container, wo die Supabase-Images nicht ladbar sind): RLS-Tests gegen ein normales Postgres 16 mit `scripts/db/supabase-shim.sql` laufen lassen, Befehle im README unter „RLS-Tests ohne Docker“. Der Shim nie gegen eine echte Supabase-Datenbank ausführen. E2E-Tests laufen dann nur in der CI.
+
+### Architektur im Überblick
+
+- **Drei Supabase-Clients**, je nach Vertrauensstufe: `src/lib/supabase/server.ts` (eingeloggter Nutzer, RLS greift; Standard für Seiten und Server Actions), `admin.ts` (Service Role, `server-only`, umgeht RLS; nur für Lead-Einlieferung, Cron, Mail-Links, Einladungen), `browser.ts` (nur Anon-Key). Berechtigungen gehören in RLS-Policies bzw. Trigger der Migrationen, nicht nur in die App.
+- **Auth-Fluss:** `src/proxy.ts` (Next 16: Middleware heißt „proxy“) erneuert die Session und schickt Nicht-Angemeldete auf `/login`; `/api/*` ist ausgenommen. In Seiten/Actions `requireSession()` / `requireAdmin()` aus `src/lib/auth.ts` verwenden.
+- **Testbare Kernlogik mit injizierten Abhängigkeiten:** `src/lib/leads/ingest.ts` und `reminder-job.ts` enthalten die Abläufe und bekommen alle I/O (Datenbank, Mail, Log) als `deps`, die Uhrzeit als Parameter. Die Produktions-Verdrahtung steht in `ingest-deps.ts` / `reminder-deps.ts`; die Route-Handler sind dünn. Neue Logik mit I/O genauso aufbauen, damit Unit-Tests ohne Datenbank auskommen.
+- **Datenbank-Funktionen statt Mehrfach-Queries:** Statuswechsel + Verlauf (`set_lead_status`), Kennzahlen (`lead_stats`, `lead_report`, `lead_monthly`) und Rate-Limit (`hit_rate_limit`) sind Postgres-Funktionen in `supabase/migrations/`. Sie werden in `supabase/tests/functions.test.ts` getestet. Eine Signatur ändern heißt: neue Migration (alte nie editieren) plus `src/lib/database.types.ts` von Hand nachziehen.
+- **RLS-Tests** (`supabase/tests/db.ts`) laufen direkt über `pg` in einer Transaktion, die immer zurückgerollt wird, und wechseln wie PostgREST per JWT-Claims auf `authenticated`/`anon`. Fixtures legt jeder Test selbst an.
+- **Umgebungsvariablen** nur über `src/lib/env.ts` (zod) lesen: `publicEnv()` bzw. `parseServerEnv(process.env, [...])` mit den tatsächlich benötigten Schlüsseln, damit fehlende optionale Dienste (Resend, `MAIL_LINK_SECRET`) nur die betroffene Funktion abschalten.
+- **Next.js 16 mit `cacheComponents`:** Seiten mit Nutzerdaten brauchen `export const instant = false` oder `await connection()`. `notFound()` liefert wegen Streaming HTTP 200. Vor Next-APIs die Doku in `node_modules/next/dist/docs/` lesen (siehe AGENTS.md).
+- **UI-Bausteine** in `src/components/ui.tsx` (`Card`, `BackLink`, Button-/Input-Klassen) wiederverwenden; Begriffe im Portal siehe Abschnitt 13 „Oberfläche überarbeitet“.
 
 ---
 
@@ -58,7 +97,7 @@ Kunde / Admin → Portal (Next.js, Vercel) → Supabase Auth + Row Level Securit
 **Stack (festgelegt):**
 
 - Next.js (App Router) + TypeScript (strict) + Tailwind CSS
-- Supabase: Postgres, Auth (E-Mail-Magic-Link), Row Level Security
+- Supabase: Postgres, Auth (E-Mail-Magic-Link und Passwort), Row Level Security
 - Resend für E-Mails
 - Vercel fürs Hosting, GitHub fürs Repo
 - zod für Validierung
@@ -206,7 +245,7 @@ Stil: minimalistisch, hell, Apple-nah (viel Weißraum, klare Typografie, dezente
 
 ### Kunden-Ansicht
 
-- **Login:** E-Mail-Magic-Link, kein Passwort.
+- **Login:** E-Mail und Passwort oder E-Mail-Magic-Link. Beim ersten Login per Link wird angeboten, ein Passwort festzulegen (überspringbar). Der Link bleibt der Weg bei vergessenem Passwort. Passwort unter „Mein Zugang“ änderbar.
 - **Lead-Liste:** neueste zuerst, Filter nach Status und Zeitraum, Suche nach Name/Telefon/PLZ. Neue Leads deutlich markiert.
 - **Lead-Detail:** alle Angaben, Telefonnummer und E-Mail als Tipp-Links (`tel:`, `mailto:`), Statuswechsel mit einem Tipp, Notizen, Verlauf. Bei Status „Auftrag" Auftragswert eintragen.
 - **Kleine Kennzahlen oben:** neue Leads, Leads diesen Monat, Anteil kontaktiert, gewonnene Aufträge.
@@ -394,9 +433,10 @@ scripts/db/supabase-shim.sql  Nur für RLS-Tests ohne Docker (siehe README)
 
 ```
 src/proxy.ts                         Session-Refresh, Weiterleitung nicht Angemeldeter auf /login
-src/app/login, src/app/auth/*        Magic-Link-Login, /auth/confirm (token_hash), Abmelden
+src/app/login, src/app/auth/*        Login (Passwort oder Magic Link), /auth/confirm (token_hash), Abmelden
+src/app/(portal)/konto               „Mein Zugang“: Passwort festlegen/ändern, Willkommensschritt nach erstem Link-Login
 src/app/(portal)/leads               Lead-Liste, Detail, Server Actions (Status, Notizen, Admin: Test/Löschen)
-src/app/(portal)/admin               Kunden, Zusatzfelder, API-Schlüssel, Zugänge, Leads eines Kunden löschen
+src/app/(portal)/admin               Kunden, Zusatzfelder, API-Schlüssel, Zugänge, Leads eines Kunden bzw. ganzen Kunden löschen
 src/app/api/leads/route.ts           Lead-Einlieferung
 src/lib/leads/ingest.ts              Logik der Einlieferung, I/O über injizierte deps (testbar)
 src/lib/leads/ingest-deps.ts         Produktions-Verdrahtung (Supabase Service Role + Resend)
@@ -432,6 +472,18 @@ docs/                                Landingpage-Snippet, Onboarding, Produktion
 - Lead-Liste: Filter wirken sofort (Status als Chips, Zeitraum/Kunde/Test-Leads ohne „Filtern“-Knopf, Suche nach kurzer Tipp-Pause). URL-Aufbau in `src/lib/leads/filter-href.ts`, Komponente `src/app/(portal)/leads/lead-filters.tsx`.
 - Lead-Detail: Herkunft zeigt Kunden nur Landingpage, Kampagne und Suchbegriff; UTM-Details und GCLID nur Admins.
 - Vorher/Nachher-Screenshots: `docs/screenshots/ui-ueberarbeitung/`.
+
+### Login mit Passwort (2026-12-17)
+
+- Zusätzlich zum Magic Link: Anmeldung mit E-Mail und Passwort (`signInWithPassword`, Server Action). Keine Schemaänderung.
+- Supabase verrät der App nicht, ob ein Nutzer ein Passwort hat. Das Portal setzt deshalb in den `user_metadata` `password_set: true` (beim Speichern) bzw. `password_prompt_skipped: true` („Später festlegen“). Diese Werte steuern nur die Oberfläche, keine Rechte.
+- `/auth/confirm` leitet nach einem Link-Login auf `/konto?willkommen=1`, solange keiner der beiden Werte gesetzt ist; sonst wie bisher auf `/`.
+- Passwortregeln (`src/lib/password.ts`): mindestens 10 Zeichen, höchstens 72 Byte (bcrypt), keine trivialen/sehr häufigen Passwörter, nicht aus dem Namen der E-Mail-Adresse gebaut. Keine Pflicht zu Sonderzeichen, damit es auf dem Handy einfach bleibt.
+- Passwort ändern braucht nur eine gültige Sitzung, nicht das alte Passwort (wer es vergessen hat, meldet sich per Link an und setzt ein neues).
+- Rate-Limit Passwort-Login: 20 Versuche pro IP und 8 pro Adresse in 15 Minuten (eigene Zähler, getrennt vom Magic Link). Falsches Passwort, unbekannte Adresse und Konto ohne Passwort bekommen dieselbe Meldung.
+- Lokal `minimum_password_length = 10` in `supabase/config.jsonc`. In der Produktion reicht die Standard-Einstellung (E-Mail-Anbieter an), weil die App die Regeln selbst prüft; optional dieselbe Mindestlänge im Dashboard setzen.
+
+- Kunden löschen (Admin, Kundenseite unten, Bestätigung mit der internen Kennung): entfernt erst die Zugänge der Kunden-Mitarbeiter (Auth-Admin-API, Profile per Cascade; Admins werden nur vom Kunden gelöst), dann alle Leads mit Verlauf, dann den Kunden (API-Schlüssel per Cascade). Bricht ein Schritt ab, bleibt der Kunde bestehen und kann erneut gelöscht werden. Ablauf in `src/lib/admin/delete-client.ts`, keine Schemaänderung.
 
 **Offen:** Schritt 10 (Deployment) braucht Alex' Konten und Entscheidungen, Anleitung in `docs/produktion.md`. Datenbank-Typen sind von Hand geschrieben, bei Gelegenheit mit `npx supabase gen types typescript --local` ersetzen.
 

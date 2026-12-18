@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { deleteClient, type DeleteClientDeps } from "@/lib/admin/delete-client";
 import { generateApiKey } from "@/lib/api-keys";
 import { requireAdmin } from "@/lib/auth";
 import { publicEnv } from "@/lib/env";
@@ -273,4 +274,56 @@ export async function sendTestMailAction(): Promise<FormState> {
     };
   }
   return { ok: true };
+}
+
+/** Remove a client with its logins, leads, history and landing page keys. */
+export async function deleteClientAction(formData: FormData) {
+  const session = await requireAdmin();
+  const clientId = uuid.parse(formData.get("clientId"));
+  const supabase = await createClient();
+  const admin = createAdminClient();
+
+  const deps: DeleteClientDeps = {
+    async findClient(id) {
+      const { data } = await supabase.from("clients").select("slug").eq("id", id).maybeSingle();
+      return data;
+    },
+    async listMembers(id) {
+      const { data, error } = await supabase.from("profiles").select("id, role").eq("client_id", id);
+      if (error) throw error;
+      return (data ?? []).map((p) => ({ id: p.id, role: p.role === "admin" ? "admin" : "client" }));
+    },
+    async deleteUser(userId) {
+      const { error } = await admin.auth.admin.deleteUser(userId);
+      if (error) throw error;
+    },
+    async detachAdmin(userId) {
+      const { error } = await supabase.from("profiles").update({ client_id: null }).eq("id", userId);
+      if (error) throw error;
+    },
+    async deleteLeads(id) {
+      const { error } = await supabase.from("leads").delete().eq("client_id", id);
+      if (error) throw error;
+    },
+    async deleteClientRow(id) {
+      const { data, error } = await supabase.from("clients").delete().eq("id", id).select("id");
+      if (error) throw error;
+      if (!data?.length) throw new Error("client not deleted");
+    },
+  };
+
+  const result = await deleteClient(deps, {
+    clientId,
+    confirmation: String(formData.get("confirmation") ?? ""),
+    currentUserId: session.userId,
+  });
+  if (!result.ok) {
+    if (result.reason === "not_found") redirect("/admin");
+    if (result.reason === "failed")
+      console.error(JSON.stringify({ event: "client_delete_failed", step: result.step }));
+    redirect(`/admin/clients/${clientId}?remove=${result.reason}`);
+  }
+  revalidatePath("/admin");
+  revalidatePath("/leads");
+  redirect("/admin?kunde=geloescht");
 }

@@ -5,6 +5,7 @@
 --   admin@adovation.test        -> admin
 --   kunde-a@example.com         -> client "Abdichtung Muster GmbH"
 --   kunde-b@example.com         -> client "Dachbau Beispiel KG"
+--   kunde-a2@example.com        -> client "Abdichtung Muster GmbH" (used by the password e2e test)
 
 -- ---------------------------------------------------------------------------
 -- Auth users (+ email identities so magic-link sign-in works locally)
@@ -21,7 +22,8 @@ select
 from (values
   ('00000000-0000-4000-a000-000000000001'::uuid, 'admin@adovation.test'),
   ('00000000-0000-4000-a000-0000000000a1'::uuid, 'kunde-a@example.com'),
-  ('00000000-0000-4000-a000-0000000000b1'::uuid, 'kunde-b@example.com')
+  ('00000000-0000-4000-a000-0000000000b1'::uuid, 'kunde-b@example.com'),
+  ('00000000-0000-4000-a000-0000000000a2'::uuid, 'kunde-a2@example.com')
 ) as u(id, email);
 
 insert into auth.identities (id, user_id, provider_id, provider, identity_data, last_sign_in_at, created_at, updated_at)
@@ -32,7 +34,8 @@ from auth.users u
 where u.id in (
   '00000000-0000-4000-a000-000000000001',
   '00000000-0000-4000-a000-0000000000a1',
-  '00000000-0000-4000-a000-0000000000b1'
+  '00000000-0000-4000-a000-0000000000b1',
+  '00000000-0000-4000-a000-0000000000a2'
 );
 
 -- ---------------------------------------------------------------------------
@@ -69,7 +72,8 @@ insert into public.clients (id, name, slug, notification_emails, field_config) v
 insert into public.profiles (id, role, client_id, full_name) values
   ('00000000-0000-4000-a000-000000000001', 'admin', null, 'Admin Lokal'),
   ('00000000-0000-4000-a000-0000000000a1', 'client', '10000000-0000-4000-a000-00000000000a', 'Kunde A Mitarbeiter'),
-  ('00000000-0000-4000-a000-0000000000b1', 'client', '10000000-0000-4000-a000-00000000000b', 'Kunde B Mitarbeiter');
+  ('00000000-0000-4000-a000-0000000000b1', 'client', '10000000-0000-4000-a000-00000000000b', 'Kunde B Mitarbeiter'),
+  ('00000000-0000-4000-a000-0000000000a2', 'client', '10000000-0000-4000-a000-00000000000a', 'Kunde A Zweiter Zugang');
 
 -- ---------------------------------------------------------------------------
 -- API keys for local testing (only hashes are stored; the plain keys are listed

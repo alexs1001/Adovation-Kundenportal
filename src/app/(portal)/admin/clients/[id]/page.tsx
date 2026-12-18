@@ -8,7 +8,12 @@ import { parseFieldConfig } from "@/lib/field-config";
 import { formatDate } from "@/lib/format";
 import { getLeadStats } from "@/lib/leads/queries";
 import { createClient } from "@/lib/supabase/server";
-import { deleteClientLeadsAction, revokeApiKeyAction, updateClientAction } from "../../actions";
+import {
+  deleteClientAction,
+  deleteClientLeadsAction,
+  revokeApiKeyAction,
+  updateClientAction,
+} from "../../actions";
 import { ApiKeyForm } from "../../api-key-form";
 import { ClientForm } from "../../client-form";
 import { InviteForm } from "../../invite-form";
@@ -22,9 +27,14 @@ const PURGE_MESSAGES: Record<string, string> = {
   done: "Alle Leads dieses Kunden wurden gelöscht.",
 };
 
+const REMOVE_MESSAGES: Record<string, string> = {
+  confirm: "Die Bestätigung stimmt nicht. Bitte genau wie angezeigt eingeben.",
+  failed: "Der Kunde konnte nicht vollständig gelöscht werden. Bitte erneut versuchen.",
+};
+
 export default async function ClientDetailPage({ params, searchParams }: PageProps<"/admin/clients/[id]">) {
   const { id } = await params;
-  const { purge } = await searchParams;
+  const { purge, remove } = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const session = await requireAdmin();
   const supabase = await createClient();
@@ -171,6 +181,51 @@ export default async function ClientDetailPage({ params, searchParams }: PagePro
             <p className={`text-sm ${purge === "done" ? "text-emerald-700" : "text-red-600"}`}>
               {PURGE_MESSAGES[purge]}
             </p>
+          )}
+        </div>
+      </details>
+
+      <details
+        className="group rounded-3xl border border-zinc-200/70 bg-white p-5 sm:p-6"
+        open={Boolean(remove)}
+      >
+        <summary className="text-muted cursor-pointer text-sm font-medium select-none hover:text-red-700">
+          Kunden löschen …
+        </summary>
+        <div className="mt-4 space-y-3">
+          <p className="text-muted text-sm leading-6">
+            Löscht <strong className="font-medium text-zinc-900">{client.name}</strong> vollständig aus dem
+            Portal: alle Leads mit Notizen und Verlauf, alle Zugänge der Mitarbeiter des Kunden und alle
+            Verbindungen zur Landingpage. Landingpages dieses Kunden können danach keine Leads mehr schicken.
+            Das lässt sich nicht rückgängig machen.
+          </p>
+          <p className="text-muted text-sm leading-6">
+            Soll der Kunde nur vorübergehend ruhen, nehmen Sie oben stattdessen den Haken bei „Kunde ist
+            aktiv“ heraus.
+          </p>
+          <form action={deleteClientAction} className="space-y-2">
+            <input type="hidden" name="clientId" value={id} />
+            <label className="block text-sm">
+              Zur Bestätigung <strong className="font-mono font-medium">{client.slug}</strong> eingeben:
+            </label>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <input
+                name="confirmation"
+                autoComplete="off"
+                aria-label="Bestätigung Kunden löschen"
+                placeholder={client.slug}
+                className={`font-mono text-sm sm:flex-1 ${inputClass}`}
+              />
+              <button
+                type="submit"
+                className="rounded-full bg-red-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-red-700"
+              >
+                Kunden endgültig löschen
+              </button>
+            </div>
+          </form>
+          {typeof remove === "string" && REMOVE_MESSAGES[remove] && (
+            <p className="text-sm text-red-600">{REMOVE_MESSAGES[remove]}</p>
           )}
         </div>
       </details>

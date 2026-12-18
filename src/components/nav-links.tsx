@@ -10,8 +10,9 @@ export function NavLinks({ admin }: { admin: boolean }) {
     { href: "/leads", label: "Leads" },
     { href: "/reports", label: "Auswertung" },
   ];
+  // On phones the links get their own row under logo and sign-out, so the header never overflows.
   return (
-    <nav className="flex flex-1 items-center gap-1 text-sm">
+    <nav className="order-last flex w-full items-center gap-1 overflow-x-auto text-sm sm:order-none sm:w-auto sm:flex-1">
       {items.map((item) => {
         const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
         return (
@@ -19,7 +20,7 @@ export function NavLinks({ admin }: { admin: boolean }) {
             key={item.href}
             href={item.href}
             aria-current={active ? "page" : undefined}
-            className={`rounded-full px-3.5 py-1.5 font-medium transition ${
+            className={`shrink-0 rounded-full px-3.5 py-1.5 font-medium transition ${
               active ? "bg-zinc-900 text-white" : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"
             }`}
           >
