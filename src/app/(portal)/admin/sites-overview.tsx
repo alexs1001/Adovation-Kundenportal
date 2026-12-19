@@ -93,6 +93,7 @@ export async function SitesOverview() {
                   <div className="min-w-0">
                     <Link
                       href={`/admin/clients/${site.client_id}/performance?site=${site.id}&period=7`}
+                      aria-label={`Page-Performance: ${site.clients?.name ?? "Unbekannter Kunde"}, ${site.label || site.site_id}`}
                       className="text-sm font-medium after:absolute after:inset-0"
                     >
                       {site.clients?.name ?? "Unbekannter Kunde"}
