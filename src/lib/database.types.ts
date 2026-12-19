@@ -189,9 +189,103 @@ export type Database = {
           },
         ];
       };
+      tracking_sites: {
+        Row: {
+          id: string;
+          client_id: string;
+          site_id: string;
+          label: string;
+          domains: string[];
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          client_id: string;
+          site_id: string;
+          label?: string;
+          domains?: string[];
+          created_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["tracking_sites"]["Insert"]>;
+        Relationships: [
+          {
+            foreignKeyName: "tracking_sites_client_id_fkey";
+            columns: ["client_id"];
+            isOneToOne: false;
+            referencedRelation: "clients";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      page_events: {
+        Row: {
+          id: number;
+          site_id: string;
+          client_id: string;
+          created_at: string;
+          event: "page_view" | "step_view" | "form_submit" | "booking";
+          step: string | null;
+          path: string | null;
+          referrer_host: string | null;
+          utm_source: string | null;
+          utm_medium: string | null;
+          utm_campaign: string | null;
+          utm_content: string | null;
+          device: "mobile" | "desktop";
+          visitor_hash: string;
+        };
+        Insert: {
+          site_id: string;
+          /** Set by a trigger from the site. */
+          client_id?: string;
+          created_at?: string;
+          event: "page_view" | "step_view" | "form_submit" | "booking";
+          step?: string | null;
+          path?: string | null;
+          referrer_host?: string | null;
+          utm_source?: string | null;
+          utm_medium?: string | null;
+          utm_campaign?: string | null;
+          utm_content?: string | null;
+          device: "mobile" | "desktop";
+          visitor_hash: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["page_events"]["Insert"]>;
+        Relationships: [
+          {
+            foreignKeyName: "page_events_site_id_fkey";
+            columns: ["site_id"];
+            isOneToOne: false;
+            referencedRelation: "tracking_sites";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "page_events_client_id_fkey";
+            columns: ["client_id"];
+            isOneToOne: false;
+            referencedRelation: "clients";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Views: { [_ in never]: never };
     Functions: {
+      tracking_daily_salt: { Args: Record<PropertyKey, never>; Returns: string };
+      page_performance: {
+        Args: { p_client_id: string; p_from: string; p_to: string; p_site_id?: string | null };
+        Returns: {
+          day: string;
+          source: string | null;
+          device: string;
+          variant: string | null;
+          visits: number;
+          form_views: number;
+          form_submits: number;
+          booking_views: number;
+          bookings: number;
+        }[];
+      };
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
       current_client_id: { Args: Record<PropertyKey, never>; Returns: string };
       hit_rate_limit: {

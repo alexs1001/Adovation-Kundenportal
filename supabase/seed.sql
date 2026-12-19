@@ -140,3 +140,47 @@ insert into public.lead_events (lead_id, type, from_status, to_status, note, act
   ('20000000-0000-4000-a000-0000000000a2', 'note', null, null, 'Rückruf am Donnerstag vereinbart.', '00000000-0000-4000-a000-0000000000a1', now() - interval '1 day'),
   ('20000000-0000-4000-a000-0000000000a4', 'status_change', 'appointment', 'won', null, '00000000-0000-4000-a000-0000000000a1', now() - interval '5 days'),
   ('20000000-0000-4000-a000-0000000000b2', 'status_change', 'new', 'contacted', null, '00000000-0000-4000-a000-0000000000b1', now() - interval '5 days');
+
+-- ---------------------------------------------------------------------------
+-- Page performance: client A has a tracked landing page with 60 days of fake
+-- visits, client B a site without domain and without data (empty state).
+-- "localhost" lets a local test page send events (the admin form only accepts
+-- public domains).
+-- ---------------------------------------------------------------------------
+insert into public.tracking_sites (id, client_id, site_id, label, domains) values
+  ('30000000-0000-4000-a000-0000000000a1', '10000000-0000-4000-a000-00000000000a',
+   'abdichtung-muster-seed01', 'Landingpage Keller (Seed)', array['abdichtung-muster.example', 'localhost']),
+  ('30000000-0000-4000-a000-0000000000b1', '10000000-0000-4000-a000-00000000000b',
+   'dachbau-beispiel-seed01', 'Landingpage Dach (Seed)', '{}');
+
+with visitors as (
+  select d, i, abs(('x' || substr(md5(d || '-' || i), 1, 8))::bit(32)::int) as r
+  from generate_series(0, 59) as d, generate_series(1, 25 + (d * 37) % 20) as i
+),
+visits as (
+  select
+    md5('seed-visitor-' || d || '-' || i) as visitor_hash,
+    date_trunc('day', now()) - make_interval(days => d) + make_interval(mins => 7 * 60 + r % 840) as started_at,
+    case when r % 1000 < 550 then 0 when r % 1000 < 750 then 1 when r % 1000 < 850 then 2
+         when r % 1000 < 900 then 3 else 4 end as stage,
+    case when (r / 1000) % 10 < 6 then 'google' else null end as utm_source,
+    case (r / 1000) % 10 when 6 then 'facebook.com' when 7 then 'facebook.com' when 9 then 'bing.com' else null end as referrer_host,
+    case when (r / 10000) % 3 = 2 then 'desktop' else 'mobile' end as device,
+    case when (r / 1000) % 10 < 6 then (case when (r / 30000) % 2 = 0 then 'variante-a' else 'variante-b' end) end as utm_content
+  from visitors
+)
+insert into public.page_events (site_id, created_at, event, step, path, referrer_host, utm_source, utm_medium,
+                                utm_campaign, utm_content, device, visitor_hash)
+select '30000000-0000-4000-a000-0000000000a1', v.started_at + make_interval(secs => s.offset_s), s.event, s.step,
+       s.path, v.referrer_host, v.utm_source, case when v.utm_source is not null then 'cpc' end,
+       case when v.utm_source is not null then 'keller-abdichtung' end, v.utm_content, v.device, v.visitor_hash
+from visits v
+cross join lateral (values
+  (0, 0, 'page_view', '/', '/'),
+  (0, 1, 'step_view', 'Landingpage', '/'),
+  (1, 40, 'step_view', 'Demo-Anfrage', '/demo-anfrage'),
+  (2, 140, 'form_submit', 'Demo-Anfrage', '/demo-anfrage'),
+  (3, 150, 'step_view', 'Termin buchen', '/termin-buchen'),
+  (4, 260, 'booking', 'Termin buchen', '/termin-buchen')
+) as s(min_stage, offset_s, event, step, path)
+where v.stage >= s.min_stage and v.started_at <= now();
