@@ -42,7 +42,7 @@ function berlinOffset(at: Date): number {
 }
 
 /** UTC instant of midnight (Berlin) on the given Berlin calendar day. */
-function berlinMidnight(year: number, monthIndex: number, day: number): Date {
+export function berlinMidnight(year: number, monthIndex: number, day: number): Date {
   const guess = new Date(Date.UTC(year, monthIndex, day));
   // Two passes handle the day a DST switch happens on.
   let result = new Date(guess.getTime() - berlinOffset(guess));

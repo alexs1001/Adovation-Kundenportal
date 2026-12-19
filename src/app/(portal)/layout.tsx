@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { NavLinks } from "@/components/nav-links";
 import { requireSession } from "@/lib/auth";
+import { createClient } from "@/lib/supabase/server";
 
 // Every page here depends on the logged-in user, so there is no static shell to prerender.
 export const instant = false;
@@ -9,6 +10,13 @@ export const instant = false;
 export default async function PortalLayout({ children }: LayoutProps<"/">) {
   const session = await requireSession();
   const admin = session.profile.role === "admin";
+  // Clients only see the page performance tab once Adovation has set up a tracked site for them.
+  let performance = false;
+  if (!admin) {
+    const supabase = await createClient();
+    const { count } = await supabase.from("tracking_sites").select("id", { count: "exact", head: true });
+    performance = (count ?? 0) > 0;
+  }
 
   return (
     <div className="flex min-h-full flex-col">
@@ -23,7 +31,7 @@ export default async function PortalLayout({ children }: LayoutProps<"/">) {
               className="h-auto w-24"
             />
           </Link>
-          <NavLinks admin={admin} />
+          <NavLinks admin={admin} performance={performance} />
           <form action="/auth/signout" method="post">
             <button
               type="submit"

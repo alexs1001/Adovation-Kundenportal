@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { SnippetBox } from "@/components/page-performance/snippet-box";
 import { StatTiles } from "@/components/stat-tiles";
 import { BackLink, Card, inputClass, secondaryButton } from "@/components/ui";
 import { listPortalUsers } from "@/lib/admin-queries";
@@ -7,7 +8,9 @@ import { requireAdmin } from "@/lib/auth";
 import { parseFieldConfig } from "@/lib/field-config";
 import { formatDate } from "@/lib/format";
 import { getLeadStats } from "@/lib/leads/queries";
+import { publicEnv } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
+import { listTrackingSites } from "@/lib/tracking/queries";
 import {
   deleteClientAction,
   deleteClientLeadsAction,
@@ -17,7 +20,9 @@ import {
 import { ApiKeyForm } from "../../api-key-form";
 import { ClientForm } from "../../client-form";
 import { InviteForm } from "../../invite-form";
+import { NewTrackingSiteForm, TrackingSiteSettings } from "../../tracking-sites";
 import { UsersList } from "../../users-list";
+import { ClientTabs } from "./client-tabs";
 
 export const metadata = { title: "Kunde · Adovation Kundenportal" };
 
@@ -39,12 +44,14 @@ export default async function ClientDetailPage({ params, searchParams }: PagePro
   const session = await requireAdmin();
   const supabase = await createClient();
 
-  const [{ data: client }, { data: keys }, stats, users] = await Promise.all([
+  const [{ data: client }, { data: keys }, stats, users, sites] = await Promise.all([
     supabase.from("clients").select("*").eq("id", id).maybeSingle(),
     supabase.from("api_keys").select("*").eq("client_id", id).order("created_at", { ascending: false }),
     getLeadStats(id),
     listPortalUsers({ clientId: id }),
+    listTrackingSites(id),
   ]);
+  const appUrl = publicEnv().NEXT_PUBLIC_APP_URL;
   if (!client) notFound();
   const back = `/admin/clients/${id}`;
   const activeKeys = (keys ?? []).filter((k) => !k.revoked_at);
@@ -70,6 +77,8 @@ export default async function ClientDetailPage({ params, searchParams }: PagePro
           </Link>
         </div>
       </div>
+
+      <ClientTabs clientId={id} active="overview" />
 
       <StatTiles stats={stats[0]} showValue />
 
@@ -130,6 +139,46 @@ export default async function ClientDetailPage({ params, searchParams }: PagePro
               </ul>
             </details>
           )}
+        </div>
+      </Card>
+
+      <Card
+        title="Seiten-Tracking"
+        description={
+          <>
+            Misst, wie gut die Landingpages des Kunden konvertieren (Reiter „Page-Performance“). Ohne Cookies,
+            ohne IP-Adressen. Das Snippet kommt auf jeder Seite des Funnels in den <code>&lt;head&gt;</code>.
+          </>
+        }
+      >
+        <div className="space-y-5">
+          {sites.length === 0 ? (
+            <p className="text-muted rounded-2xl bg-zinc-50 px-4 py-3 text-sm">
+              Noch keine Seite eingerichtet.
+            </p>
+          ) : (
+            <ul className="space-y-4">
+              {sites.map((site) => (
+                <li key={site.id} className="space-y-2 rounded-2xl border border-zinc-100 p-4">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <span
+                      aria-hidden
+                      className={`size-2 shrink-0 rounded-full ${site.domains.length > 0 ? "bg-emerald-500" : "bg-amber-400"}`}
+                    />
+                    <p className="text-sm font-medium">{site.label || "Seite ohne Namen"}</p>
+                    <p className="text-muted text-xs">
+                      {site.domains.length > 0
+                        ? site.domains.join(", ")
+                        : "Noch keine Domain eingetragen, es wird nichts gezählt"}
+                    </p>
+                  </div>
+                  <SnippetBox appUrl={appUrl} siteId={site.site_id} />
+                  <TrackingSiteSettings site={site} />
+                </li>
+              ))}
+            </ul>
+          )}
+          <NewTrackingSiteForm clientId={id} />
         </div>
       </Card>
 

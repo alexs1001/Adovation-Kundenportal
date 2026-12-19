@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-export function NavLinks({ admin }: { admin: boolean }) {
+export function NavLinks({ admin, performance = false }: { admin: boolean; performance?: boolean }) {
   const pathname = usePathname();
   const items = [
     ...(admin ? [{ href: "/admin", label: "Kunden" }] : []),
     { href: "/leads", label: "Leads" },
     { href: "/reports", label: "Auswertung" },
+    ...(performance ? [{ href: "/performance", label: "Page-Performance" }] : []),
   ];
   // On phones the links get their own row under logo and sign-out, so the header never overflows.
   return (
