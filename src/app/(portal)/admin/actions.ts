@@ -57,6 +57,8 @@ const clientSchema = z.object({
     })
     .pipe(fieldConfigSchema),
   active: z.boolean(),
+  show_reports: z.boolean(),
+  show_performance: z.boolean(),
 });
 
 function readClientForm(formData: FormData) {
@@ -66,6 +68,8 @@ function readClientForm(formData: FormData) {
     notification_emails: formData.get("notification_emails") ?? "",
     field_config: formData.get("field_config") ?? "[]",
     active: formData.get("active") === "on",
+    show_reports: formData.get("show_reports") === "on",
+    show_performance: formData.get("show_performance") === "on",
   });
 }
 

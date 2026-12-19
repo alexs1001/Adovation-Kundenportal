@@ -12,9 +12,11 @@ export default async function PerformancePage({ searchParams }: PageProps<"/perf
   const session = await requireSession();
   const clientId = session.profile.client_id;
   if (session.profile.role === "admin" || !clientId) redirect("/admin");
+  // Switched on per client by an admin; the database enforces the same rule (RLS).
+  if (!session.features.performance) redirect("/leads");
 
   const sites = await listTrackingSites(clientId);
-  const { range, siteId } = readPerfParams(
+  const { range, siteId, compare } = readPerfParams(
     await searchParams,
     sites.map((s) => s.id),
   );
@@ -33,6 +35,7 @@ export default async function PerformancePage({ searchParams }: PageProps<"/perf
         sites={sites}
         range={range}
         siteId={siteId}
+        compare={compare}
         basePath="/performance"
         appUrl={publicEnv().NEXT_PUBLIC_APP_URL}
         admin={false}

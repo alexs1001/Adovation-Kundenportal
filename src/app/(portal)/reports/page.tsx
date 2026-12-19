@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { requireSession } from "@/lib/auth";
 import { formatCurrency, formatPercent } from "@/lib/format";
 import { listClients } from "@/lib/leads/queries";
@@ -14,6 +15,8 @@ const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v
 export default async function ReportsPage({ searchParams }: PageProps<"/reports">) {
   const session = await requireSession();
   const admin = session.profile.role === "admin";
+  // Clients only see reports if an admin switched them on for their client.
+  if (!session.features.reports) redirect("/leads");
   const sp = await searchParams;
   const period = parseReportPeriod(first(sp.period));
   const requestedClient = first(sp.client) ?? "";
