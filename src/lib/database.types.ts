@@ -20,6 +20,8 @@ export type Database = {
           notification_emails: string[];
           field_config: Json;
           active: boolean;
+          show_reports: boolean;
+          show_performance: boolean;
           created_at: string;
         };
         Insert: {
@@ -29,6 +31,8 @@ export type Database = {
           notification_emails?: string[];
           field_config?: Json;
           active?: boolean;
+          show_reports?: boolean;
+          show_performance?: boolean;
           created_at?: string;
         };
         Update: Partial<Database["public"]["Tables"]["clients"]["Insert"]>;
@@ -271,6 +275,32 @@ export type Database = {
     };
     Views: { [_ in never]: never };
     Functions: {
+      page_funnel_steps: {
+        Args: { p_client_id: string; p_from: string; p_to: string; p_site_id?: string | null };
+        Returns: {
+          step: string;
+          kind: "page" | "form_submit" | "booking";
+          source: string | null;
+          device: string;
+          variant: string | null;
+          visits: number;
+          ended: number;
+          position_sum: number;
+          time_sum: number;
+          time_count: number;
+        }[];
+      };
+      page_site_summary: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          site_id: string;
+          visits: number;
+          form_submits: number;
+          booking_views: number;
+          bookings: number;
+          last_event_at: string | null;
+        }[];
+      };
       tracking_daily_salt: { Args: Record<PropertyKey, never>; Returns: string };
       page_performance: {
         Args: { p_client_id: string; p_from: string; p_to: string; p_site_id?: string | null };

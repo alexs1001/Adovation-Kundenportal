@@ -532,7 +532,10 @@ src/lib/tracking/performance.ts               KPIs, Funnel, Verlauf, Aufschlüss
 src/lib/tracking/range.ts, sites.ts           Zeiträume (Berliner Tage, Vorzeitraum), site_id/Domains/Snippet
 src/components/page-performance/              Reiter-Inhalt (für Admin und Kunde gleich), Diagramme
 src/app/(portal)/admin/clients/[id]/performance   Reiter beim Kunden (Admin); Reiterleiste in client-tabs.tsx
-src/app/(portal)/performance                  Dasselbe für Kunden-Logins (Menüpunkt nur, wenn eine Seite existiert)
+src/app/(portal)/performance                  Dasselbe für Kunden-Logins (nur wenn für den Kunden freigeschaltet)
+src/lib/tracking/steps.ts                     Schritt-Analyse: Reihenfolge, Absprung, Engpass, Zeit, Vergleich nach Gruppen
+src/lib/tracking/overview.ts                  Zustand je Seite für die Admin-Übersicht (läuft / keine Domain / still)
+src/app/(portal)/admin/sites-overview.tsx     „Angebundene Seiten“ auf der Admin-Startseite (letzte 7 Tage)
 ```
 
 **Entscheidungen**
@@ -543,4 +546,7 @@ src/app/(portal)/performance                  Dasselbe für Kunden-Logins (Menü
 - Events nur von hinterlegten Domains (Origin-Prüfung + CORS); ohne Domain wird nichts gezählt. `www.` gilt als dieselbe Domain, sonst exakter Hostname. Bot-Filter per User-Agent, Rate-Limit 60 Events pro Besucher in 10 Minuten (`hit_rate_limit`).
 - Ein Besuch zählt für jede Funnel-Stufe bis zur weitesten (Landingpage → Formularseite → abgeschickt → Terminseite → gebucht). Quelle/Gerät/Variante vom ersten Event des Besuchs. Ohne Buchungs-Schritte blendet der Reiter die Termin-Stufen aus.
 - `/t.js` ist vom Login-Proxy ausgenommen und wird mit `Cross-Origin-Resource-Policy: cross-origin` und 1 h Cache ausgeliefert.
+- Freischaltungen pro Kunde (`clients.show_reports`, Standard an; `clients.show_performance`, Standard aus), im Kundenformular unter „Was der Kunde sieht“. Leads sind immer sichtbar, Admins sehen alles. Page-Performance ist zusätzlich per RLS gesperrt (`current_client_shows_performance()`), die Auswertung nur in der App (Menü + Weiterleitung), weil sie auf den ohnehin sichtbaren Leads beruht.
+- Schritt-Analyse (`page_funnel_steps()`): jeder `step_view`-Schritt (bei Besuchen ohne `step_view` die Pfade) plus „Formular abgeschickt“ und „Termin gebucht“, geordnet nach der durchschnittlichen Position im Besuch. Absprung = Besuche, für die der Schritt der letzte war. Größter Engpass = höchste Absprungrate nach dem ersten Schritt (mind. 10 Besuche). Zeit = Ø bis zum nächsten Schritt, Lücken über 30 Min. zählen nicht. Schritte unter 1 % der Besuche werden ausgeblendet.
+- Admin-Startseite „Angebundene Seiten“ (`page_site_summary()`): Besucher und Conversion der letzten 7 Tage mit Trend, Warnung bei fehlender Domain, ohne Besuche oder wenn seit 72 Stunden nichts mehr ankam.
 - Offen: Aufbewahrungsfrist der Besuchsdaten (wie bei Leads, Abschnitt 11).

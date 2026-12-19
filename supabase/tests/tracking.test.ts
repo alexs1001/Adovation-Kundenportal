@@ -13,6 +13,8 @@ interface Sites {
 
 async function createSites(db: Db, f: Fixture): Promise<Sites> {
   const s = { siteA: randomUUID(), siteB: randomUUID() };
+  // Client A has the page performance tab switched on, client B not (default).
+  await db.query("update public.clients set show_performance = true where id = $1", [f.clientA]);
   const suffix = s.siteA.slice(0, 8);
   await db.query(
     `insert into public.tracking_sites (id, client_id, site_id, label, domains) values
@@ -148,6 +150,144 @@ describe("tracking tables and RLS", () => {
           [f.clientA],
         );
         await db.query("delete from tracking_sites where site_id = 'neu-seite-1'");
+      },
+    );
+  });
+});
+
+describe("show_performance", () => {
+  it("hides sites and events from clients until an admin switches it on", async () => {
+    await inRollback(
+      async () => undefined,
+      async (db, as) => {
+        const f = await createFixture(db);
+        const s = await createSites(db, f);
+        await insertEvents(db, s.siteB, [["b1", "2026-12-01T10:00:00Z", "page_view", "/"]]);
+
+        await as({ kind: "user", id: f.userB });
+        expect(
+          (await db.query("select id from tracking_sites where client_id = $1", [f.clientB])).rows,
+        ).toEqual([]);
+        expect((await db.query("select id from page_events where client_id = $1", [f.clientB])).rows).toEqual(
+          [],
+        );
+        expect(
+          (await db.query("select * from page_performance($1, '2026-11-01', '2027-01-01')", [f.clientB]))
+            .rows,
+        ).toEqual([]);
+        // Clients cannot switch it on themselves.
+        await db.query("update clients set show_performance = true where id = $1", [f.clientB]);
+
+        await db.query("reset role");
+        await db.query("update public.clients set show_performance = true where id = $1", [f.clientB]);
+        await as({ kind: "user", id: f.userB });
+        expect(
+          (await db.query("select id from tracking_sites where client_id = $1", [f.clientB])).rows,
+        ).toHaveLength(1);
+        expect(
+          (await db.query("select id from page_events where client_id = $1", [f.clientB])).rows,
+        ).toHaveLength(1);
+      },
+    );
+  });
+});
+
+describe("page_site_summary", () => {
+  it("summarises every visible site, including the latest event outside the range", async () => {
+    await inRollback(
+      async () => undefined,
+      async (db, as) => {
+        const f = await createFixture(db);
+        const s = await createSites(db, f);
+        await insertEvents(db, s.siteA, [
+          ["v1", "2026-12-01T09:00:00Z", "page_view", "/"],
+          ["v1", "2026-12-01T09:01:00Z", "form_submit", null],
+          ["v2", "2026-12-01T10:00:00Z", "page_view", "/"],
+          ["v3", "2026-12-05T10:00:00Z", "page_view", "/"],
+        ]);
+        await as({ kind: "user", id: f.adminId });
+        const rows = (
+          await db.query(
+            `select site_id, visits::int, form_submits::int, bookings::int, last_event_at
+             from page_site_summary('2026-11-30T23:00:00Z', '2026-12-02T23:00:00Z') where site_id in ($1, $2)
+             order by visits desc`,
+            [s.siteA, s.siteB],
+          )
+        ).rows;
+        expect(rows).toEqual([
+          {
+            site_id: s.siteA,
+            visits: 2,
+            form_submits: 1,
+            bookings: 0,
+            last_event_at: new Date("2026-12-05T10:00:00Z"),
+          },
+          { site_id: s.siteB, visits: 0, form_submits: 0, bookings: 0, last_event_at: null },
+        ]);
+
+        await as({ kind: "user", id: f.userA });
+        const own = (
+          await db.query(
+            "select site_id from page_site_summary('2026-11-01', '2027-01-01') where site_id in ($1, $2)",
+            [s.siteA, s.siteB],
+          )
+        ).rows;
+        expect(own).toEqual([{ site_id: s.siteA }]);
+      },
+    );
+  });
+});
+
+describe("page_funnel_steps", () => {
+  it("lists every step in visit order with drop-off and time to the next step", async () => {
+    await inRollback(
+      async () => undefined,
+      async (db, as) => {
+        const f = await createFixture(db);
+        const s = await createSites(db, f);
+        await insertEvents(db, s.siteA, [
+          // v1 uses step_view: its page_view rows are ignored.
+          ["v1", "2026-12-01T09:00:00Z", "page_view", "/"],
+          ["v1", "2026-12-01T09:00:01Z", "step_view", "Landingpage"],
+          ["v1", "2026-12-01T09:00:31Z", "step_view", "Quiz: Problem"],
+          ["v1", "2026-12-01T09:01:31Z", "form_submit", "Quiz: Problem"],
+          ["v1", "2026-12-01T09:01:40Z", "step_view", "Landingpage"],
+          // v2 left on the quiz, coming back to it later counts once.
+          ["v2", "2026-12-01T10:00:00Z", "step_view", "Landingpage", { device: "desktop" }],
+          ["v2", "2026-12-01T10:00:10Z", "step_view", "Quiz: Problem", { device: "desktop" }],
+          ["v2", "2026-12-01T10:05:10Z", "step_view", "Quiz: Problem", { device: "desktop" }],
+          // v3 has no step_view events: its paths are the steps.
+          ["v3", "2026-12-01T11:00:00Z", "page_view", "/"],
+        ]);
+        await as({ kind: "user", id: f.userA });
+        const rows = (
+          await db.query(
+            `select step, kind, sum(visits)::int as visits, sum(ended)::int as ended,
+                    sum(position_sum)::int as pos, sum(time_sum)::int as t, sum(time_count)::int as tn
+             from page_funnel_steps($1, '2026-11-30T23:00:00Z', '2026-12-01T23:00:00Z')
+             group by step, kind order by pos, step`,
+            [f.clientA],
+          )
+        ).rows;
+        expect(rows).toEqual([
+          { step: "/", kind: "page", visits: 1, ended: 1, pos: 1, t: 0, tn: 0 },
+          { step: "Landingpage", kind: "page", visits: 2, ended: 0, pos: 2, t: 40, tn: 2 },
+          { step: "Formular abgeschickt", kind: "form_submit", visits: 1, ended: 1, pos: 3, t: 0, tn: 0 },
+          { step: "Quiz: Problem", kind: "page", visits: 2, ended: 1, pos: 4, t: 60, tn: 1 },
+        ]);
+
+        // Segments come from the visit: v2 is the desktop visit.
+        const desktop = (
+          await db.query(
+            `select step, visits::int from page_funnel_steps($1, '2026-11-30T23:00:00Z', '2026-12-01T23:00:00Z')
+             where device = 'desktop' order by step`,
+            [f.clientA],
+          )
+        ).rows;
+        expect(desktop).toEqual([
+          { step: "Landingpage", visits: 1 },
+          { step: "Quiz: Problem", visits: 1 },
+        ]);
       },
     );
   });

@@ -7,6 +7,16 @@
 -- so hashes cannot be linked across days or traced back to a person.
 
 -- ---------------------------------------------------------------------------
+-- Sections a client's own users may see. Admins always see everything.
+-- Leads are always visible; reports stay on by default (as before), page
+-- performance is off until an admin switches it on.
+-- ---------------------------------------------------------------------------
+
+alter table public.clients
+  add column show_reports boolean not null default true,
+  add column show_performance boolean not null default false;
+
+-- ---------------------------------------------------------------------------
 -- Tracked sites per client. site_id is public (it is part of the snippet);
 -- domains are the hostnames allowed to send events (CORS + origin check).
 -- ---------------------------------------------------------------------------
@@ -112,9 +122,29 @@ revoke all on public.tracking_sites, public.page_events, public.tracking_salts f
 revoke all on public.tracking_salts from authenticated;
 revoke insert, update on public.page_events from authenticated;
 
+-- Whether the caller is a client user whose client has page performance switched on.
+create or replace function public.current_client_shows_performance()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(
+    (select c.show_performance from public.clients c where c.id = public.current_client_id()),
+    false
+  );
+$$;
+
+revoke execute on function public.current_client_shows_performance() from public, anon;
+grant execute on function public.current_client_shows_performance() to authenticated, service_role;
+
 create policy tracking_sites_select on public.tracking_sites
   for select to authenticated
-  using ((select public.is_admin()) or client_id = (select public.current_client_id()));
+  using (
+    (select public.is_admin())
+    or (client_id = (select public.current_client_id()) and (select public.current_client_shows_performance()))
+  );
 
 create policy tracking_sites_admin_insert on public.tracking_sites
   for insert to authenticated
@@ -131,7 +161,10 @@ create policy tracking_sites_admin_delete on public.tracking_sites
 
 create policy page_events_select on public.page_events
   for select to authenticated
-  using ((select public.is_admin()) or client_id = (select public.current_client_id()));
+  using (
+    (select public.is_admin())
+    or (client_id = (select public.current_client_id()) and (select public.current_client_shows_performance()))
+  );
 
 create policy page_events_admin_delete on public.page_events
   for delete to authenticated
@@ -239,3 +272,158 @@ $$;
 
 revoke execute on function public.page_performance(uuid, timestamptz, timestamptz, uuid) from public, anon;
 grant execute on function public.page_performance(uuid, timestamptz, timestamptz, uuid) to authenticated, service_role;
+
+-- ---------------------------------------------------------------------------
+-- One row per visible site for the admin overview: visits and conversions in
+-- [from, to) (counted like page_performance) and the time of the latest event
+-- ever, to spot sites that stopped sending. SECURITY INVOKER.
+-- ---------------------------------------------------------------------------
+
+create or replace function public.page_site_summary(p_from timestamptz, p_to timestamptz)
+returns table (
+  site_id uuid,
+  visits bigint,
+  form_submits bigint,
+  booking_views bigint,
+  bookings bigint,
+  last_event_at timestamptz
+)
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  with visits as (
+    select
+      e.site_id,
+      max(public.page_stage(e.event, e.step, e.path)) as stage
+    from public.page_events e
+    where e.created_at >= p_from and e.created_at < p_to
+    group by e.site_id, e.visitor_hash, (e.created_at at time zone 'Europe/Berlin')::date
+  )
+  select
+    s.id,
+    count(v.site_id),
+    count(v.site_id) filter (where v.stage >= 2),
+    count(v.site_id) filter (where v.stage >= 3),
+    count(v.site_id) filter (where v.stage >= 4),
+    (select max(x.created_at) from public.page_events x where x.site_id = s.id)
+  from public.tracking_sites s
+  left join visits v on v.site_id = s.id
+  group by s.id;
+$$;
+
+revoke execute on function public.page_site_summary(timestamptz, timestamptz) from public, anon;
+grant execute on function public.page_site_summary(timestamptz, timestamptz) to authenticated, service_role;
+
+-- ---------------------------------------------------------------------------
+-- Step-level funnel: every page / quiz step a visit went through, in the
+-- order the visit first reached it. Submitted forms and bookings are steps of
+-- their own. Visits that report step_view events use those (page_view is
+-- then the same page again); visits without them use their page paths.
+--
+-- Per step and segment (source, device, variant of the visit's first event):
+--   visits        visits that reached the step
+--   ended         visits for which it was the last step (left after it)
+--   position_sum  sum of the step's position within the visit (to order steps)
+--   time_sum/_count  seconds until the visit's next step (gaps over 30 min ignored)
+-- All columns are additive across segments. SECURITY INVOKER.
+-- ---------------------------------------------------------------------------
+
+create or replace function public.page_funnel_steps(
+  p_client_id uuid,
+  p_from timestamptz,
+  p_to timestamptz,
+  p_site_id uuid default null
+)
+returns table (
+  step text,
+  kind text,
+  source text,
+  device text,
+  variant text,
+  visits bigint,
+  ended bigint,
+  position_sum bigint,
+  time_sum numeric,
+  time_count bigint
+)
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  with ev as (
+    select
+      e.visitor_hash,
+      (e.created_at at time zone 'Europe/Berlin')::date as day,
+      e.created_at,
+      e.event,
+      e.step,
+      e.path,
+      coalesce(nullif(e.utm_source, ''), e.referrer_host) as source,
+      e.device,
+      nullif(e.utm_content, '') as variant
+    from public.page_events e
+    where e.client_id = p_client_id
+      and e.created_at >= p_from
+      and e.created_at < p_to
+      and (p_site_id is null or e.site_id = p_site_id)
+  ),
+  visit_meta as (
+    select
+      ev.day,
+      ev.visitor_hash,
+      (array_agg(ev.source order by ev.created_at, ev.source nulls last))[1] as source,
+      (array_agg(ev.device order by ev.created_at))[1] as device,
+      (array_agg(ev.variant order by ev.created_at) filter (where ev.variant is not null))[1] as variant,
+      bool_or(ev.event = 'step_view') as has_steps
+    from ev
+    group by ev.day, ev.visitor_hash
+  ),
+  steps as (
+    select
+      ev.day,
+      ev.visitor_hash,
+      case ev.event
+        when 'form_submit' then 'Formular abgeschickt'
+        when 'booking' then 'Termin gebucht'
+        else left(coalesce(nullif(ev.step, ''), nullif(ev.path, ''), '/'), 120)
+      end as step,
+      case when ev.event in ('form_submit', 'booking') then ev.event else 'page' end as kind,
+      min(ev.created_at) as first_at
+    from ev
+    join visit_meta m on m.day = ev.day and m.visitor_hash = ev.visitor_hash
+    where ev.event <> 'page_view' or not m.has_steps
+    group by 1, 2, 3, 4
+  ),
+  ordered as (
+    select
+      s.*,
+      row_number() over w as pos,
+      lead(s.first_at) over w as next_at
+    from steps s
+    window w as (partition by s.day, s.visitor_hash order by s.first_at, s.kind, s.step)
+  )
+  select
+    o.step,
+    o.kind,
+    m.source,
+    m.device,
+    m.variant,
+    count(*),
+    count(*) filter (where o.next_at is null),
+    sum(o.pos)::bigint,
+    coalesce(
+      sum(extract(epoch from o.next_at - o.first_at))
+        filter (where o.next_at is not null and o.next_at - o.first_at <= interval '30 minutes'),
+      0
+    ),
+    count(*) filter (where o.next_at is not null and o.next_at - o.first_at <= interval '30 minutes')
+  from ordered o
+  join visit_meta m on m.day = o.day and m.visitor_hash = o.visitor_hash
+  group by o.step, o.kind, m.source, m.device, m.variant;
+$$;
+
+revoke execute on function public.page_funnel_steps(uuid, timestamptz, timestamptz, uuid) from public, anon;
+grant execute on function public.page_funnel_steps(uuid, timestamptz, timestamptz, uuid) to authenticated, service_role;

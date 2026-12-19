@@ -9,13 +9,16 @@ import {
   hasVariants,
   kpis,
   sumRows,
+  type Dimension,
   type Kpi,
 } from "@/lib/tracking/performance";
-import { getPerformance, hasPageEvents, type TrackingSite } from "@/lib/tracking/queries";
+import { getFunnelSteps, getPerformance, hasPageEvents, type TrackingSite } from "@/lib/tracking/queries";
+import { funnelSteps, segmentFunnels, visitCount } from "@/lib/tracking/steps";
 import { PERF_PERIODS, type PerfRange } from "@/lib/tracking/range";
 import { BreakdownTable, DailyChart, FunnelChart } from "./charts";
 import { formatChange, formatDayLong, formatInt, formatRate } from "./format";
 import { SnippetBox } from "./snippet-box";
+import { SegmentComparison, StepFunnel } from "./step-funnel";
 
 interface Props {
   clientId: string;
@@ -23,6 +26,8 @@ interface Props {
   range: PerfRange;
   /** Selected site (uuid) or null for all sites of the client. */
   siteId: string | null;
+  /** Dimension of the step-by-step funnel comparison. */
+  compare: Dimension;
   /** Page the controls link to, e.g. /performance or /admin/clients/<id>/performance. */
   basePath: string;
   appUrl: string;
@@ -41,7 +46,16 @@ const chip = (active: boolean) =>
     active ? "bg-zinc-900 text-white" : "bg-white text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"
   }`;
 
-export async function PerformanceView({ clientId, sites, range, siteId, basePath, appUrl, admin }: Props) {
+export async function PerformanceView({
+  clientId,
+  sites,
+  range,
+  siteId,
+  compare,
+  basePath,
+  appUrl,
+  admin,
+}: Props) {
   if (sites.length === 0) {
     return (
       <Card title="Noch keine Seite eingerichtet">
@@ -59,13 +73,14 @@ export async function PerformanceView({ clientId, sites, range, siteId, basePath
     );
   }
 
-  const [rows, prevRows, everTracked] = await Promise.all([
+  const [rows, prevRows, stepRows, everTracked] = await Promise.all([
     getPerformance(clientId, range.from, range.to, siteId),
     getPerformance(clientId, range.previous.from, range.previous.to, siteId),
+    getFunnelSteps(clientId, range.from, range.to, siteId),
     hasPageEvents(clientId, siteId),
   ]);
   const shownSites = siteId ? sites.filter((s) => s.id === siteId) : sites;
-  const keep = { site: siteId };
+  const keep = { site: siteId, vergleich: compare === "device" ? null : compare };
   const rangeParams =
     range.period === "custom"
       ? { period: "custom", from: range.firstDay, to: range.lastDay }
@@ -75,13 +90,16 @@ export async function PerformanceView({ clientId, sites, range, siteId, basePath
     <div className="space-y-3">
       {sites.length > 1 && (
         <div className="flex gap-1 overflow-x-auto" aria-label="Seite">
-          <Link href={href(basePath, { ...rangeParams })} className={chip(siteId === null)}>
+          <Link
+            href={href(basePath, { ...rangeParams, vergleich: keep.vergleich })}
+            className={chip(siteId === null)}
+          >
             Alle Seiten
           </Link>
           {sites.map((s) => (
             <Link
               key={s.id}
-              href={href(basePath, { ...rangeParams, site: s.id })}
+              href={href(basePath, { ...rangeParams, site: s.id, vergleich: keep.vergleich })}
               className={chip(siteId === s.id)}
             >
               {s.label || s.site_id}
@@ -111,6 +129,7 @@ export async function PerformanceView({ clientId, sites, range, siteId, basePath
           >
             <input type="hidden" name="period" value="custom" />
             {siteId && <input type="hidden" name="site" value={siteId} />}
+            {keep.vergleich && <input type="hidden" name="vergleich" value={keep.vergleich} />}
             <label className="text-sm">
               Von
               <input
@@ -207,6 +226,9 @@ export async function PerformanceView({ clientId, sites, range, siteId, basePath
     });
   }
   const points = daily(rows, range.days);
+  const steps = funnelSteps(stepRows, visitCount(stepRows));
+  const variants = hasVariants(rows);
+  const compareBy: Dimension = compare === "variant" && !variants ? "device" : compare;
   const goalLabel = withBooking ? "Buchungen" : "Formulare";
 
   return (
@@ -225,6 +247,21 @@ export async function PerformanceView({ clientId, sites, range, siteId, basePath
       >
         <FunnelChart stages={funnel(cur, withBooking)} />
       </Card>
+
+      {steps.length > 0 && (
+        <>
+          <StepFunnel steps={steps} />
+          <SegmentComparison
+            steps={steps}
+            segments={segmentFunnels(stepRows, compareBy)}
+            dimension={compareBy}
+            withVariant={variants}
+            hrefFor={(d) =>
+              href(basePath, { ...rangeParams, site: siteId, vergleich: d === "device" ? null : d })
+            }
+          />
+        </>
+      )}
 
       <Card title="Verlauf" description="Pro Tag im gewählten Zeitraum.">
         <div className="space-y-6">
@@ -275,7 +312,7 @@ export async function PerformanceView({ clientId, sites, range, siteId, basePath
         <div className="space-y-5">
           <BreakdownTable title="Quelle" rows={breakdown(rows, "source")} withBooking={withBooking} />
           <BreakdownTable title="Gerät" rows={breakdown(rows, "device")} withBooking={withBooking} />
-          {hasVariants(rows) && (
+          {variants && (
             <BreakdownTable
               title="A/B-Variante (utm_content)"
               rows={breakdown(rows, "variant")}

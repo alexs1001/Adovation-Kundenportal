@@ -2,7 +2,9 @@
 
 Der Reiter „Page-Performance“ zeigt, wie gut die Landingpages und Funnels eines Kunden konvertieren: Besucher, CTA-Klickrate, Formular-Abschlussrate, Buchungen, Gesamt-Conversion, Funnel, Verlauf und Aufschlüsselung nach Quelle, Gerät und A/B-Variante. Er ersetzt die Statistiken aus Perspective.
 
-Admins finden ihn auf der Kundenseite (Reiter neben „Übersicht“). Mitarbeiter des Kunden sehen im Menü „Page-Performance“, sobald für ihren Kunden eine Seite eingerichtet ist.
+Admins finden ihn auf der Kundenseite (Reiter neben „Übersicht“). Auf der Admin-Startseite zeigt „Angebundene Seiten“ alle Seiten aller Kunden mit Besuchern und Conversion der letzten 7 Tage und warnt, wenn eine Seite keine Domain hat oder seit 3 Tagen nichts mehr meldet.
+
+Mitarbeiter des Kunden sehen den Reiter erst, wenn ein Admin ihn freischaltet: Kundenseite → „Was der Kunde sieht“ → „Page-Performance“ (Standard: aus). Dort lässt sich auch die „Auswertung“ ein- oder ausschalten (Standard: an).
 
 ## In 4 Schritten anbinden
 
@@ -35,6 +37,12 @@ Admins finden ihn auf der Kundenseite (Reiter neben „Übersicht“). Mitarbeit
 - Versand per `navigator.sendBeacon`, sonst `fetch` mit `keepalive`.
 
 Die Landingpage muss für die Schritte nichts weiter tun, wenn sie die obigen `dataLayer`-Events schon sendet (so wie die elastic.io-Landingpage).
+
+## Schritte im Detail
+
+Wie bei Perspective zeigt der Reiter jeden einzelnen Schritt des Funnels, auch Quiz-Fragen, sofern die Seite für jede Frage ein `page_step_view` mit eigenem `page_name` sendet (z. B. „Quiz: Gebäudetyp“, „Quiz: Problem“). Pro Schritt: Besucher, Anteil vom Start, wie viele weitergehen, wie viele hier abspringen (Zahl und Prozent) und die durchschnittliche Zeit bis zum nächsten Schritt. Der Schritt mit der höchsten Absprungrate (nach der ersten Seite) ist als „Größter Engpass“ markiert. „Funnel im Vergleich“ zeigt dieselben Schritte getrennt nach Gerät, Quelle oder A/B-Variante.
+
+Sendet eine Seite keine `page_step_view`-Events, sind ihre Seitenpfade die Schritte.
 
 ## Wie gezählt wird
 

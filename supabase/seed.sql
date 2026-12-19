@@ -143,10 +143,13 @@ insert into public.lead_events (lead_id, type, from_status, to_status, note, act
 
 -- ---------------------------------------------------------------------------
 -- Page performance: client A has a tracked landing page with 60 days of fake
--- visits, client B a site without domain and without data (empty state).
+-- visits and sees the tab, client B a site without domain and without data
+-- (empty state) and does not see the tab (default).
 -- "localhost" lets a local test page send events (the admin form only accepts
 -- public domains).
 -- ---------------------------------------------------------------------------
+update public.clients set show_performance = true where id = '10000000-0000-4000-a000-00000000000a';
+
 insert into public.tracking_sites (id, client_id, site_id, label, domains) values
   ('30000000-0000-4000-a000-0000000000a1', '10000000-0000-4000-a000-00000000000a',
    'abdichtung-muster-seed01', 'Landingpage Keller (Seed)', array['abdichtung-muster.example', 'localhost']),
@@ -161,8 +164,9 @@ visits as (
   select
     md5('seed-visitor-' || d || '-' || i) as visitor_hash,
     date_trunc('day', now()) - make_interval(days => d) + make_interval(mins => 7 * 60 + r % 840) as started_at,
-    case when r % 1000 < 550 then 0 when r % 1000 < 750 then 1 when r % 1000 < 850 then 2
-         when r % 1000 < 900 then 3 else 4 end as stage,
+    case when r % 1000 < 550 then 0 when r % 1000 < 610 then 1 when r % 1000 < 640 then 2
+         when r % 1000 < 760 then 3 when r % 1000 < 790 then 4 when r % 1000 < 830 then 5
+         when r % 1000 < 860 then 6 else 7 end as stage,
     case when (r / 1000) % 10 < 6 then 'google' else null end as utm_source,
     case (r / 1000) % 10 when 6 then 'facebook.com' when 7 then 'facebook.com' when 9 then 'bing.com' else null end as referrer_host,
     case when (r / 10000) % 3 = 2 then 'desktop' else 'mobile' end as device,
@@ -179,8 +183,11 @@ cross join lateral (values
   (0, 0, 'page_view', '/', '/'),
   (0, 1, 'step_view', 'Landingpage', '/'),
   (1, 40, 'step_view', 'Demo-Anfrage', '/demo-anfrage'),
-  (2, 140, 'form_submit', 'Demo-Anfrage', '/demo-anfrage'),
-  (3, 150, 'step_view', 'Termin buchen', '/termin-buchen'),
-  (4, 260, 'booking', 'Termin buchen', '/termin-buchen')
+  (2, 55, 'step_view', 'Quiz: Gebäudetyp', '/demo-anfrage'),
+  (3, 75, 'step_view', 'Quiz: Problem', '/demo-anfrage'),
+  (4, 110, 'step_view', 'Kontaktdaten', '/demo-anfrage'),
+  (5, 160, 'form_submit', 'Kontaktdaten', '/demo-anfrage'),
+  (6, 170, 'step_view', 'Termin buchen', '/termin-buchen'),
+  (7, 280, 'booking', 'Termin buchen', '/termin-buchen')
 ) as s(min_stage, offset_s, event, step, path)
 where v.stage >= s.min_stage and v.started_at <= now();
