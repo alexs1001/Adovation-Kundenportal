@@ -135,10 +135,10 @@ test("admin sees all clients, creates a key, receives a lead with it and deletes
   test.setTimeout(60_000);
   await login(page, SEED.admin);
   await expect(page).toHaveURL(/\/admin$/);
-  await expect(page.getByRole("link", { name: "Abdichtung Muster GmbH" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Dachbau Beispiel KG" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Abdichtung Muster GmbH", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Dachbau Beispiel KG", exact: true })).toBeVisible();
 
-  await page.getByRole("link", { name: "Dachbau Beispiel KG" }).click();
+  await page.getByRole("link", { name: "Dachbau Beispiel KG", exact: true }).click();
   await page.getByLabel("Name der Landingpage").fill(`E2E ${unique}`);
   await page.getByRole("button", { name: "Schlüssel erzeugen" }).click();
   const notice = page.getByRole("status").filter({ hasText: "nur dieses eine Mal" });
@@ -166,7 +166,7 @@ test("admin sees all clients, creates a key, receives a lead with it and deletes
 
   // Revoke the key; it must stop working.
   await page.goto("/admin");
-  await page.getByRole("link", { name: "Dachbau Beispiel KG" }).click();
+  await page.getByRole("link", { name: "Dachbau Beispiel KG", exact: true }).click();
   await page
     .getByRole("listitem")
     .filter({ hasText: `E2E ${unique}` })
@@ -198,5 +198,5 @@ test("admin sees all clients, creates a key, receives a lead with it and deletes
   await expect(page.getByRole("status")).toContainText("Der Kunde wurde");
   await expect(page.getByRole("link", { name })).toHaveCount(0);
   // Seed clients are untouched.
-  await expect(page.getByRole("link", { name: "Abdichtung Muster GmbH" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Abdichtung Muster GmbH", exact: true })).toBeVisible();
 });

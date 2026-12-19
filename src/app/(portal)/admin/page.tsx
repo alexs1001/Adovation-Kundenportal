@@ -7,6 +7,7 @@ import { getLeadStats } from "@/lib/leads/queries";
 import { mailConfigOrNull } from "@/lib/mail/config";
 import { createClient } from "@/lib/supabase/server";
 import { InviteForm } from "./invite-form";
+import { SitesOverview } from "./sites-overview";
 import { TestMailForm } from "./test-mail-form";
 import { UsersList } from "./users-list";
 
@@ -92,6 +93,8 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
           })}
         </ul>
       )}
+
+      <SitesOverview />
 
       <Card
         title="Team Adovation"

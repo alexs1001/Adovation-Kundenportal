@@ -10,6 +10,8 @@ export interface Session {
   email: string | null;
   profile: Tables<"profiles">;
   clientName: string | null;
+  /** Sections this user may open. Admins see everything; clients what an admin switched on. */
+  features: { reports: boolean; performance: boolean };
   /** True once the user has set a password in the portal (see lib/password.ts). */
   hasPassword: boolean;
 }
@@ -25,19 +27,24 @@ export const getSession = cache(async (): Promise<Session | null> => {
   if (!profile) return null;
 
   let clientName: string | null = null;
+  let features = { reports: true, performance: true };
   if (profile.client_id) {
     const { data: client } = await supabase
       .from("clients")
-      .select("name")
+      .select("name, show_reports, show_performance")
       .eq("id", profile.client_id)
       .maybeSingle();
     clientName = client?.name ?? null;
+    if (profile.role !== "admin") {
+      features = { reports: client?.show_reports ?? false, performance: client?.show_performance ?? false };
+    }
   }
   return {
     userId: user.id,
     email: user.email ?? null,
     profile,
     clientName,
+    features,
     hasPassword: user.user_metadata?.[PASSWORD_SET_FLAG] === true,
   };
 });

@@ -14,6 +14,8 @@ interface Props {
     notification_emails: string[];
     field_config: FieldDefinition[];
     active: boolean;
+    show_reports: boolean;
+    show_performance: boolean;
   };
   submitLabel: string;
 }
@@ -124,6 +126,50 @@ export function ClientForm({ action, initial, submitLabel }: Props) {
               {err.slug && <span className="block text-sm text-red-600">{err.slug}</span>}
             </label>
           </details>
+        </div>
+      </Card>
+
+      <Card
+        title="Was der Kunde sieht"
+        description="Welche Bereiche die Zugänge des Kunden im Portal öffnen können. Sie selbst sehen als Admin immer alles."
+      >
+        <div className="space-y-2">
+          <div className="flex items-start gap-3 rounded-2xl bg-zinc-50 p-4 opacity-70">
+            <input type="checkbox" checked disabled readOnly className="mt-0.5 size-5 shrink-0" />
+            <span>
+              <span className="block text-sm font-medium">Leads</span>
+              <span className="text-muted block text-xs leading-5">Immer sichtbar.</span>
+            </span>
+          </div>
+          {(
+            [
+              [
+                "show_reports",
+                "Auswertung",
+                "Kennzahlen zu den eigenen Leads: Kontaktquote, Termine, Aufträge, Auftragswert.",
+                initial?.show_reports ?? true,
+              ],
+              [
+                "show_performance",
+                "Page-Performance",
+                "Wie gut die Landingpages konvertieren: Besucher, Funnel, Quellen. Erst einschalten, wenn die Messung läuft.",
+                initial?.show_performance ?? false,
+              ],
+            ] as const
+          ).map(([name, label, hint, checked]) => (
+            <label key={name} className="flex items-start gap-3 rounded-2xl bg-zinc-50 p-4">
+              <input
+                type="checkbox"
+                name={name}
+                defaultChecked={checked}
+                className="accent-accent mt-0.5 size-5 shrink-0"
+              />
+              <span>
+                <span className="block text-sm font-medium">{label}</span>
+                <span className="text-muted block text-xs leading-5">{hint}</span>
+              </span>
+            </label>
+          ))}
         </div>
       </Card>
 

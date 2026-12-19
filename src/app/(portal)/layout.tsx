@@ -23,7 +23,11 @@ export default async function PortalLayout({ children }: LayoutProps<"/">) {
               className="h-auto w-24"
             />
           </Link>
-          <NavLinks admin={admin} />
+          <NavLinks
+            admin={admin}
+            reports={session.features.reports}
+            performance={!admin && session.features.performance}
+          />
           <form action="/auth/signout" method="post">
             <button
               type="submit"

@@ -16,6 +16,7 @@ import { sendMail } from "@/lib/mail/resend";
 import { allowRequest } from "@/lib/rate-limit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { generateSiteId, parseDomainList } from "@/lib/tracking/sites";
 
 export interface FormState {
   error?: string;
@@ -56,6 +57,8 @@ const clientSchema = z.object({
     })
     .pipe(fieldConfigSchema),
   active: z.boolean(),
+  show_reports: z.boolean(),
+  show_performance: z.boolean(),
 });
 
 function readClientForm(formData: FormData) {
@@ -65,6 +68,8 @@ function readClientForm(formData: FormData) {
     notification_emails: formData.get("notification_emails") ?? "",
     field_config: formData.get("field_config") ?? "[]",
     active: formData.get("active") === "on",
+    show_reports: formData.get("show_reports") === "on",
+    show_performance: formData.get("show_performance") === "on",
   });
 }
 
@@ -333,4 +338,88 @@ export async function deleteClientAction(formData: FormData) {
   revalidatePath("/admin");
   revalidatePath("/leads");
   redirect("/admin?kunde=geloescht");
+}
+
+// ---------------------------------------------------------------------------
+// Page performance: tracked sites per client
+// ---------------------------------------------------------------------------
+
+function readDomains(formData: FormData): { domains: string[] } | { error: string } {
+  const { domains, invalid } = parseDomainList(String(formData.get("domains") ?? ""));
+  if (invalid.length > 0) {
+    return { error: `Keine gültige Domain: ${invalid.slice(0, 3).join(", ")}` };
+  }
+  if (domains.length > 10) return { error: "Höchstens 10 Domains pro Seite." };
+  return { domains };
+}
+
+export async function createTrackingSiteAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireAdmin();
+  const clientId = uuid.safeParse(formData.get("clientId"));
+  const label = z
+    .string()
+    .trim()
+    .max(80)
+    .safeParse(formData.get("label") ?? "");
+  if (!clientId.success || !label.success) return { error: "Ungültige Eingabe." };
+  const domains = readDomains(formData);
+  if ("error" in domains) return { fieldErrors: { domains: domains.error } };
+
+  const supabase = await createClient();
+  const { data: client } = await supabase
+    .from("clients")
+    .select("slug")
+    .eq("id", clientId.data)
+    .maybeSingle();
+  if (!client) return { error: "Unbekannter Kunde." };
+
+  // A collision of the random suffix is practically impossible; one retry covers it anyway.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const { error } = await supabase.from("tracking_sites").insert({
+      client_id: clientId.data,
+      site_id: generateSiteId(client.slug),
+      label: label.data,
+      domains: domains.domains,
+    });
+    if (!error) {
+      revalidatePath(`/admin/clients/${clientId.data}`);
+      return { ok: true };
+    }
+    if (error.code !== "23505") break;
+  }
+  return { error: "Seite konnte nicht angelegt werden." };
+}
+
+export async function updateTrackingSiteAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireAdmin();
+  const id = uuid.safeParse(formData.get("id"));
+  const clientId = uuid.safeParse(formData.get("clientId"));
+  const label = z
+    .string()
+    .trim()
+    .max(80)
+    .safeParse(formData.get("label") ?? "");
+  if (!id.success || !clientId.success || !label.success) return { error: "Ungültige Eingabe." };
+  const domains = readDomains(formData);
+  if ("error" in domains) return { fieldErrors: { domains: domains.error } };
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("tracking_sites")
+    .update({ label: label.data, domains: domains.domains })
+    .eq("id", id.data)
+    .eq("client_id", clientId.data);
+  if (error) return { error: "Änderungen konnten nicht gespeichert werden." };
+  revalidatePath(`/admin/clients/${clientId.data}`);
+  return { ok: true };
+}
+
+/** Deletes a tracked site with all its recorded visits. */
+export async function deleteTrackingSiteAction(formData: FormData) {
+  await requireAdmin();
+  const id = uuid.parse(formData.get("id"));
+  const clientId = uuid.parse(formData.get("clientId"));
+  const supabase = await createClient();
+  await supabase.from("tracking_sites").delete().eq("id", id).eq("client_id", clientId);
+  revalidatePath(`/admin/clients/${clientId}`);
 }
