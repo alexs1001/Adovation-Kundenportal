@@ -21,6 +21,46 @@ describe("page performance ranges", () => {
       lastDay: "2026-12-12",
       from: "2026-12-05T23:00:00.000Z",
       to: "2026-12-12T23:00:00.000Z",
+      cutoff: null,
+    });
+  });
+
+  it("shows today so far and compares with yesterday up to the same time", () => {
+    // 14:36 in Berlin on 21 Dec.
+    const r = parsePerfRange({ period: "heute" }, new Date("2026-12-21T13:36:00Z"));
+    expect(r.period).toBe("heute");
+    expect([r.firstDay, r.lastDay]).toEqual(["2026-12-21", "2026-12-21"]);
+    expect(r.days).toEqual(["2026-12-21"]);
+    expect(r.from).toBe("2026-12-20T23:00:00.000Z");
+    expect(r.to).toBe("2026-12-21T23:00:00.000Z");
+    expect(r.previous).toEqual({
+      firstDay: "2026-12-20",
+      lastDay: "2026-12-20",
+      from: "2026-12-19T23:00:00.000Z",
+      to: "2026-12-20T13:36:00.000Z",
+      cutoff: "2026-12-20T13:36:00.000Z",
+    });
+  });
+
+  it("keeps the cutoff for today inside yesterday across a DST change", () => {
+    // 29 Mar 2026 has only 23 hours; 23:30 on 30 Mar is 23.5 h after midnight.
+    const r = parsePerfRange({ period: "heute" }, new Date("2026-03-30T21:30:00Z"));
+    expect(r.previous.from).toBe("2026-03-28T23:00:00.000Z");
+    expect(r.previous.to).toBe("2026-03-29T22:00:00.000Z");
+  });
+
+  it("shows yesterday and compares with the day before", () => {
+    const r = parsePerfRange({ period: "gestern" }, now);
+    expect(r.period).toBe("gestern");
+    expect(r.days).toEqual(["2026-12-18"]);
+    expect(r.from).toBe("2026-12-17T23:00:00.000Z");
+    expect(r.to).toBe("2026-12-18T23:00:00.000Z");
+    expect(r.previous).toEqual({
+      firstDay: "2026-12-17",
+      lastDay: "2026-12-17",
+      from: "2026-12-16T23:00:00.000Z",
+      to: "2026-12-17T23:00:00.000Z",
+      cutoff: null,
     });
   });
 
