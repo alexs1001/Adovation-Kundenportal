@@ -156,10 +156,7 @@ export async function PerformanceView({
           </form>
         </details>
       </div>
-      <p className="text-muted text-sm">
-        {formatDayLong(range.firstDay)} – {formatDayLong(range.lastDay)} · Vergleich mit{" "}
-        {formatDayLong(range.previous.firstDay)} – {formatDayLong(range.previous.lastDay)}
-      </p>
+      <p className="text-muted text-sm">{rangeText(range)}</p>
     </div>
   );
 
@@ -263,47 +260,51 @@ export async function PerformanceView({
         </>
       )}
 
-      <Card title="Verlauf" description="Pro Tag im gewählten Zeitraum.">
-        <div className="space-y-6">
-          <section className="space-y-2">
-            <h3 className="text-sm font-medium">Besucher</h3>
-            <DailyChart points={points} value={(p) => p.visits} label="Besucher" />
-          </section>
-          <section className="space-y-2">
-            <h3 className="text-sm font-medium">
-              {withBooking ? "Gebuchte Termine" : "Abgeschickte Formulare"}
-            </h3>
-            <DailyChart
-              points={points}
-              value={(p) => (withBooking ? p.bookings : p.formSubmits)}
-              label={goalLabel}
-            />
-          </section>
-          <details className="text-sm">
-            <summary className="text-muted cursor-pointer select-none">Zahlen als Tabelle</summary>
-            <table className="mt-2 w-full max-w-md text-sm">
-              <thead className="text-muted text-left text-xs">
-                <tr>
-                  <th className="py-1 font-medium">Tag</th>
-                  <th className="py-1 text-right font-medium">Besucher</th>
-                  <th className="py-1 text-right font-medium">Formulare</th>
-                  {withBooking && <th className="py-1 text-right font-medium">Buchungen</th>}
-                </tr>
-              </thead>
-              <tbody>
-                {[...points].reverse().map((p) => (
-                  <tr key={p.day} className="border-t border-zinc-100">
-                    <td className="py-1">{formatDayLong(p.day)}</td>
-                    <td className="py-1 text-right tabular-nums">{formatInt(p.visits)}</td>
-                    <td className="py-1 text-right tabular-nums">{formatInt(p.formSubmits)}</td>
-                    {withBooking && <td className="py-1 text-right tabular-nums">{formatInt(p.bookings)}</td>}
+      {range.days.length > 1 && (
+        <Card title="Verlauf" description="Pro Tag im gewählten Zeitraum.">
+          <div className="space-y-6">
+            <section className="space-y-2">
+              <h3 className="text-sm font-medium">Besucher</h3>
+              <DailyChart points={points} value={(p) => p.visits} label="Besucher" />
+            </section>
+            <section className="space-y-2">
+              <h3 className="text-sm font-medium">
+                {withBooking ? "Gebuchte Termine" : "Abgeschickte Formulare"}
+              </h3>
+              <DailyChart
+                points={points}
+                value={(p) => (withBooking ? p.bookings : p.formSubmits)}
+                label={goalLabel}
+              />
+            </section>
+            <details className="text-sm">
+              <summary className="text-muted cursor-pointer select-none">Zahlen als Tabelle</summary>
+              <table className="mt-2 w-full max-w-md text-sm">
+                <thead className="text-muted text-left text-xs">
+                  <tr>
+                    <th className="py-1 font-medium">Tag</th>
+                    <th className="py-1 text-right font-medium">Besucher</th>
+                    <th className="py-1 text-right font-medium">Formulare</th>
+                    {withBooking && <th className="py-1 text-right font-medium">Buchungen</th>}
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </details>
-        </div>
-      </Card>
+                </thead>
+                <tbody>
+                  {[...points].reverse().map((p) => (
+                    <tr key={p.day} className="border-t border-zinc-100">
+                      <td className="py-1">{formatDayLong(p.day)}</td>
+                      <td className="py-1 text-right tabular-nums">{formatInt(p.visits)}</td>
+                      <td className="py-1 text-right tabular-nums">{formatInt(p.formSubmits)}</td>
+                      {withBooking && (
+                        <td className="py-1 text-right tabular-nums">{formatInt(p.bookings)}</td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </details>
+          </div>
+        </Card>
+      )}
 
       <Card
         title="Aufschlüsselung"
@@ -323,6 +324,28 @@ export async function PerformanceView({
       </Card>
     </div>
   );
+}
+
+const berlinTime = new Intl.DateTimeFormat("de-DE", {
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "Europe/Berlin",
+});
+
+/** "19. Dez. 2026 – 25. Dez. 2026 · Vergleich mit …", single days without a dash. */
+function rangeText(range: PerfRange): string {
+  const span = (first: string, last: string) =>
+    first === last ? formatDayLong(first) : `${formatDayLong(first)} – ${formatDayLong(last)}`;
+  const current =
+    range.period === "heute"
+      ? `Heute, ${formatDayLong(range.firstDay)}`
+      : range.period === "gestern"
+        ? `Gestern, ${formatDayLong(range.firstDay)}`
+        : span(range.firstDay, range.lastDay);
+  const previous = range.previous.cutoff
+    ? `gestern bis ${berlinTime.format(new Date(range.previous.cutoff))} Uhr`
+    : span(range.previous.firstDay, range.previous.lastDay);
+  return `${current} · Vergleich mit ${previous}`;
 }
 
 function KpiTile({ kpi, wide }: { kpi: Kpi; wide: boolean }) {

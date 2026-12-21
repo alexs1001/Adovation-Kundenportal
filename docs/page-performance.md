@@ -51,6 +51,7 @@ Sendet eine Seite keine `page_step_view`-Events, sind ihre Seitenpfade die Schri
 - Welche Stufe eine Seite ist, ergibt sich aus dem Schrittnamen bzw. Pfad (Funktion `page_stage` in der Datenbank): enthält er „anfrage“, „formular“, „assessment“ oder „kontakt“ → Formularseite; „termin“, „buchen“, „calendly“ oder „booking“ → Terminseite; „gebucht“ → gebucht; alles andere → Landingpage. `form_submit` und `booking` sind immer Stufe 2 bzw. 4.
 - Quelle, Gerät und A/B-Variante kommen vom ersten Aufruf des Besuchs. Quelle ist `utm_source`, sonst die verweisende Domain, sonst „Direkt / unbekannt“.
 - Sendet eine Seite nie Buchungs-Schritte, blendet der Reiter die Termin-Stufen aus und die Gesamt-Conversion bezieht sich auf abgeschickte Formulare.
+- Zeiträume: Heute, Gestern, 7/30/90 Tage oder eigener Zeitraum, immer ganze Berliner Tage. Verglichen wird mit dem gleich langen Zeitraum davor; „Heute“ läuft noch und wird deshalb mit gestern bis zur gleichen Uhrzeit verglichen. Bei einem einzelnen Tag entfällt der Verlauf pro Tag.
 - Bots (User-Agent), fremde Domains und mehr als 60 Events pro Besucher in 10 Minuten werden nicht gezählt.
 
 ## Endpunkt
