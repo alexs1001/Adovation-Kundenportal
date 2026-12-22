@@ -40,7 +40,7 @@ export function PasswordInput({
           onClick={() => setVisible((v) => !v)}
           aria-pressed={visible}
           aria-controls={id}
-          className="text-muted absolute inset-y-0 right-0 px-4 text-sm hover:text-zinc-900"
+          className="text-muted hover:text-ink absolute inset-y-0 right-0 px-4 text-sm"
         >
           {visible ? "Verbergen" : "Anzeigen"}
         </button>

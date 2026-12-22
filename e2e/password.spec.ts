@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { loginWithLink, SEED } from "./helpers";
+import { loginWithLink, openAccountMenu, SEED } from "./helpers";
 
 const PASSWORD = "Keller blau Sonne 7";
 
@@ -20,6 +20,7 @@ test("first link login offers a password, which then works for the next login", 
   await page.getByLabel("Passwort wiederholen").fill(PASSWORD);
   await page.getByRole("button", { name: "Passwort speichern" }).click();
   await expect(page).toHaveURL(/\/leads$/);
+  await openAccountMenu(page);
   await expect(page.getByRole("link", { name: "Passwort ändern" })).toBeVisible();
 
   await page.getByRole("button", { name: "Abmelden" }).click();
@@ -40,7 +41,15 @@ test("first link login offers a password, which then works for the next login", 
   await expect(page).toHaveURL(/\/leads$/);
 
   // Later changes happen under "Mein Zugang".
+  await openAccountMenu(page);
   await page.getByRole("link", { name: "Passwort ändern" }).click();
   await expect(page.getByRole("heading", { name: "Mein Zugang" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Passwort ändern" })).toBeVisible();
+
+  // The menu closes after navigating; the chosen theme survives a reload.
+  await expect(page.getByRole("button", { name: "Abmelden" })).toBeHidden();
+  await openAccountMenu(page);
+  await page.getByRole("button", { name: "Dunkle Ansicht" }).click();
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 });

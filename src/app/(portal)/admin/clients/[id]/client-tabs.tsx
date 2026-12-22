@@ -8,7 +8,7 @@ const TABS = [
 /** Sub pages of a client in the admin area. */
 export function ClientTabs({ clientId, active }: { clientId: string; active: (typeof TABS)[number]["key"] }) {
   return (
-    <nav aria-label="Bereiche des Kunden" className="flex gap-1 overflow-x-auto border-b border-zinc-200">
+    <nav aria-label="Bereiche des Kunden" className="border-line flex gap-1 overflow-x-auto border-b">
       {TABS.map((tab) => {
         const current = tab.key === active;
         return (
@@ -18,8 +18,8 @@ export function ClientTabs({ clientId, active }: { clientId: string; active: (ty
             aria-current={current ? "page" : undefined}
             className={`-mb-px shrink-0 border-b-2 px-3 py-2.5 text-sm font-medium transition ${
               current
-                ? "border-zinc-900 text-zinc-900"
-                : "text-muted border-transparent hover:border-zinc-300 hover:text-zinc-900"
+                ? "border-accent text-ink"
+                : "text-muted hover:border-line-strong hover:text-ink border-transparent"
             }`}
           >
             {tab.label}

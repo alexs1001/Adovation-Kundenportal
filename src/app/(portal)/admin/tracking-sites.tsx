@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { inputClass, primaryButton, secondaryButton } from "@/components/ui";
+import { inputClass, secondaryButton } from "@/components/ui";
 import type { Tables } from "@/lib/database.types";
 import {
   createTrackingSiteAction,
@@ -27,7 +27,7 @@ function DomainsField({ defaultValue, error }: { defaultValue?: string; error?: 
         placeholder="www.beispiel.de"
         className={`mt-1.5 font-mono text-sm ${inputClass}`}
       />
-      {error && <span className="text-sm text-red-600">{error}</span>}
+      {error && <span className="text-bad text-sm">{error}</span>}
     </label>
   );
 }
@@ -47,8 +47,8 @@ function EditSite({ site }: { site: Site }) {
         <button type="submit" disabled={pending} className={secondaryButton}>
           Speichern
         </button>
-        {state.ok && <span className="text-sm text-emerald-700">Gespeichert</span>}
-        {state.error && <span className="text-sm text-red-600">{state.error}</span>}
+        {state.ok && <span className="text-ok text-sm">Gespeichert</span>}
+        {state.error && <span className="text-bad text-sm">{state.error}</span>}
       </div>
     </form>
   );
@@ -57,7 +57,7 @@ function EditSite({ site }: { site: Site }) {
 export function TrackingSiteSettings({ site }: { site: Site }) {
   return (
     <details className="text-sm">
-      <summary className="text-muted cursor-pointer select-none hover:text-zinc-900">
+      <summary className="text-muted hover:text-ink cursor-pointer select-none">
         Bezeichnung und Domains ändern
       </summary>
       <div className="mt-3 space-y-4">
@@ -72,7 +72,7 @@ export function TrackingSiteSettings({ site }: { site: Site }) {
         >
           <input type="hidden" name="id" value={site.id} />
           <input type="hidden" name="clientId" value={site.client_id} />
-          <button type="submit" className="text-muted text-xs hover:text-red-600">
+          <button type="submit" className="text-muted hover:text-bad text-xs">
             Seite mit allen Besuchsdaten löschen
           </button>
         </form>
@@ -95,10 +95,10 @@ export function NewTrackingSiteForm({ clientId }: { clientId: string }) {
         className={inputClass}
       />
       <DomainsField error={state.fieldErrors?.domains} />
-      <button type="submit" disabled={pending} className={primaryButton}>
+      <button type="submit" disabled={pending} className={secondaryButton}>
         Seite anlegen
       </button>
-      {state.error && <p className="text-sm text-red-600">{state.error}</p>}
+      {state.error && <p className="text-bad text-sm">{state.error}</p>}
     </form>
   );
 }

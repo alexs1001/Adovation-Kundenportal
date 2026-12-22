@@ -72,3 +72,8 @@ export async function postLead(request: APIRequestContext, key: string | null, b
     data: body,
   });
 }
+
+/** Opens the account menu in the phone header (password, theme, sign-out). */
+export async function openAccountMenu(page: Page) {
+  await page.getByLabel("Konto", { exact: true }).click();
+}

@@ -42,7 +42,7 @@ Die CI (`.github/workflows/ci.yml`) führt Lint, Format-Check, Typecheck, Unit- 
 - **RLS-Tests** (`supabase/tests/db.ts`) laufen direkt über `pg` in einer Transaktion, die immer zurückgerollt wird, und wechseln wie PostgREST per JWT-Claims auf `authenticated`/`anon`. Fixtures legt jeder Test selbst an.
 - **Umgebungsvariablen** nur über `src/lib/env.ts` (zod) lesen: `publicEnv()` bzw. `parseServerEnv(process.env, [...])` mit den tatsächlich benötigten Schlüsseln, damit fehlende optionale Dienste (Resend, `MAIL_LINK_SECRET`) nur die betroffene Funktion abschalten.
 - **Next.js 16 mit `cacheComponents`:** Seiten mit Nutzerdaten brauchen `export const instant = false` oder `await connection()`. `notFound()` liefert wegen Streaming HTTP 200. Vor Next-APIs die Doku in `node_modules/next/dist/docs/` lesen (siehe AGENTS.md).
-- **UI-Bausteine** in `src/components/ui.tsx` (`Card`, `BackLink`, Button-/Input-Klassen) wiederverwenden; Begriffe im Portal siehe Abschnitt 13 „Oberfläche überarbeitet“.
+- **UI-Bausteine** in `src/components/ui.tsx` (`PageHeader`, `Card`, `StatStrip`, `Pill`, Button-/Input-Klassen) wiederverwenden, Farben nur über die Tokens aus `src/app/globals.css` (nie `zinc-*`, `bg-white` usw., sonst bricht der dunkle Modus). Details in Abschnitt 13 „Oberfläche als Software“, Begriffe unter „Oberfläche überarbeitet“.
 
 ---
 
@@ -241,7 +241,7 @@ Test-Leads (Name erkennbar als Test, z. B. "Test") bekommen `is_test=true`, werd
 
 ## 6. Portal-Oberfläche
 
-Stil: minimalistisch, hell, Apple-nah (viel Weißraum, klare Typografie, dezente Akzentfarbe). Mobile zuerst, denn Handwerker schauen am Handy nach. Das offizielle Adovation-Logo (Wortmarke „adovation." mit Balken und „PERFORMANCE MARKETING") kommt als Datei in `public/` und wird als Branding verwendet, transparenter Hintergrund. Das Logo wird nicht nachgebaut.
+Stil: professionelle Software (seit 2026-12-22, Abschnitt 13 „Oberfläche als Software“): dunkle Navigation, helle Arbeitsfläche, Magenta als einzige Akzentfarbe, dunkler Modus umschaltbar. Mobile zuerst, denn Handwerker schauen am Handy nach. Das offizielle Adovation-Logo (Wortmarke „adovation." mit Balken und „PERFORMANCE MARKETING") kommt als Datei in `public/` und wird als Branding verwendet, transparenter Hintergrund. Das Logo wird nicht nachgebaut.
 
 ### Kunden-Ansicht
 
@@ -551,3 +551,15 @@ src/app/(portal)/admin/sites-overview.tsx     „Angebundene Seiten“ auf der A
 - Zeiträume (`src/lib/tracking/range.ts`): Heute, Gestern, 7/30/90 Tage, eigener Zeitraum (Berliner Tage). „Heute“ vergleicht mit gestern bis zur gleichen Uhrzeit (`previous.cutoff`), sonst mit dem gleich langen Zeitraum davor.
 - Admin-Startseite „Angebundene Seiten“ (`page_site_summary()`): Besucher und Conversion der letzten 7 Tage mit Trend, Warnung bei fehlender Domain, ohne Besuche oder wenn seit 72 Stunden nichts mehr ankam.
 - Offen: Aufbewahrungsfrist der Besuchsdaten (wie bei Leads, Abschnitt 11).
+
+### Oberfläche als Software (2026-12-22)
+
+Ziel von Alex: Das Portal soll wie ein eigenständiges, hochwertiges Softwareprodukt wirken, dabei leicht verständlich bleiben. Keine neuen Funktionen, keine Schemaänderung.
+
+- **Rahmen** (`src/app/(portal)/layout.tsx`): am Computer dunkle Seitenleiste mit Zahl der neuen Leads, am Handy dunkler Kopf mit Konto-Menü (`account-menu.tsx`) und Tab-Leiste unten. Seiten ohne Login nutzen `src/components/public-shell.tsx`.
+- **Farben** als Tokens in `src/app/globals.css`, hell und dunkel. Akzent ist das Magenta von adovation.de (`#e6007e`). `panel-*` bleibt in beiden Ansichten dunkel. Magenta heißt: wichtigste Aktion, neuer Lead oder Datenreihe; Fehler sind rot (`bad`).
+- **Dunkler Modus:** Umschalter im Konto-Bereich, gespeichert pro Gerät in `localStorage` (`src/lib/theme.ts`, Inline-Script vor dem ersten Zeichnen). Standard ist hell.
+- **Dunkles Panel** (`pipeline-hero.tsx`) auf Kunden, Leads und Auswertung: eine Kernaussage und der Weg vom Lead zum Auftrag als Balken. Auf der Leads-Seite am Handy nur die Aussage, damit die Liste sofort sichtbar ist.
+- **Diagramme:** `trend-chart.tsx` (Verlauf mit Fadenkreuz, Maus, Finger, Pfeiltasten) und `reports/monthly-chart.tsx`; Zahlen immer zusätzlich als Tabelle.
+- **Produktname** steht in `src/lib/brand.ts`, Logo in `src/components/logo.tsx`. Ein eigener Name ist geplant, aber noch offen; bis dahin gilt „Adovation Kundenportal“ mit dem bestehenden Logo in Weiß.
+- Next hält die vorige Seite versteckt im DOM. In E2E-Tests deshalb nach Rolle suchen (`getByRole`), nicht nur nach Text.

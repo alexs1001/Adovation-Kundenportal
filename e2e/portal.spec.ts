@@ -92,7 +92,8 @@ test("client A sees and works on own leads only", async ({ page }) => {
     "href",
     "tel:01705550000",
   );
-  await expect(page.getByText("Feuchter Keller", { exact: true })).toBeVisible();
+  // Next keeps the previous list mounted but hidden, so look at the lead's own details.
+  await expect(page.getByRole("definition").filter({ hasText: /^Feuchter Keller$/ })).toBeVisible();
 
   await page.getByRole("button", { name: "Kontaktiert", exact: true }).click();
   await expect(page.getByText("Status: Neu → Kontaktiert")).toBeVisible();

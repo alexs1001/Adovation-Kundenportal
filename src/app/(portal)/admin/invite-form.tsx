@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { inputClass, primaryButton } from "@/components/ui";
+import { inputClass, secondaryButton } from "@/components/ui";
 import { inviteUserAction, type FormState } from "./actions";
 
 export function InviteForm({ clientId, role }: { clientId: string | null; role: "client" | "admin" }) {
@@ -26,16 +26,16 @@ export function InviteForm({ clientId, role }: { clientId: string | null; role: 
           aria-label="Name (optional)"
           className={`sm:flex-1 ${inputClass}`}
         />
-        <button type="submit" disabled={pending} className={primaryButton}>
+        <button type="submit" disabled={pending} className={secondaryButton}>
           {pending ? "Wird gesendet …" : "Einladen"}
         </button>
       </div>
       <p className="text-muted text-xs">
         Die Person bekommt eine E-Mail mit einem Anmeldelink. Ein Passwort braucht sie nicht.
       </p>
-      {state.fieldErrors?.email && <p className="text-sm text-red-600">{state.fieldErrors.email}</p>}
-      {state.error && <p className="text-sm text-red-600">{state.error}</p>}
-      {state.ok && <p className="text-sm text-emerald-700">Einladung verschickt.</p>}
+      {state.fieldErrors?.email && <p className="text-bad text-sm">{state.fieldErrors.email}</p>}
+      {state.error && <p className="text-bad text-sm">{state.error}</p>}
+      {state.ok && <p className="text-ok text-sm">Einladung verschickt.</p>}
     </form>
   );
 }

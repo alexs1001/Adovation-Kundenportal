@@ -1,9 +1,10 @@
-import { Card } from "@/components/ui";
+import { pageTitle } from "@/lib/brand";
+import { Card, PageHeader } from "@/components/ui";
 import { requireSession } from "@/lib/auth";
 import { skipPasswordPrompt } from "./actions";
 import { PasswordForm } from "./password-form";
 
-export const metadata = { title: "Mein Zugang · Adovation Kundenportal" };
+export const metadata = { title: pageTitle("Mein Zugang") };
 
 export default async function AccountPage({ searchParams }: PageProps<"/konto">) {
   const session = await requireSession();
@@ -12,11 +13,11 @@ export default async function AccountPage({ searchParams }: PageProps<"/konto">)
   const welcome = willkommen === "1" && !session.hasPassword;
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{welcome ? "Willkommen" : "Mein Zugang"}</h1>
-        <p className="text-muted mt-1 text-sm">Angemeldet als {session.email}</p>
-      </div>
+    <div className="max-w-2xl space-y-6">
+      <PageHeader
+        title={welcome ? "Willkommen" : "Mein Zugang"}
+        subtitle={`Angemeldet als ${session.email}`}
+      />
 
       <Card
         title={
@@ -33,7 +34,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/konto">)
         <PasswordForm email={session.email} welcome={welcome} hasPassword={session.hasPassword} />
         {welcome && (
           <form action={skipPasswordPrompt} className="mt-4">
-            <button type="submit" className="text-muted text-sm hover:text-zinc-900 hover:underline">
+            <button type="submit" className="text-muted hover:text-ink text-sm hover:underline">
               Später festlegen
             </button>
           </form>

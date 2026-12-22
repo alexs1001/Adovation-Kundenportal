@@ -1,5 +1,8 @@
+import { pageTitle } from "@/lib/brand";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { HeroFigures, PipelineHero } from "@/components/pipeline-hero";
+import { Card, PageHeader } from "@/components/ui";
 import { requireSession } from "@/lib/auth";
 import { formatCurrency, formatPercent } from "@/lib/format";
 import { listClients } from "@/lib/leads/queries";
@@ -7,8 +10,9 @@ import { formatDuration } from "@/lib/reports/format";
 import { combineReports, EMPTY_REPORT, getMonthly, getReport, type ReportRow } from "@/lib/reports/queries";
 import { parseReportPeriod, REPORT_PERIODS, reportRange } from "@/lib/reports/range";
 import { MonthlyChart } from "./monthly-chart";
+import { ReportFilters } from "./report-filters";
 
-export const metadata = { title: "Auswertung · Adovation Kundenportal" };
+export const metadata = { title: pageTitle("Auswertung") };
 
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
@@ -36,83 +40,52 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
   const byClient = new Map(rows.map((r) => [r.clientId, r]));
   const periodLabel = REPORT_PERIODS.find((p) => p.value === period)?.label ?? "";
 
-  const select =
-    "rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm outline-none focus:border-accent focus:ring-4 focus:ring-accent/20";
-
-  const tiles: { label: string; value: string; hint?: string }[] = [
-    { label: "Leads", value: String(total.total) },
-    {
-      label: "Kontaktiert",
-      value: formatPercent(total.contacted, total.total),
-      hint: `${total.contacted} von ${total.total}`,
-    },
-    { label: "Termine", value: String(total.appointments) },
-    {
-      label: "Aufträge",
-      value: String(total.won),
-      hint: `${formatPercent(total.won, total.total)} der Leads`,
-    },
-    { label: "Auftragswert", value: formatCurrency(total.wonValue) },
-    {
-      label: "Erste Reaktion",
-      value: formatDuration(total.avgFirstResponseMinutes),
-      hint: "im Schnitt bis zum ersten Statuswechsel",
-    },
-  ];
+  const scope = clientFilter
+    ? (clients.find((c) => c.id === clientFilter)?.name ?? session.clientName ?? "")
+    : "Alle Kunden";
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Auswertung</h1>
-        <p className="text-muted mt-1 text-sm">
-          {!admin && session.clientName ? `${session.clientName} · ` : ""}
-          Leads, die im gewählten Zeitraum eingegangen sind. Test-Leads zählen nicht mit.
-        </p>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        title="Auswertung"
+        subtitle="Leads, die im gewählten Zeitraum eingegangen sind. Test-Leads zählen nicht mit."
+      />
 
-      <form className="flex flex-wrap gap-2">
-        <select name="period" defaultValue={period} aria-label="Zeitraum" className={select}>
-          {REPORT_PERIODS.map((p) => (
-            <option key={p.value} value={p.value}>
-              {p.label}
-            </option>
-          ))}
-        </select>
-        {admin && (
-          <select name="client" defaultValue={clientFilter ?? ""} aria-label="Kunde" className={select}>
-            <option value="">Alle Kunden</option>
-            {clients.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        )}
-        <button type="submit" className="rounded-xl bg-zinc-900 px-4 py-2 text-sm font-medium text-white">
-          Anzeigen
-        </button>
-      </form>
+      <ReportFilters period={period} clientId={admin ? clientFilter : null} clients={clients} />
 
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        {tiles.map((t) => (
-          <div key={t.label} className="rounded-2xl bg-zinc-50 px-4 py-3">
-            <dt className="text-muted text-xs font-medium">{t.label}</dt>
-            <dd className="mt-1 text-2xl font-semibold tracking-tight tabular-nums">{t.value}</dd>
-            {t.hint && <dd className="text-muted mt-0.5 text-xs">{t.hint}</dd>}
-          </div>
-        ))}
-      </dl>
+      <PipelineHero
+        eyebrow={`${scope} · ${periodLabel}`}
+        headline={formatCurrency(total.wonValue)}
+        stages={[
+          { label: "Eingegangen", count: total.total },
+          { label: "Kontaktiert", count: total.contacted },
+          { label: "Termin", count: total.appointments },
+          { label: "Auftrag", count: total.won },
+        ]}
+        footer={
+          <HeroFigures
+            items={[
+              { label: "Leads werden zum Auftrag", value: formatPercent(total.won, total.total) },
+              { label: "Bis zur ersten Reaktion", value: formatDuration(total.avgFirstResponseMinutes) },
+              {
+                label: "Wert je Auftrag",
+                value: total.won > 0 ? formatCurrency(total.wonValue / total.won) : "–",
+              },
+            ]}
+          />
+        }
+      >
+        Auftragswert aus {total.won === 1 ? "einem Auftrag" : `${total.won} Aufträgen`}, netto.
+      </PipelineHero>
 
-      <section className="space-y-3">
-        <h2 className="text-lg font-semibold">Leads pro Monat</h2>
+      <Card title="Leads pro Monat" description="Die letzten 12 Monate, unabhängig vom gewählten Zeitraum.">
         <MonthlyChart months={monthly} />
-      </section>
+      </Card>
 
       {admin && !clientFilter && (
-        <section className="space-y-3">
-          <h2 className="text-lg font-semibold">Nach Kunde · {periodLabel}</h2>
+        <Card title="Nach Kunde" description={periodLabel}>
           <ClientTable clients={clients} byClient={byClient} period={period} />
-        </section>
+        </Card>
       )}
     </div>
   );
@@ -128,38 +101,42 @@ function ClientTable({
   period: string;
 }) {
   return (
-    <div className="overflow-x-auto rounded-2xl border border-zinc-100">
-      <table className="w-full min-w-[640px] text-sm">
-        <thead className="text-muted bg-zinc-50 text-left text-xs">
+    <div className="border-line -mx-5 -mb-5 overflow-x-auto border-t sm:-mx-6 sm:-mb-6">
+      <table className="w-full min-w-[720px] text-sm">
+        <thead className="text-muted bg-subtle text-left text-xs">
           <tr>
-            <th className="px-4 py-2.5 font-medium">Kunde</th>
-            <th className="px-4 py-2.5 text-right font-medium">Leads</th>
-            <th className="px-4 py-2.5 text-right font-medium">Kontaktiert</th>
-            <th className="px-4 py-2.5 text-right font-medium">Termine</th>
-            <th className="px-4 py-2.5 text-right font-medium">Aufträge</th>
-            <th className="px-4 py-2.5 text-right font-medium">Auftragswert</th>
-            <th className="px-4 py-2.5 text-right font-medium">Erste Reaktion</th>
+            <th className="px-4 py-2.5 font-medium first:pl-6 last:pr-6">Kunde</th>
+            <th className="px-4 py-2.5 text-right font-medium first:pl-6 last:pr-6">Leads</th>
+            <th className="px-4 py-2.5 text-right font-medium first:pl-6 last:pr-6">Kontaktiert</th>
+            <th className="px-4 py-2.5 text-right font-medium first:pl-6 last:pr-6">Termine</th>
+            <th className="px-4 py-2.5 text-right font-medium first:pl-6 last:pr-6">Aufträge</th>
+            <th className="px-4 py-2.5 text-right font-medium first:pl-6 last:pr-6">Auftragswert</th>
+            <th className="px-4 py-2.5 text-right font-medium first:pl-6 last:pr-6">Erste Reaktion</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-zinc-100">
+        <tbody className="divide-line divide-y">
           {clients.map((c) => {
             const r = byClient.get(c.id) ?? EMPTY_REPORT;
             return (
-              <tr key={c.id} className="hover:bg-zinc-50">
-                <td className="px-4 py-3">
+              <tr key={c.id} className="hover:bg-subtle">
+                <td className="px-4 py-3.5 first:pl-6 last:pr-6">
                   <Link
                     href={`/reports?period=${period}&client=${c.id}`}
-                    className="font-medium hover:underline"
+                    className="hover:text-accent-text font-medium"
                   >
                     {c.name}
                   </Link>
                 </td>
-                <td className="px-4 py-3 text-right tabular-nums">{r.total}</td>
-                <td className="px-4 py-3 text-right tabular-nums">{formatPercent(r.contacted, r.total)}</td>
-                <td className="px-4 py-3 text-right tabular-nums">{r.appointments}</td>
-                <td className="px-4 py-3 text-right tabular-nums">{r.won}</td>
-                <td className="px-4 py-3 text-right tabular-nums">{formatCurrency(r.wonValue)}</td>
-                <td className="px-4 py-3 text-right tabular-nums">
+                <td className="px-4 py-3.5 text-right tabular-nums first:pl-6 last:pr-6">{r.total}</td>
+                <td className="px-4 py-3.5 text-right tabular-nums first:pl-6 last:pr-6">
+                  {formatPercent(r.contacted, r.total)}
+                </td>
+                <td className="px-4 py-3.5 text-right tabular-nums first:pl-6 last:pr-6">{r.appointments}</td>
+                <td className="px-4 py-3.5 text-right tabular-nums first:pl-6 last:pr-6">{r.won}</td>
+                <td className="px-4 py-3.5 text-right tabular-nums first:pl-6 last:pr-6">
+                  {formatCurrency(r.wonValue)}
+                </td>
+                <td className="px-4 py-3.5 text-right tabular-nums first:pl-6 last:pr-6">
                   {formatDuration(r.avgFirstResponseMinutes)}
                 </td>
               </tr>

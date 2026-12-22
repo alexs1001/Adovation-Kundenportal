@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Card } from "@/components/ui";
+import { Card, segment, segmentGroup } from "@/components/ui";
 import type { Dimension } from "@/lib/tracking/performance";
 import { formatSeconds, type FunnelStep, type SegmentFunnel } from "@/lib/tracking/steps";
 import { formatInt, formatRate } from "./format";
@@ -21,12 +21,12 @@ export function StepFunnel({ steps }: { steps: FunnelStep[] }) {
     >
       <div className="space-y-4">
         {bottleneck && (
-          <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950" role="status">
+          <p className="bg-warn-soft text-warn rounded-2xl px-4 py-3 text-sm leading-6" role="status">
             <strong className="font-semibold">Größter Engpass: {bottleneck.label}.</strong>{" "}
             {formatRate(bottleneck.dropOff)} der Besucher, die diesen Schritt erreichen, springen hier ab (
             {formatInt(bottleneck.ended)} von {formatInt(bottleneck.visits)}).
             {first && first.dropOff !== null && (
-              <span className="block text-amber-900/80">
+              <span className="text-warn block">
                 Auf der ersten Seite ({first.label}) springen {formatRate(first.dropOff)} direkt wieder ab.
               </span>
             )}
@@ -36,7 +36,7 @@ export function StepFunnel({ steps }: { steps: FunnelStep[] }) {
           {steps.map((s, i) => (
             <li
               key={s.key}
-              className={`rounded-2xl px-4 py-3 ${s.bottleneck ? "bg-amber-50 ring-1 ring-amber-300" : "bg-zinc-50"}`}
+              className={`rounded-2xl px-4 py-3 ${s.bottleneck ? "bg-warn-soft ring-warn/40 ring-1" : "bg-subtle"}`}
             >
               <div className="flex items-baseline justify-between gap-3">
                 <p className="min-w-0 text-sm font-medium">
@@ -46,7 +46,7 @@ export function StepFunnel({ steps }: { steps: FunnelStep[] }) {
                     <span className="text-muted ml-2 text-xs font-normal">{KIND_HINT[s.kind]}</span>
                   )}
                   {s.bottleneck && (
-                    <span className="ml-2 rounded-full bg-amber-200 px-2 py-0.5 text-xs font-medium text-amber-950">
+                    <span className="bg-warn/15 text-warn ml-2 rounded-full px-2 py-0.5 text-xs font-medium">
                       Größter Engpass
                     </span>
                   )}
@@ -57,7 +57,7 @@ export function StepFunnel({ steps }: { steps: FunnelStep[] }) {
                 </p>
               </div>
               <div
-                className="mt-1.5 h-2 rounded-full bg-white"
+                className="bg-line mt-1.5 h-2 rounded-full"
                 title={`${s.label}: ${formatInt(s.visits)} Besucher`}
               >
                 <div
@@ -70,14 +70,14 @@ export function StepFunnel({ steps }: { steps: FunnelStep[] }) {
                   <>
                     <div>
                       <dt className="inline">Weiter: </dt>
-                      <dd className="inline font-medium text-zinc-800 tabular-nums">
+                      <dd className="text-ink inline font-medium tabular-nums">
                         {formatRate(1 - s.dropOff)}
                       </dd>
                     </div>
                     <div>
                       <dt className="inline">Abgesprungen: </dt>
                       <dd
-                        className={`inline font-medium tabular-nums ${s.bottleneck ? "text-amber-800" : "text-zinc-800"}`}
+                        className={`inline font-medium tabular-nums ${s.bottleneck ? "text-warn" : "text-ink"}`}
                       >
                         {formatInt(s.ended)} ({formatRate(s.dropOff)})
                       </dd>
@@ -89,7 +89,7 @@ export function StepFunnel({ steps }: { steps: FunnelStep[] }) {
                 {s.avgSeconds !== null && (
                   <div>
                     <dt className="inline">Ø Zeit bis zum nächsten Schritt: </dt>
-                    <dd className="inline font-medium text-zinc-800 tabular-nums">
+                    <dd className="text-ink inline font-medium tabular-nums">
                       {formatSeconds(s.avgSeconds)} Min.
                     </dd>
                   </div>
@@ -130,30 +130,26 @@ export function SegmentComparison({
       description="Anteil der Besucher je Gruppe, die den Schritt erreichen. So sehen Sie, ob z. B. Handy-Besucher an einer bestimmten Stelle hängen bleiben."
     >
       <div className="space-y-4">
-        <div className="flex gap-1 overflow-x-auto" aria-label="Vergleichen nach">
+        <div className={segmentGroup} aria-label="Vergleichen nach">
           {dims.map((d) => (
             <Link
               key={d.value}
               href={hrefFor(d.value)}
               scroll={false}
-              className={`shrink-0 rounded-full px-3.5 py-1.5 text-sm font-medium transition ${
-                d.value === dimension
-                  ? "bg-zinc-900 text-white"
-                  : "bg-zinc-100 text-zinc-600 hover:text-zinc-900"
-              }`}
+              className={segment(d.value === dimension)}
             >
               {d.label}
             </Link>
           ))}
         </div>
-        <div className="overflow-x-auto rounded-2xl border border-zinc-100">
+        <div className="border-line overflow-x-auto rounded-2xl border">
           <table className="w-full text-sm">
-            <thead className="text-muted bg-zinc-50 text-left text-xs">
+            <thead className="text-muted bg-subtle text-left text-xs">
               <tr>
                 <th className="px-3 py-2.5 font-medium sm:px-4">Schritt</th>
                 {segments.map((seg) => (
                   <th key={seg.key} className="px-3 py-2.5 text-right font-medium sm:px-4">
-                    <span className="block max-w-[9rem] truncate" title={seg.label}>
+                    <span className="ml-auto block max-w-[9rem] truncate" title={seg.label}>
                       {seg.label}
                     </span>
                     <span className="font-normal">{formatInt(seg.visits)} Besucher</span>
@@ -161,7 +157,7 @@ export function SegmentComparison({
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-zinc-100">
+            <tbody className="divide-line divide-y">
               {steps.map((s) => {
                 const values = segments.map((seg) => seg.reach.get(s.key) ?? 0);
                 const best = Math.max(...values);

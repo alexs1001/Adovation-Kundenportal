@@ -36,12 +36,12 @@ export function PasswordForm({
         className={inputClass}
       />
       {state.status === "error" && (
-        <p className="text-sm text-red-600" role="alert">
+        <p className="text-bad text-sm" role="alert">
           {state.message}
         </p>
       )}
       {state.status === "saved" && (
-        <p className="text-sm text-green-700" role="status">
+        <p className="text-ok text-sm" role="status">
           Passwort gespeichert. Sie können sich jetzt auf jedem Gerät mit E-Mail-Adresse und Passwort
           anmelden.
         </p>

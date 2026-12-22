@@ -1,11 +1,13 @@
+import { pageTitle } from "@/lib/brand";
 import { redirect } from "next/navigation";
 import { PerformanceView } from "@/components/page-performance/performance-view";
+import { PageHeader } from "@/components/ui";
 import { requireSession } from "@/lib/auth";
 import { publicEnv } from "@/lib/env";
 import { listTrackingSites } from "@/lib/tracking/queries";
 import { readPerfParams } from "@/lib/tracking/search-params";
 
-export const metadata = { title: "Page-Performance · Adovation Kundenportal" };
+export const metadata = { title: pageTitle("Page-Performance") };
 
 /** Page performance of the logged-in client's own landing pages. Admins use the client pages. */
 export default async function PerformancePage({ searchParams }: PageProps<"/performance">) {
@@ -23,13 +25,10 @@ export default async function PerformancePage({ searchParams }: PageProps<"/perf
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Page-Performance</h1>
-        <p className="text-muted mt-1 text-sm">
-          {session.clientName ? `${session.clientName} · ` : ""}
-          Wie gut Ihre Landingpages Besucher zu Anfragen und Terminen machen.
-        </p>
-      </div>
+      <PageHeader
+        title="Page-Performance"
+        subtitle="Wie gut Ihre Landingpages Besucher zu Anfragen und Terminen machen."
+      />
       <PerformanceView
         clientId={clientId}
         sites={sites}
