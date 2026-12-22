@@ -1,0 +1,128 @@
+import { BRAND } from "@/lib/brand";
+
+export interface TourStep {
+  id: string;
+  title: string;
+  text: string;
+  /** Page the step happens on. Without it the tour stays where it is. */
+  path?: string;
+  /** CSS selector of the highlighted part. Without it the step is shown in the middle. */
+  target?: string;
+}
+
+/** Lead with made-up data, so the tour works before the first real lead has arrived. */
+export const EXAMPLE_LEAD_PATH = "/leads/beispiel";
+
+const mark = (name: string) => `[data-tour="${name}"]`;
+const navLink = (href: string) => `${mark("nav")} a[href="${href}"]`;
+
+/**
+ * Steps of the guided tour. `nav` holds the menu entries this user has, so nobody
+ * is led to a section that is switched off for them.
+ */
+export function tourSteps({ admin, nav }: { admin: boolean; nav: string[] }): TourStep[] {
+  const has = (href: string) => nav.includes(href);
+  const steps: (TourStep | false)[] = [
+    {
+      id: "welcome",
+      title: `Willkommen bei ${BRAND.name}`,
+      text: "Wir zeigen Ihnen in etwa einer Minute, wo Sie was finden. Mit „Weiter“ geht es zum nächsten Schritt.",
+    },
+    {
+      id: "nav",
+      target: mark("nav"),
+      title: "Ihr Menü",
+      text: "Hier wechseln Sie zwischen den Bereichen. Die Zahl in Magenta zeigt, wie viele Leads auf Sie warten.",
+    },
+    admin && {
+      id: "clients",
+      path: "/admin",
+      target: mark("client-list"),
+      title: "Alle Kunden auf einen Blick",
+      text: "Jede Zeile ist ein Kunde mit seinen Leads und Aufträgen. Ein Klick öffnet Formularfelder, Zugänge und die Verbindung zur Landingpage.",
+    },
+    admin && {
+      id: "new-client",
+      path: "/admin",
+      target: mark("new-client"),
+      title: "Neuen Kunden anlegen",
+      text: "Hier legen Sie einen Kunden an. Danach laden Sie dessen Mitarbeiter ein und verbinden die Landingpage.",
+    },
+    has("/heute") && {
+      id: "today",
+      path: "/heute",
+      target: navLink("/heute"),
+      title: "Heute zu tun",
+      text: "Hier steht, wen Sie heute anrufen sollten: neue Leads und Leads, die Sie sich für heute vorgemerkt haben.",
+    },
+    {
+      id: "leads",
+      path: "/leads",
+      target: mark("lead-list"),
+      title: "Ihre Leads",
+      text: "Jede Anfrage über die Landingpage erscheint automatisch hier. Neue Leads haben links einen Streifen in Magenta. Über den Hörer rufen Sie direkt an.",
+    },
+    {
+      id: "filters",
+      path: "/leads",
+      target: mark("lead-filters"),
+      title: "Schnell den richtigen Lead finden",
+      text: "Filtern Sie nach Stand und Zeitraum oder suchen Sie nach Name, Telefonnummer und Postleitzahl.",
+    },
+    {
+      id: "contact",
+      path: EXAMPLE_LEAD_PATH,
+      target: mark("lead-contact"),
+      title: "Lead öffnen und anrufen",
+      text: "So sieht ein geöffneter Lead aus, hier mit erfundenen Daten. Mit einem Tipp rufen Sie an oder schreiben eine E-Mail.",
+    },
+    {
+      id: "status",
+      path: EXAMPLE_LEAD_PATH,
+      target: mark("lead-status"),
+      title: "Stand festhalten",
+      text: "Tippen Sie nach dem Anruf an, was passiert ist. Bei „Auftrag“ tragen Sie auch den Auftragswert ein.",
+    },
+    {
+      id: "notes",
+      path: EXAMPLE_LEAD_PATH,
+      target: mark("lead-notes"),
+      title: "Notizen und Verlauf",
+      text: "Halten Sie Absprachen fest. Darunter sehen Sie, wer wann was geändert hat.",
+    },
+    {
+      id: "board",
+      path: "/leads/board",
+      target: mark("view-switch"),
+      title: "Liste oder Board",
+      text: "Im Board sehen Sie Ihre Leads als Karten und ziehen sie von „Neu“ bis „Auftrag“. Hier wechseln Sie die Ansicht.",
+    },
+    has("/reports") && {
+      id: "reports",
+      path: "/reports",
+      target: mark("report-summary"),
+      title: "Auswertung",
+      text: "Hier sehen Sie, wie viele Leads zu Terminen und Aufträgen wurden und was sie wert sind.",
+    },
+    has("/performance") && {
+      id: "performance",
+      path: "/performance",
+      target: navLink("/performance"),
+      title: "Page-Performance",
+      text: "Hier sehen Sie, wie viele Besucher Ihre Landingpage hat und wie viele davon anfragen.",
+    },
+    {
+      id: "account",
+      target: mark("account"),
+      title: "Ihr Zugang",
+      text: "Hier ändern Sie Ihr Passwort, schalten auf die dunkle Ansicht um und melden sich ab.",
+    },
+    {
+      id: "restart",
+      target: mark("tour-button"),
+      title: "Das war’s schon",
+      text: "Über diesen Knopf starten Sie den Rundgang jederzeit noch einmal.",
+    },
+  ];
+  return steps.filter((s): s is TourStep => s !== false);
+}

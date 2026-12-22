@@ -65,6 +65,12 @@ const PATHS = {
   ),
   check: <path d="m4 10.5 4 4 8-9" />,
   note: <path d="M4 3.500h12v9l-4 4H4v-13ZM12 16.500v-4h4M7 7h6M7 10h4" />,
+  help: (
+    <>
+      <circle cx="10" cy="10" r="7" />
+      <path d="M8 8a2 2 0 1 1 2.900 1.800c-.6.3-.9.7-.9 1.400M10 13.700h.01" />
+    </>
+  ),
   bell: <path d="M5 13.500V9a5 5 0 0 1 10 0v4.500l1.5 1.500h-13L5 13.500ZM8.5 17h3" />,
 } satisfies Record<string, ReactNode>;
 

@@ -165,9 +165,18 @@ export function Avatar({ name, tone = "default" }: { name: string; tone?: "defau
   );
 }
 
-export function EmptyState({ title, children }: { title: string; children?: ReactNode }) {
+export function EmptyState({
+  title,
+  tourId,
+  children,
+}: {
+  title: string;
+  /** Marks the box for the guided tour (lib/tour/steps.ts). */
+  tourId?: string;
+  children?: ReactNode;
+}) {
   return (
-    <div className={`${surface} px-6 py-14 text-center`}>
+    <div data-tour={tourId} className={`${surface} px-6 py-14 text-center`}>
       <p className="font-medium">{title}</p>
       {children && <p className="text-muted mx-auto mt-1 max-w-sm text-sm leading-6">{children}</p>}
     </div>

@@ -11,7 +11,7 @@ const VIEWS: { view: LeadView; label: string }[] = [
 /** Switches between list and board; search, period and client stay as they are. */
 export function ViewSwitch({ filters, view }: { filters: FilterValues; view: LeadView }) {
   return (
-    <nav aria-label="Ansicht" className={segmentGroup}>
+    <nav aria-label="Ansicht" data-tour="view-switch" className={segmentGroup}>
       {VIEWS.map((v) => (
         <Link
           key={v.view}

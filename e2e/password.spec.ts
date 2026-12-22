@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { loginWithLink, openAccountMenu, SEED } from "./helpers";
+import { loginWithLink, openAccountMenu, SEED, skipTour } from "./helpers";
 
 const PASSWORD = "Keller blau Sonne 7";
 
@@ -20,6 +20,24 @@ test("first link login offers a password, which then works for the next login", 
   await page.getByLabel("Passwort wiederholen").fill(PASSWORD);
   await page.getByRole("button", { name: "Passwort speichern" }).click();
   await expect(page).toHaveURL(/\/leads$/);
+
+  // A new account is shown around once, across pages, and can repeat the tour later.
+  const tour = page.getByRole("dialog");
+  await expect(tour.getByRole("heading", { name: "Willkommen bei LeadWon" })).toBeVisible();
+  const count = Number(/von (\d+)/.exec((await tour.getByText(/^Schritt 1 von/).textContent())!)![1]);
+  for (let step = 2; step <= count; step++) {
+    await tour.getByRole("button", { name: "Weiter" }).click();
+    await expect(tour.getByText(`Schritt ${step} von ${count}`)).toBeVisible();
+    // Every step points at something; it would be missing if a page lost its marker.
+    await expect(tour.locator("[data-tour-spotlight]")).toBeInViewport();
+  }
+  await tour.getByRole("button", { name: "Fertig" }).click();
+  await expect(tour).toHaveCount(0);
+  await expect(page).toHaveURL(/\/leads$/);
+
+  await page.getByRole("button", { name: "Rundgang starten" }).click();
+  await skipTour(page);
+
   await openAccountMenu(page);
   await expect(page.getByRole("link", { name: "Passwort ändern" })).toBeVisible();
 
@@ -39,6 +57,9 @@ test("first link login offers a password, which then works for the next login", 
   await page.getByLabel("Passwort", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
   await expect(page).toHaveURL(/\/leads$/);
+
+  // The tour does not start by itself again.
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 
   // Later changes happen under "Mein Zugang".
   await openAccountMenu(page);

@@ -37,6 +37,7 @@ export function NavLinks({ items, variant }: { items: NavItem[]; variant: "sideb
     return (
       <nav
         aria-label="Hauptmenü"
+        data-tour="nav"
         className="border-line bg-surface fixed inset-x-0 bottom-0 z-20 flex border-t pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
         {items.map((item) => {
@@ -64,7 +65,7 @@ export function NavLinks({ items, variant }: { items: NavItem[]; variant: "sideb
   }
 
   return (
-    <nav aria-label="Hauptmenü" className="space-y-0.5">
+    <nav aria-label="Hauptmenü" data-tour="nav" className="space-y-0.5">
       {items.map((item) => {
         const active = isActive(item.href);
         return (

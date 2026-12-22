@@ -53,30 +53,32 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
 
       <ReportFilters period={period} clientId={admin ? clientFilter : null} clients={clients} />
 
-      <PipelineHero
-        eyebrow={`${scope} · ${periodLabel}`}
-        headline={formatCurrency(total.wonValue)}
-        stages={[
-          { label: "Eingegangen", count: total.total },
-          { label: "Kontaktiert", count: total.contacted },
-          { label: "Termin", count: total.appointments },
-          { label: "Auftrag", count: total.won },
-        ]}
-        footer={
-          <HeroFigures
-            items={[
-              { label: "Leads werden zum Auftrag", value: formatPercent(total.won, total.total) },
-              { label: "Bis zur ersten Reaktion", value: formatDuration(total.avgFirstResponseMinutes) },
-              {
-                label: "Wert je Auftrag",
-                value: total.won > 0 ? formatCurrency(total.wonValue / total.won) : "–",
-              },
-            ]}
-          />
-        }
-      >
-        Auftragswert aus {total.won === 1 ? "einem Auftrag" : `${total.won} Aufträgen`}, netto.
-      </PipelineHero>
+      <div data-tour="report-summary">
+        <PipelineHero
+          eyebrow={`${scope} · ${periodLabel}`}
+          headline={formatCurrency(total.wonValue)}
+          stages={[
+            { label: "Eingegangen", count: total.total },
+            { label: "Kontaktiert", count: total.contacted },
+            { label: "Termin", count: total.appointments },
+            { label: "Auftrag", count: total.won },
+          ]}
+          footer={
+            <HeroFigures
+              items={[
+                { label: "Leads werden zum Auftrag", value: formatPercent(total.won, total.total) },
+                { label: "Bis zur ersten Reaktion", value: formatDuration(total.avgFirstResponseMinutes) },
+                {
+                  label: "Wert je Auftrag",
+                  value: total.won > 0 ? formatCurrency(total.wonValue / total.won) : "–",
+                },
+              ]}
+            />
+          }
+        >
+          Auftragswert aus {total.won === 1 ? "einem Auftrag" : `${total.won} Aufträgen`}, netto.
+        </PipelineHero>
+      </div>
 
       <Card title="Leads pro Monat" description="Die letzten 12 Monate, unabhängig vom gewählten Zeitraum.">
         <MonthlyChart months={monthly} />

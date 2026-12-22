@@ -56,7 +56,7 @@ export function LeadFilters({
   }, [q]);
 
   return (
-    <div className="space-y-3" role="search" aria-busy={pending}>
+    <div className="space-y-3" role="search" data-tour="lead-filters" aria-busy={pending}>
       {view === "list" && (
         <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
           <div className={`${segmentGroup} max-w-none`} aria-label="Status">
