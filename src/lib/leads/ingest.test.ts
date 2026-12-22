@@ -30,7 +30,9 @@ function makeDeps() {
   const warnings: string[] = [];
   const logs: { event: string; data: Record<string, unknown> }[] = [];
   const hits = new Map<string, number>();
+  const pushed: string[] = [];
   let failNotify = false;
+  let failPush = false;
 
   const deps: IngestDeps = {
     async findClientByKeyHash(hash) {
@@ -60,6 +62,10 @@ function makeDeps() {
       if (failNotify) throw new Error("smtp down");
       notified.push(lead.id);
     },
+    async pushLead(lead) {
+      if (failPush) throw new Error("push down");
+      pushed.push(lead.id);
+    },
     async warnAdmin(subject) {
       warnings.push(subject);
     },
@@ -71,10 +77,14 @@ function makeDeps() {
     deps,
     leads,
     notified,
+    pushed,
     warnings,
     logs,
     failNotifications: () => {
       failNotify = true;
+    },
+    failPushes: () => {
+      failPush = true;
     },
   };
 }
@@ -274,6 +284,7 @@ describe("spam protection", () => {
     expect(res.status).toBe(201);
     expect(ctx.leads[0]!.status).toBe("invalid");
     expect(ctx.notified).toHaveLength(0);
+    expect(ctx.pushed).toHaveLength(0);
   });
 
   it("treats a non-string honeypot value as spam instead of a validation error", async () => {
@@ -318,6 +329,7 @@ describe("test leads", () => {
     await handleLeadSubmission(request({ ...validLead, name }), ctx.deps);
     expect(ctx.leads[0]!.is_test).toBe(true);
     expect(ctx.notified).toHaveLength(0);
+    expect(ctx.pushed).toHaveLength(0);
   });
 
   it.each(["Testa Müller", "Max Test"])("does not treat %s as test", async (name) => {
@@ -334,5 +346,20 @@ describe("notification failures", () => {
     expect(ctx.leads).toHaveLength(1);
     expect(ctx.warnings).toHaveLength(1);
     expect(ctx.logs.map((l) => l.event)).toContain("lead_notification_failed");
+  });
+
+  it("still pushes to phones when the mail fails", async () => {
+    ctx.failNotifications();
+    await handleLeadSubmission(request(validLead), ctx.deps);
+    expect(ctx.pushed).toEqual(["lead-1"]);
+  });
+
+  it("only logs a failed push: lead and mail are unaffected", async () => {
+    ctx.failPushes();
+    const res = await handleLeadSubmission(request(validLead), ctx.deps);
+    expect(res.status).toBe(201);
+    expect(ctx.notified).toEqual(["lead-1"]);
+    expect(ctx.warnings).toHaveLength(0);
+    expect(ctx.logs.map((l) => l.event)).toContain("lead_push_failed");
   });
 });

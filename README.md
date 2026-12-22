@@ -118,6 +118,10 @@ Leads als Karten unter `/leads/board` (Umschalter „Liste | Board“): Karten v
 
 Reiter beim Kunden, der misst, wie gut seine Landingpages konvertieren (Ersatz für die Perspective-Statistiken). Snippet `public/t.js`, Endpunkt `POST /api/track`. Anleitung zum Anbinden einer Kundenseite: [`docs/page-performance.md`](docs/page-performance.md). Der Seed enthält 60 Tage Beispieldaten für „Abdichtung Muster GmbH“.
 
+## Push aufs Handy
+
+Unter „Push aufs Handy“ (Konto-Menü, `/handy`) schaltet jeder Nutzer Push-Nachrichten für neue Leads ein. Auf dem iPhone muss das Portal dafür auf dem Home-Bildschirm liegen. Braucht `MAIL_LINK_SECRET` (daraus werden die Push-Schlüssel abgeleitet) und die Migration `20261222010000_push_subscriptions.sql`. Details in `CLAUDE.md`, Abschnitt „Push aufs Handy“.
+
 ## Sicherheit
 
 Der Inhaber-Zugang steht in `protected_accounts` und kann weder in der App noch über die Datenbank gelöscht, herabgestuft oder gesperrt werden (Details in `CLAUDE.md`, Abschnitt „Sicherheitsprüfung“). Sicherheits-Header setzt `next.config.ts`.
