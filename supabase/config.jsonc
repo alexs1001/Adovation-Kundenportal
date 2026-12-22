@@ -287,11 +287,11 @@
       // Production: copy the same templates into Supabase Dashboard > Auth > Email Templates.
       "template": {
         "magic_link": {
-          "subject": "Ihr Anmeldelink für das Adovation Kundenportal",
+          "subject": "Ihr Anmeldelink für LeadWon",
           "content_path": "./supabase/templates/magic_link.html"
         },
         "invite": {
-          "subject": "Einladung zum Adovation Kundenportal",
+          "subject": "Einladung zu LeadWon bei Adovation",
           "content_path": "./supabase/templates/invite.html"
         }
       },
