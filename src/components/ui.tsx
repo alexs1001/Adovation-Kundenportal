@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { initials } from "@/lib/initials";
 import { Icon } from "./icons";
 
 /** Title row at the top of every page. */
@@ -151,8 +152,6 @@ export function Pill({ tone, children }: { tone: keyof typeof PILL_TONES; childr
 
 /** Square with the initials of a person or company; "panel" is for the dark sidebar. */
 export function Avatar({ name, tone = "default" }: { name: string; tone?: "default" | "panel" }) {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  const initials = (words.length > 1 ? words[0]![0]! + words[1]![0]! : name.slice(0, 2)).toUpperCase();
   return (
     <span
       aria-hidden
@@ -160,7 +159,7 @@ export function Avatar({ name, tone = "default" }: { name: string; tone?: "defau
         tone === "panel" ? "border-panel-line bg-panel-raised text-white" : "border-line bg-subtle text-muted"
       }`}
     >
-      {initials}
+      {initials(name)}
     </span>
   );
 }
