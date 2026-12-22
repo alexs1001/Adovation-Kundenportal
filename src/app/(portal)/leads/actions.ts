@@ -6,7 +6,9 @@ import { z } from "zod";
 import { requireAdmin, requireSession } from "@/lib/auth";
 import { parseDecimal } from "@/lib/format";
 import { LEAD_STATUSES } from "@/lib/leads/constants";
+import { FOLLOW_UP_NOTE_MAX, isValidFollowUpDay } from "@/lib/leads/follow-up";
 import { createClient } from "@/lib/supabase/server";
+import { addDays, berlinToday } from "@/lib/tracking/range";
 
 export interface ActionState {
   error?: string;
@@ -14,6 +16,14 @@ export interface ActionState {
 }
 
 const uuid = z.uuid();
+
+/** Every page that shows the lead or counts it. */
+function revalidateLead(leadId: string) {
+  revalidatePath(`/leads/${leadId}`);
+  revalidatePath("/leads");
+  revalidatePath("/leads/board");
+  revalidatePath("/heute");
+}
 
 const statusSchema = z.object({
   leadId: uuid,
@@ -52,9 +62,46 @@ export async function setLeadStatus(_prev: ActionState, formData: FormData): Pro
   });
   if (error) return { error: "Status konnte nicht gespeichert werden." };
 
-  revalidatePath(`/leads/${leadId}`);
-  revalidatePath("/leads");
-  revalidatePath("/leads/board");
+  revalidateLead(leadId);
+  return { ok: true };
+}
+
+const followUpSchema = z.object({
+  leadId: uuid,
+  /** Either a picked day, a number of days from today, or neither to remove the follow-up. */
+  day: z.string().max(10),
+  inDays: z.coerce.number().int().min(0).max(365).nullable(),
+  note: z.string().trim().max(FOLLOW_UP_NOTE_MAX),
+});
+
+/** Sets or moves the follow-up of a lead; without a day it is done and removed. */
+export async function setFollowUp(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireSession();
+  const parsed = followUpSchema.safeParse({
+    leadId: formData.get("leadId"),
+    day: formData.get("day") ?? "",
+    inDays: formData.get("inDays"),
+    note: formData.get("note") ?? "",
+  });
+  if (!parsed.success) {
+    return { error: `Bitte prüfen Sie Ihre Eingabe (Notiz höchstens ${FOLLOW_UP_NOTE_MAX} Zeichen).` };
+  }
+
+  const { leadId, inDays, note } = parsed.data;
+  // Counted on the server, so a page left open overnight still means the right day.
+  const today = berlinToday();
+  const day = inDays !== null ? addDays(today, inDays) : parsed.data.day || null;
+  if (day && !isValidFollowUpDay(day, today)) return { error: "Bitte wählen Sie ein Datum ab heute." };
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_lead_follow_up", {
+    p_lead_id: leadId,
+    p_on: day,
+    p_note: day ? note : null,
+  });
+  if (error) return { error: "Wiedervorlage konnte nicht gespeichert werden." };
+
+  revalidateLead(leadId);
   return { ok: true };
 }
 
@@ -85,8 +132,7 @@ export async function toggleTestLead(formData: FormData) {
   const isTest = formData.get("isTest") === "true";
   const supabase = await createClient();
   await supabase.from("leads").update({ is_test: isTest }).eq("id", leadId);
-  revalidatePath(`/leads/${leadId}`);
-  revalidatePath("/leads");
+  revalidateLead(leadId);
 }
 
 /** Admin only: delete a single lead and its history (Löschkonzept). */
@@ -98,5 +144,7 @@ export async function deleteLead(formData: FormData) {
   const { error } = await supabase.from("leads").delete().eq("id", leadId);
   if (error) redirect(`/leads/${leadId}?delete=failed`);
   revalidatePath("/leads");
+  revalidatePath("/leads/board");
+  revalidatePath("/heute");
   redirect("/leads");
 }

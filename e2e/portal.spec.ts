@@ -78,7 +78,35 @@ test("pages send security headers", async ({ request }) => {
 
 test("client A sees and works on own leads only", async ({ page }) => {
   await login(page, SEED.clientA);
-  await expect(page).toHaveURL(/\/leads$/);
+
+  // Clients start on "Heute zu tun": the new lead waits for a call, others' leads do not show up.
+  await expect(page).toHaveURL(/\/heute$/);
+  const fresh = page.getByRole("region", { name: "Neue Leads" });
+  const row = fresh.getByRole("listitem").filter({ hasText: leadName });
+  await expect(row).toBeVisible();
+  await expect(page.getByText("Sabine Dach")).toHaveCount(0);
+
+  // Not reached: put it off until tomorrow, it moves to the later follow-ups.
+  await row.getByRole("button", { name: "Morgen wieder" }).click();
+  await expect(row).toHaveCount(0);
+  await page.getByText(/^Später dran/).click();
+  await page.getByRole("link", { name: leadName, exact: true }).click();
+  await expect(page.getByText(/^Wiedervorlage am \d{2}\.\d{2}\.\d{4}$/)).toBeVisible();
+
+  // Change it to today with a note, then it is due.
+  await page.getByRole("button", { name: "Ändern" }).click();
+  await page.getByRole("button", { name: /^Heute/ }).click();
+  await page.getByLabel("Was ist zu tun?").fill("Angebot nachfassen");
+  await page.getByRole("button", { name: "Wiedervorlage speichern" }).click();
+  await expect(page.getByText(/^Wiedervorlage am .*: Angebot nachfassen$/)).toBeVisible();
+  await page.goto("/heute");
+  const due = page
+    .getByRole("region", { name: "Heute dran" })
+    .getByRole("listitem")
+    .filter({ hasText: leadName });
+  await expect(due).toContainText("Angebot nachfassen");
+
+  await page.goto("/leads");
   await expect(page.getByRole("heading", { name: "Leads" })).toBeVisible();
 
   // Own new lead is listed, client B's lead and test leads are not.
@@ -97,6 +125,9 @@ test("client A sees and works on own leads only", async ({ page }) => {
 
   await page.getByRole("button", { name: "Kontaktiert", exact: true }).click();
   await expect(page.getByText("Status: Neu → Kontaktiert")).toBeVisible();
+  // The status change settles the follow-up that was due today.
+  await expect(page.getByRole("button", { name: "Wiedervorlage speichern" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Ändern" })).toHaveCount(0);
 
   await page.getByPlaceholder(/Notiz hinzufügen/).fill("Rückruf vereinbart");
   await page.getByRole("button", { name: "Notiz speichern" }).click();

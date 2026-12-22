@@ -7,8 +7,11 @@ import { requireSession } from "@/lib/auth";
 import { parseFieldConfig } from "@/lib/field-config";
 import { formatCurrency, formatDateTime, telHref } from "@/lib/format";
 import { isLeadStatus, STATUS_LABELS } from "@/lib/leads/constants";
+import { isOpenStatus } from "@/lib/leads/follow-up";
 import { getLead } from "@/lib/leads/queries";
+import { berlinToday } from "@/lib/tracking/range";
 import { deleteLead, toggleTestLead } from "../actions";
+import { FollowUpForm } from "./follow-up-form";
 import { NoteForm, StatusControls } from "./lead-actions";
 
 export const metadata = { title: pageTitle("Lead") };
@@ -27,6 +30,7 @@ const EVENT_ICONS: Record<string, IconName> = {
   note: "note",
   email_sent: "mail",
   reminder_sent: "bell",
+  follow_up: "today",
 };
 
 function TimelineItem({ icon, meta, children }: { icon: IconName; meta: string; children: React.ReactNode }) {
@@ -141,6 +145,21 @@ export default async function LeadDetailPage({ params, searchParams }: PageProps
             />
           </Card>
 
+          {isOpenStatus(lead.status) && (
+            <Card
+              title="Wann geht es weiter?"
+              description="An diesem Tag steht der Lead unter „Heute“, damit Sie ihn nicht vergessen."
+            >
+              <FollowUpForm
+                key={`${lead.follow_up_on}|${lead.follow_up_note}`}
+                leadId={lead.id}
+                day={lead.follow_up_on}
+                note={lead.follow_up_note}
+                today={berlinToday()}
+              />
+            </Card>
+          )}
+
           <Card title="Angaben aus dem Formular">
             <dl className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
               <Row label="Name">{lead.name || "–"}</Row>
@@ -208,7 +227,7 @@ export default async function LeadDetailPage({ params, searchParams }: PageProps
                     ? `Status: ${isLeadStatus(e.from_status) ? STATUS_LABELS[e.from_status] : "–"} → ${
                         isLeadStatus(e.to_status) ? STATUS_LABELS[e.to_status] : "–"
                       }${e.note ? ` (${e.note})` : ""}`
-                    : e.type === "note"
+                    : e.type === "note" || e.type === "follow_up"
                       ? e.note
                       : e.type === "email_sent"
                         ? (e.note ?? "Benachrichtigung gesendet")
