@@ -13,12 +13,7 @@ const LINK_STEPS: Step[] = [
   { title: "Auf „Anmeldelink senden“ tippen" },
   {
     title: "Postfach öffnen",
-    text: (
-      <>
-        Sie bekommen eine E-Mail mit dem Betreff „Ihr Anmeldelink für das Adovation Kundenportal“. Nicht da?
-        Warten Sie ein bis zwei Minuten und schauen Sie auch im Spam-Ordner nach.
-      </>
-    ),
+    text: "Sie bekommen eine E-Mail mit Ihrem Anmeldelink. Nicht da? Warten Sie ein bis zwei Minuten und schauen Sie auch im Spam-Ordner nach.",
   },
   {
     title: "In der E-Mail auf „Jetzt anmelden“ tippen",
@@ -42,7 +37,7 @@ export function LoginGuide({ mode, sent }: { mode: LoginMode; sent: boolean }) {
   const current = mode === "link" && sent ? 2 : 0;
 
   return (
-    <section aria-labelledby="login-guide-title" className="rounded-2xl bg-zinc-50 p-5">
+    <section aria-labelledby="login-guide-title" className="bg-subtle rounded-2xl p-5">
       <h2 id="login-guide-title" className="text-sm font-semibold">
         {mode === "link" ? "So melden Sie sich per E-Mail an" : "So melden Sie sich mit Passwort an"}
       </h2>
@@ -56,10 +51,10 @@ export function LoginGuide({ mode, sent }: { mode: LoginMode; sent: boolean }) {
                 aria-hidden="true"
                 className={`flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
                   done
-                    ? "bg-emerald-600 text-white"
+                    ? "bg-ok text-white"
                     : active
                       ? "bg-accent text-white"
-                      : "border border-zinc-300 bg-white text-zinc-600"
+                      : "border-line-strong bg-surface text-muted border"
                 }`}
               >
                 {done ? "✓" : index + 1}
@@ -75,16 +70,16 @@ export function LoginGuide({ mode, sent }: { mode: LoginMode; sent: boolean }) {
           );
         })}
       </ol>
-      <div className="text-muted mt-5 space-y-2 border-t border-zinc-200 pt-4 text-sm leading-6">
+      <div className="text-muted border-line mt-5 space-y-2 border-t pt-4 text-sm leading-6">
         {mode === "link" ? (
           <p>
-            <span className="font-medium text-zinc-900">Tipp:</span> Nach der ersten Anmeldung können Sie ein
+            <span className="text-ink font-medium">Tipp:</span> Nach der ersten Anmeldung können Sie ein
             Passwort festlegen. Dann geht es beim nächsten Mal über „Schon einmal angemeldet?“ ohne E-Mail.
           </p>
         ) : (
           <p>
-            <span className="font-medium text-zinc-900">Passwort vergessen?</span> Melden Sie sich per
-            E-Mail-Link an und legen Sie danach unter „Mein Zugang“ ein neues Passwort fest.
+            <span className="text-ink font-medium">Passwort vergessen?</span> Melden Sie sich per E-Mail-Link
+            an und legen Sie danach unter „Mein Zugang“ ein neues Passwort fest.
           </p>
         )}
         <p>Kommen Sie nicht weiter? Ihr Ansprechpartner bei Adovation hilft Ihnen gern.</p>

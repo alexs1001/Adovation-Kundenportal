@@ -2,36 +2,65 @@
 <html lang="de">
   <body
     style="
+      margin: 0;
+      padding: 24px 12px;
+      background: #f3f3f5;
       font-family:
         -apple-system,
         Segoe UI,
         Helvetica,
         Arial,
         sans-serif;
-      color: #1d1d1f;
+      color: #18181b;
+      font-size: 16px;
       line-height: 1.5;
     "
   >
-    <p>Hallo,</p>
-    <p>mit diesem Link melden Sie sich im Adovation Kundenportal an:</p>
-    <p>
-      <a
-        href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email"
-        style="
-          display: inline-block;
-          background: #1d1d1f;
-          color: #ffffff;
-          padding: 12px 20px;
-          border-radius: 10px;
-          text-decoration: none;
-        "
-        >Jetzt anmelden</a
-      >
-    </p>
-    <p style="color: #6e6e73; font-size: 14px">
-      Der Link ist 60 Minuten gültig und kann nur einmal verwendet werden. Falls Sie keine Anmeldung
-      angefordert haben, können Sie diese E-Mail ignorieren.
-    </p>
-    <p>Viele Grüße<br />Adovation</p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse: collapse">
+      <tr>
+        <td align="center">
+          <table
+            role="presentation"
+            width="100%"
+            cellpadding="0"
+            cellspacing="0"
+            style="max-width: 520px; border-collapse: collapse; text-align: left"
+          >
+            <tr>
+              <td bgcolor="#121214" style="padding: 24px 28px; color: #ffffff">
+                <span style="font-size: 20px; font-weight: 700; letter-spacing: 4px">LEADWON</span><br />
+                <span style="font-size: 13px; color: #a3a3ad">by Adovation</span>
+              </td>
+            </tr>
+            <tr>
+              <td bgcolor="#ffffff" style="padding: 28px">
+                <p style="margin-top: 0">Hallo,</p>
+                <p>mit diesem Link melden Sie sich bei <strong>LeadWon</strong> an:</p>
+                <p style="margin: 24px 0">
+                  <a
+                    href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email"
+                    style="
+                      display: inline-block;
+                      background: #e6007e;
+                      color: #ffffff;
+                      padding: 13px 22px;
+                      border-radius: 8px;
+                      font-weight: 600;
+                      text-decoration: none;
+                    "
+                    >Jetzt anmelden</a
+                  >
+                </p>
+                <p style="color: #65656d; font-size: 14px">
+                  Der Link ist 60 Minuten gültig und kann nur einmal verwendet werden. Falls Sie keine
+                  Anmeldung angefordert haben, können Sie diese E-Mail ignorieren.
+                </p>
+                <p style="margin-bottom: 0">Viele Grüße<br />Ihr Team von Adovation</p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
   </body>
 </html>

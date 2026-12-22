@@ -1,3 +1,4 @@
+import { Avatar } from "@/components/ui";
 import { formatDate } from "@/lib/format";
 import type { PortalUser } from "@/lib/admin-queries";
 import { removeUserAction } from "./actions";
@@ -23,7 +24,7 @@ export function UsersList({
   return (
     <>
       {noticeText && (
-        <p role="alert" className="mb-3 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        <p role="alert" className="bg-warn-soft text-warn mb-3 rounded-2xl px-4 py-3 text-sm">
           {noticeText}
         </p>
       )}
@@ -42,18 +43,13 @@ function UserRows({
   currentUserId: string;
 }) {
   if (users.length === 0) {
-    return <p className="text-muted rounded-2xl bg-zinc-50 px-4 py-3 text-sm">Noch niemand eingeladen.</p>;
+    return <p className="text-muted bg-subtle rounded-2xl px-4 py-3 text-sm">Noch niemand eingeladen.</p>;
   }
   return (
-    <ul className="divide-y divide-zinc-100 overflow-hidden rounded-2xl bg-zinc-50">
+    <ul className="divide-line bg-subtle divide-y overflow-hidden rounded-2xl">
       {users.map((u) => (
         <li key={u.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-          <span
-            aria-hidden
-            className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white text-sm font-semibold text-zinc-600"
-          >
-            {(u.fullName || u.email || "?").charAt(0).toUpperCase()}
-          </span>
+          <Avatar name={u.fullName || u.email || "?"} />
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-medium">
               {u.fullName || u.email}
@@ -77,7 +73,7 @@ function UserRows({
               <form action={removeUserAction}>
                 <input type="hidden" name="userId" value={u.id} />
                 <input type="hidden" name="back" value={back} />
-                <button type="submit" className="text-muted text-xs hover:text-red-600">
+                <button type="submit" className="text-muted hover:text-bad text-xs">
                   Zugang entfernen
                 </button>
               </form>

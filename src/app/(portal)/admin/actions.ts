@@ -7,6 +7,7 @@ import { isProtectedAccount } from "@/lib/admin-queries";
 import { deleteClient, type DeleteClientDeps } from "@/lib/admin/delete-client";
 import { generateApiKey } from "@/lib/api-keys";
 import { requireAdmin } from "@/lib/auth";
+import { BRAND } from "@/lib/brand";
 import { publicEnv } from "@/lib/env";
 import { fieldConfigSchema } from "@/lib/field-config";
 import { inviteErrorResult } from "@/lib/invite-errors";
@@ -258,7 +259,7 @@ export async function sendTestMailAction(): Promise<FormState> {
   const text = [
     "Hallo,",
     "",
-    "dies ist eine Testmail aus dem Adovation-Kundenportal.",
+    `dies ist eine Testmail aus dem ${BRAND.name}.`,
     "Wenn sie angekommen ist, funktioniert der Versand der Lead-Benachrichtigungen.",
     "",
     "Viele Grüße",
@@ -268,7 +269,7 @@ export async function sendTestMailAction(): Promise<FormState> {
     await sendMail(
       {
         to: [session.email],
-        subject: "Testmail aus dem Adovation-Kundenportal",
+        subject: `Testmail aus dem ${BRAND.name}`,
         text,
         html: text
           .split("\n")

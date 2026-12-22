@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import type { LeadStatus, Tables } from "@/lib/database.types";
 import { createClient } from "@/lib/supabase/server";
 import { isLeadStatus } from "./constants";
@@ -114,7 +115,8 @@ export async function exportLeads(filters: LeadFilters, opts: { admin: boolean }
   return data;
 }
 
-export async function getLeadStats(clientId: string | null) {
+/** Figures per client. Cached per request: the menu badge and the page both use them. */
+export const getLeadStats = cache(async (clientId: string | null) => {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("lead_stats", { p_client_id: clientId });
   if (error) throw error;
@@ -127,7 +129,7 @@ export async function getLeadStats(clientId: string | null) {
     won: Number(row.won),
     wonValue: Number(row.won_value),
   }));
-}
+});
 
 export type LeadStats = Awaited<ReturnType<typeof getLeadStats>>[number];
 

@@ -2,6 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
+import { Icon } from "@/components/icons";
+import { controlClass, inputClass, segment, segmentGroup } from "@/components/ui";
 import { LEAD_STATUSES, STATUS_LABELS } from "@/lib/leads/constants";
 import { filtersToHref, type FilterValues } from "@/lib/leads/filter-href";
 
@@ -17,9 +19,6 @@ const STATUS_CHIPS: { value: FilterValues["status"]; label: string }[] = [
   ...LEAD_STATUSES.map((s) => ({ value: s, label: STATUS_LABELS[s] })),
   { value: "all", label: "Alle" },
 ];
-
-const control =
-  "rounded-full border border-zinc-200 bg-white px-3.5 py-2 text-sm outline-none transition focus:border-accent focus:ring-4 focus:ring-accent/15";
 
 /** Lead list filters. Every change applies immediately, no submit button. */
 export function LeadFilters({
@@ -55,58 +54,42 @@ export function LeadFilters({
 
   return (
     <div className="space-y-3" role="search" aria-busy={pending}>
-      <div className="relative">
-        <input
-          type="search"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="Suchen nach Name, Telefon oder PLZ"
-          aria-label="Suche"
-          className={`${control} w-full py-2.5 pl-10`}
-        />
-        <svg
-          aria-hidden
-          viewBox="0 0 20 20"
-          className="text-muted pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-        >
-          <circle cx="9" cy="9" r="6" />
-          <path d="m14 14 4 4" strokeLinecap="round" />
-        </svg>
-      </div>
-
-      <div
-        className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0"
-        aria-label="Status"
-      >
-        {STATUS_CHIPS.map((c) => {
-          const active = filters.status === c.value;
-          return (
+      <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+        <div className={`${segmentGroup} max-w-none`} aria-label="Status">
+          {STATUS_CHIPS.map((c) => (
             <button
               key={c.value}
               type="button"
-              aria-pressed={active}
+              aria-pressed={filters.status === c.value}
               onClick={() => apply({ ...filters, status: c.value })}
-              className={`shrink-0 rounded-full px-3.5 py-1.5 text-sm font-medium transition ${
-                active
-                  ? "bg-zinc-900 text-white"
-                  : "bg-white text-zinc-700 ring-1 ring-zinc-200 hover:bg-zinc-50"
-              }`}
+              className={segment(filters.status === c.value)}
             >
               {c.label}
             </button>
-          );
-        })}
+          ))}
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
+        <div className="relative min-w-0 flex-1 basis-64">
+          <input
+            type="search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Name, Telefon oder PLZ suchen"
+            aria-label="Suche"
+            className={`${inputClass} pl-10`}
+          />
+          <Icon
+            name="search"
+            className="text-muted pointer-events-none absolute top-1/2 left-3 size-[18px] -translate-y-1/2"
+          />
+        </div>
         <select
           value={filters.period}
           onChange={(e) => apply({ ...filters, period: e.target.value as FilterValues["period"] })}
           aria-label="Zeitraum"
-          className={control}
+          className={`${controlClass} flex-1 sm:flex-none`}
         >
           {PERIODS.map((p) => (
             <option key={p.value} value={p.value}>
@@ -120,7 +103,7 @@ export function LeadFilters({
               value={filters.clientId ?? ""}
               onChange={(e) => apply({ ...filters, clientId: e.target.value || null })}
               aria-label="Kunde"
-              className={control}
+              className={`${controlClass} min-w-0 flex-1 sm:max-w-56 sm:flex-none`}
             >
               <option value="">Alle Kunden</option>
               {clients.map((c) => (
@@ -129,7 +112,7 @@ export function LeadFilters({
                 </option>
               ))}
             </select>
-            <label className="flex items-center gap-2 px-1 text-sm">
+            <label className="flex items-center gap-2 px-1 py-2 text-sm">
               <input
                 type="checkbox"
                 checked={filters.showTests}

@@ -18,14 +18,14 @@ export const STATUS_LABELS: Record<LeadStatus, string> = {
   invalid: "Ungültig",
 };
 
-/** Tailwind classes for status badges. */
+/** Tailwind classes for status badges. The dot uses the text color. */
 export const STATUS_STYLES: Record<LeadStatus, string> = {
-  new: "bg-accent text-white",
-  contacted: "bg-sky-50 text-sky-800",
-  appointment: "bg-amber-50 text-amber-800",
-  won: "bg-emerald-50 text-emerald-800",
-  lost: "bg-zinc-100 text-zinc-600",
-  invalid: "bg-zinc-100 text-zinc-400 line-through",
+  new: "bg-accent-soft text-accent-text",
+  contacted: "bg-info-soft text-info",
+  appointment: "bg-warn-soft text-warn",
+  won: "bg-ok-soft text-ok",
+  lost: "bg-subtle text-muted",
+  invalid: "bg-subtle text-muted line-through",
 };
 
 export function isLeadStatus(value: unknown): value is LeadStatus {

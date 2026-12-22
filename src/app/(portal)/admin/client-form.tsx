@@ -68,7 +68,7 @@ export function ClientForm({ action, initial, submitLabel }: Props) {
               onChange={(e) => !slugTouched && setSlug(slugify(e.target.value))}
               className={`mt-1.5 ${inputClass}`}
             />
-            {err.name && <span className="text-sm text-red-600">{err.name}</span>}
+            {err.name && <span className="text-bad text-sm">{err.name}</span>}
           </label>
 
           <label className="block">
@@ -83,12 +83,10 @@ export function ClientForm({ action, initial, submitLabel }: Props) {
               placeholder="info@kunde.de"
               className={`mt-1.5 ${inputClass}`}
             />
-            {err.notification_emails && (
-              <span className="text-sm text-red-600">{err.notification_emails}</span>
-            )}
+            {err.notification_emails && <span className="text-bad text-sm">{err.notification_emails}</span>}
           </label>
 
-          <label className="flex items-start gap-3 rounded-2xl bg-zinc-50 p-4">
+          <label className="bg-subtle flex items-start gap-3 rounded-2xl p-4">
             <input
               type="checkbox"
               name="active"
@@ -104,7 +102,7 @@ export function ClientForm({ action, initial, submitLabel }: Props) {
           </label>
 
           <details className="group" open={Boolean(err.slug)}>
-            <summary className="text-muted cursor-pointer text-sm select-none hover:text-zinc-900">
+            <summary className="text-muted hover:text-ink cursor-pointer text-sm select-none">
               Erweitert
             </summary>
             <label className="mt-3 block">
@@ -123,7 +121,7 @@ export function ClientForm({ action, initial, submitLabel }: Props) {
                 }}
                 className={`mt-1.5 font-mono text-sm ${inputClass}`}
               />
-              {err.slug && <span className="block text-sm text-red-600">{err.slug}</span>}
+              {err.slug && <span className="text-bad block text-sm">{err.slug}</span>}
             </label>
           </details>
         </div>
@@ -134,7 +132,7 @@ export function ClientForm({ action, initial, submitLabel }: Props) {
         description="Welche Bereiche die Zugänge des Kunden im Portal öffnen können. Sie selbst sehen als Admin immer alles."
       >
         <div className="space-y-2">
-          <div className="flex items-start gap-3 rounded-2xl bg-zinc-50 p-4 opacity-70">
+          <div className="bg-subtle flex items-start gap-3 rounded-2xl p-4 opacity-70">
             <input type="checkbox" checked disabled readOnly className="mt-0.5 size-5 shrink-0" />
             <span>
               <span className="block text-sm font-medium">Leads</span>
@@ -157,7 +155,7 @@ export function ClientForm({ action, initial, submitLabel }: Props) {
               ],
             ] as const
           ).map(([name, label, hint, checked]) => (
-            <label key={name} className="flex items-start gap-3 rounded-2xl bg-zinc-50 p-4">
+            <label key={name} className="bg-subtle flex items-start gap-3 rounded-2xl p-4">
               <input
                 type="checkbox"
                 name={name}
@@ -179,16 +177,16 @@ export function ClientForm({ action, initial, submitLabel }: Props) {
       >
         <div className="space-y-3">
           {fields.length === 0 && (
-            <p className="text-muted rounded-2xl bg-zinc-50 px-4 py-3 text-sm">Noch keine Formularfelder.</p>
+            <p className="text-muted bg-subtle rounded-2xl px-4 py-3 text-sm">Noch keine Formularfelder.</p>
           )}
           {fields.map((f, i) => (
-            <div key={i} className="space-y-3 rounded-2xl bg-zinc-50 p-4">
+            <div key={i} className="bg-subtle space-y-3 rounded-2xl p-4">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-muted text-xs font-medium">Feld {i + 1}</span>
                 <button
                   type="button"
                   onClick={() => setFields((fs) => fs.filter((_, j) => j !== i))}
-                  className="text-muted text-xs hover:text-red-600"
+                  className="text-muted hover:text-bad text-xs"
                 >
                   Entfernen
                 </button>
@@ -252,7 +250,7 @@ export function ClientForm({ action, initial, submitLabel }: Props) {
                   Pflichtfeld
                 </label>
                 <details className="text-muted text-xs">
-                  <summary className="cursor-pointer select-none hover:text-zinc-900">
+                  <summary className="hover:text-ink cursor-pointer select-none">
                     Technischer Name: <code className="font-mono">{f.key || "–"}</code>
                   </summary>
                   <label className="mt-2 block">
@@ -261,7 +259,7 @@ export function ClientForm({ action, initial, submitLabel }: Props) {
                       aria-label="Technischer Name"
                       value={f.key}
                       onChange={(e) => update(i, { key: e.target.value })}
-                      className="focus:border-accent mt-1 block w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 font-mono text-xs text-zinc-900 outline-none"
+                      className="focus:border-accent border-line bg-surface text-ink mt-1 block w-full rounded-lg border px-2.5 py-1.5 font-mono text-xs outline-none"
                     />
                   </label>
                 </details>
@@ -271,23 +269,23 @@ export function ClientForm({ action, initial, submitLabel }: Props) {
           <button
             type="button"
             onClick={() => setFields((fs) => [...fs, { key: "", label: "", type: "text", required: false }])}
-            className="w-full rounded-2xl border border-dashed border-zinc-300 px-3 py-3 text-sm font-medium text-zinc-600 hover:bg-zinc-50"
+            className="border-line-strong text-muted hover:bg-subtle w-full rounded-2xl border border-dashed px-3 py-3 text-sm font-medium"
           >
             + Feld hinzufügen
           </button>
-          {err.field_config && <p className="text-sm text-red-600">{err.field_config}</p>}
+          {err.field_config && <p className="text-bad text-sm">{err.field_config}</p>}
         </div>
       </Card>
 
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="border-line bg-surface/90 shadow-card z-10 flex flex-wrap items-center gap-3 rounded-2xl border p-3 backdrop-blur lg:sticky lg:bottom-4">
         <button type="submit" disabled={pending} className={primaryButton}>
           {pending ? "Wird gespeichert …" : submitLabel}
         </button>
-        {state.error && <p className="text-sm text-red-600">{state.error}</p>}
+        {state.error && <p className="text-bad text-sm">{state.error}</p>}
         {Object.keys(err).length > 0 && !state.error && (
-          <p className="text-sm text-red-600">Bitte die markierten Angaben prüfen.</p>
+          <p className="text-bad text-sm">Bitte die markierten Angaben prüfen.</p>
         )}
-        {state.ok && <p className="text-sm text-emerald-700">Gespeichert.</p>}
+        {state.ok && <p className="text-ok text-sm">Gespeichert.</p>}
       </div>
     </form>
   );

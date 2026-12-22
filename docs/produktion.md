@@ -18,7 +18,7 @@ Was für den Livegang nötig ist.
 4. **Authentication > URL Configuration**: Site URL `https://portal.adovation.de`, Redirect URLs `https://portal.adovation.de/auth/confirm` und als Ausweichadresse `https://adovation-kundenportal.vercel.app/auth/confirm`.
 5. **Authentication > Email Templates**: „Magic Link“ und „Invite user“ mit dem Inhalt aus `supabase/templates/magic_link.html` und `supabase/templates/invite.html` ersetzen, Betreff wie in `supabase/config.jsonc`.
 6. **Authentication > Emails > SMTP Settings**: „Enable custom SMTP“ an (der eingebaute Supabase-Versand schickt nur wenige Mails pro Stunde und nur an Team-Mitglieder). Erst wenn die Domain bei Resend bestätigt ist (Abschnitt 2):
-   - Sender email `portal@adovation.de`, Sender name `Adovation Kundenportal`
+   - Sender email `portal@adovation.de`, Sender name `LeadWon`
    - Host `smtp.resend.com`, Port `465`, Username `resend`
    - Password: ein eigener Resend-API-Schlüssel nur für Supabase (siehe Abschnitt 2)
    - Danach unter **Authentication > Rate Limits** „Rate limit for sending emails“ prüfen (Standard 30 pro Stunde reicht).

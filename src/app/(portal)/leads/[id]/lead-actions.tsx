@@ -1,11 +1,15 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { Fragment, useActionState, useState, type ReactNode } from "react";
+import { Icon } from "@/components/icons";
+import { inputClass, primaryButton, secondaryButton } from "@/components/ui";
 import type { LeadStatus } from "@/lib/database.types";
 import { STATUS_LABELS } from "@/lib/leads/constants";
 import { addLeadNote, setLeadStatus, type ActionState } from "../actions";
 
-const QUICK_STATUSES: LeadStatus[] = ["contacted", "appointment", "won", "lost", "new", "invalid"];
+/** The way from lead to order, shown as steps; the other two end it. */
+const STEPS: LeadStatus[] = ["new", "contacted", "appointment", "won"];
+const EXITS: LeadStatus[] = ["lost", "invalid"];
 
 export function StatusControls({
   leadId,
@@ -19,65 +23,94 @@ export function StatusControls({
   const [state, action, pending] = useActionState<ActionState, FormData>(setLeadStatus, {});
   const [showWon, setShowWon] = useState(status === "won");
 
+  const reached = STEPS.indexOf(status);
+
+  const statusButton = (s: LeadStatus, className: string, content: ReactNode) =>
+    s === "won" ? (
+      // Opens the order value form first; saving that sets the status.
+      <button type="button" onClick={() => setShowWon(true)} className={className}>
+        {content}
+      </button>
+    ) : (
+      <form action={action} className="contents">
+        <input type="hidden" name="leadId" value={leadId} />
+        <input type="hidden" name="status" value={s} />
+        <button type="submit" disabled={pending || status === s} className={className}>
+          {content}
+        </button>
+      </form>
+    );
+
   return (
-    <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-        {QUICK_STATUSES.map((s) =>
-          s === "won" ? (
-            <button
-              key={s}
-              type="button"
-              onClick={() => setShowWon(true)}
-              className={`rounded-xl border px-3 py-3 text-sm font-medium transition ${
-                status === s ? "border-zinc-900 bg-zinc-900 text-white" : "border-zinc-200 hover:bg-zinc-50"
-              }`}
-            >
-              {STATUS_LABELS[s]}
-            </button>
-          ) : (
-            <form key={s} action={action}>
-              <input type="hidden" name="leadId" value={leadId} />
-              <input type="hidden" name="status" value={s} />
-              <button
-                type="submit"
-                disabled={pending || status === s}
-                className={`w-full rounded-xl border px-3 py-3 text-sm font-medium transition disabled:cursor-default ${
-                  status === s ? "border-zinc-900 bg-zinc-900 text-white" : "border-zinc-200 hover:bg-zinc-50"
-                }`}
-              >
-                {STATUS_LABELS[s]}
-              </button>
-            </form>
-          ),
-        )}
+    <div className="space-y-4">
+      <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {STEPS.map((s, i) => {
+          const current = status === s;
+          const done = reached > i;
+          return (
+            <li key={s} aria-current={current ? "step" : undefined} className="flex">
+              {statusButton(
+                s,
+                `flex w-full flex-col gap-3 rounded-lg border px-3.5 py-3 text-left text-sm font-medium transition disabled:cursor-default ${
+                  current
+                    ? "border-accent bg-accent text-white"
+                    : done
+                      ? "border-line bg-subtle text-ink hover:border-line-strong"
+                      : "border-line-strong hover:border-accent hover:text-accent-text"
+                }`,
+                <>
+                  <span
+                    aria-hidden
+                    className={`flex size-5 items-center justify-center rounded-full border text-[11px] leading-none font-semibold ${
+                      current ? "border-white" : done ? "border-ok text-ok" : "border-line-strong text-muted"
+                    }`}
+                  >
+                    {done || current ? <Icon name="check" className="size-3" /> : i + 1}
+                  </span>
+                  {STATUS_LABELS[s]}
+                </>,
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-muted mr-1 text-sm">Nichts geworden?</span>
+        {EXITS.map((s) => (
+          <Fragment key={s}>
+            {statusButton(
+              s,
+              `rounded-lg border px-3 py-2 text-sm font-medium transition disabled:cursor-default ${
+                status === s ? "border-ink bg-ink text-background" : "border-line-strong hover:bg-subtle"
+              }`,
+              STATUS_LABELS[s],
+            )}
+          </Fragment>
+        ))}
       </div>
 
       {showWon && (
-        <form action={action} className="flex flex-wrap items-end gap-2 rounded-2xl bg-emerald-50 p-4">
+        <form action={action} className="bg-ok-soft flex flex-wrap items-end gap-3 rounded-xl p-4">
           <input type="hidden" name="leadId" value={leadId} />
           <input type="hidden" name="status" value="won" />
           <label className="min-w-40 flex-1">
-            <span className="text-sm font-medium text-emerald-900">Auftragswert (€, netto)</span>
+            <span className="text-ok text-sm font-medium">Auftragswert (€, netto)</span>
             <input
               name="dealValue"
               inputMode="decimal"
               defaultValue={dealValue !== null ? String(dealValue).replace(".", ",") : ""}
               placeholder="z. B. 12500"
-              className="mt-1 block w-full rounded-xl border border-emerald-200 bg-white px-3 py-2.5 text-base outline-none focus:ring-4 focus:ring-emerald-200"
+              className={`mt-1.5 ${inputClass}`}
             />
           </label>
-          <button
-            type="submit"
-            disabled={pending}
-            className="rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-medium text-white disabled:opacity-60"
-          >
+          <button type="submit" disabled={pending} className={primaryButton}>
             Als Auftrag speichern
           </button>
         </form>
       )}
 
       {state.error && (
-        <p className="text-sm text-red-600" role="alert">
+        <p className="text-bad text-sm" role="alert">
           {state.error}
         </p>
       )}
@@ -104,18 +137,14 @@ export function NoteForm({ leadId }: { leadId: string }) {
         required
         maxLength={4000}
         placeholder="Notiz hinzufügen, z. B. „Rückruf Donnerstag 10 Uhr“"
-        className="focus:border-accent focus:ring-accent/20 block w-full rounded-xl border border-zinc-200 px-3 py-2.5 text-base outline-none focus:ring-4"
+        className={inputClass}
       />
       {state.error && (
-        <p className="text-sm text-red-600" role="alert">
+        <p className="text-bad text-sm" role="alert">
           {state.error}
         </p>
       )}
-      <button
-        type="submit"
-        disabled={pending}
-        className="rounded-full bg-zinc-900 px-5 py-2.5 text-sm font-medium text-white disabled:opacity-60"
-      >
+      <button type="submit" disabled={pending} className={secondaryButton}>
         Notiz speichern
       </button>
     </form>

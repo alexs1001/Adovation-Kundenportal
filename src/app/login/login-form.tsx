@@ -2,16 +2,13 @@
 
 import { useActionState, useState } from "react";
 import { PasswordInput } from "@/components/password-input";
+import { inputClass, primaryButton, secondaryButton } from "@/components/ui";
 import { requestMagicLink, signInWithPassword, type LoginState } from "./actions";
 import { LoginGuide } from "./login-guide";
 
-const inputClass =
-  "focus:border-accent focus:ring-accent/20 block w-full rounded-xl border border-zinc-200 px-4 py-3 text-base outline-none focus:ring-4";
-const submitClass =
-  "w-full rounded-xl bg-zinc-900 px-4 py-3 text-base font-medium text-white transition hover:bg-zinc-700 disabled:opacity-60";
-const switchClass =
-  "w-full rounded-xl border border-zinc-200 bg-white px-4 py-3 text-base font-medium transition hover:bg-zinc-50";
-const textLinkClass = "text-accent text-sm font-medium hover:underline";
+const submitClass = `${primaryButton} w-full py-3 text-base`;
+const switchClass = `${secondaryButton} w-full py-3 text-base`;
+const textLinkClass = "text-accent-text text-sm font-medium hover:underline";
 
 export type LoginMode = "link" | "password";
 
@@ -64,7 +61,7 @@ function EmailField({ email, setEmail }: { email: string; setEmail: (value: stri
 function ErrorMessage({ state }: { state: LoginState }) {
   if (state.status !== "error") return null;
   return (
-    <p className="text-sm text-red-600" role="alert">
+    <p className="text-bad text-sm" role="alert">
       {state.message}
     </p>
   );
@@ -88,7 +85,7 @@ function LinkForm({
   if (state.status === "sent") {
     return (
       <div className="space-y-6">
-        <div className="rounded-2xl bg-emerald-50 p-5 text-emerald-950" role="status">
+        <div className="bg-ok-soft text-ok rounded-2xl p-5" role="status">
           <p className="font-medium">Bitte prüfen Sie Ihr Postfach.</p>
           <p className="mt-2 text-sm leading-6">
             Wenn für {state.email} ein Zugang besteht, haben wir Ihnen gerade einen Anmeldelink geschickt. Er
@@ -119,7 +116,7 @@ function LinkForm({
         </button>
       </form>
 
-      <div className="border-t border-zinc-200 pt-6 text-center">
+      <div className="border-line border-t pt-6 text-center">
         <p className="text-sm font-medium">Schon einmal angemeldet?</p>
         <p className="text-muted mt-1 text-sm leading-6">
           Wenn Sie bereits ein Passwort festgelegt haben, geht es damit schneller.
@@ -163,7 +160,7 @@ function PasswordForm({
         </button>
       </form>
 
-      <div className="border-t border-zinc-200 pt-6 text-center">
+      <div className="border-line border-t pt-6 text-center">
         <p className="text-sm font-medium">Noch kein Passwort oder vergessen?</p>
         <p className="text-muted mt-1 text-sm leading-6">Kein Problem, melden Sie sich per E-Mail-Link an.</p>
         <button type="button" onClick={onUseLink} className={`${switchClass} mt-3`}>
