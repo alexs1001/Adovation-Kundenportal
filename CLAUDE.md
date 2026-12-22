@@ -564,6 +564,17 @@ Ziel von Alex: Das Portal soll wie ein eigenständiges, hochwertiges Softwarepro
 - **Produktname** ist seit 2026-12-22 **LeadWon** (Entscheidung von Alex), klein darunter „by Adovation“. Name in `src/lib/brand.ts`, gezeichnetes Logo in `src/components/logo.tsx` (W, dessen zweite Hälfte ein steigender Haken in Magenta ist), dieselbe Form in `src/app/favicon.ico` und `apple-icon.png`. Login- und Einladungsmail nennen LeadWon; Lead-Mails und Absenderadressen bleiben unverändert (Abschnitt 7). Markenregister noch nicht geprüft.
 - Next hält die vorige Seite versteckt im DOM. In E2E-Tests deshalb nach Rolle suchen (`getByRole`), nicht nur nach Text.
 
+### Pipeline-Board (2026-12-22)
+
+Zweite Ansicht der Leads unter `/leads/board`, Umschalter „Liste | Board“ (`leads/view-switch.tsx`). Suche, Zeitraum, Kunde und Test-Leads gelten in beiden Ansichten. Keine Migration.
+
+- Spalten Neu, Kontaktiert, Termin, Auftrag (mit Summe der Auftragswerte). „Kein Auftrag“ und „Ungültig“ haben keine Spalte, sondern beim Ziehen Ablageflächen am unteren Rand und sonst Links in die gefilterte Liste.
+- Höchstens 50 Karten je Spalte (`COLUMN_LIMIT`), Anzahl und Summe zählen immer alle Leads.
+- Ziehen mit `@dnd-kit/core` (Maus und Finger: am Handy Karte kurz halten). Ohne Ziehen, auch für Tastatur und Screenreader: Auswahlfeld „verschieben“ auf jeder Karte.
+- Karten springen sofort um (`useOptimistic`, reine Logik in `src/lib/leads/board.ts`), danach 8 Sekunden „Rückgängig“ (erzeugt einen weiteren Eintrag im Verlauf).
+- Ziehen auf „Auftrag“ fragt nach dem Auftragswert (darf leer bleiben). Wegziehen von „Auftrag“ löscht den Wert und wird deshalb vorher bestätigt, ohne „Rückgängig“.
+- `board/actions.ts` verschiebt nur, wenn der Lead noch den Status hat, den der Nutzer sah; sonst Hinweis und frisches Board.
+
 ### Push aufs Handy (2026-12-22)
 
 Neue Leads melden sich als Push-Nachricht, zusätzlich zur E-Mail. Seite `/handy` („Push aufs Handy“ im Konto-Menü), Hinweis auf der Leads-Seite am Handy, solange es dort nicht eingeschaltet ist.

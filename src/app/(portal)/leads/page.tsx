@@ -7,11 +7,19 @@ import { Avatar, EmptyState, PageHeader, secondaryButton, surface } from "@/comp
 import { filtersToHref } from "@/lib/leads/filter-href";
 import { LeadFilters } from "./lead-filters";
 import { PushHint } from "./push-hint";
+import { ViewSwitch } from "./view-switch";
 import { requireSession } from "@/lib/auth";
 import { formatCurrency, formatRelative, telHref } from "@/lib/format";
+import {
+  getLeadStats,
+  leadProblem,
+  listClients,
+  listLeads,
+  PAGE_SIZE,
+  parseLeadFilters,
+} from "@/lib/leads/queries";
 import { pushKeysOrNull } from "@/lib/push/config";
 import { listPushDevices } from "@/lib/push/devices";
-import { getLeadStats, listClients, listLeads, PAGE_SIZE, parseLeadFilters } from "@/lib/leads/queries";
 
 export const metadata = { title: pageTitle("Leads") };
 
@@ -56,16 +64,19 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
         title="Leads"
         subtitle={scope}
         actions={
-          <a
-            href={filterKey.replace(/^\/leads/, "/leads/export")}
-            download
-            aria-label="Als CSV herunterladen"
-            className={secondaryButton}
-          >
-            <Icon name="download" className="size-4" />
-            <span className="sm:hidden">CSV</span>
-            <span className="hidden sm:inline">Als CSV herunterladen</span>
-          </a>
+          <>
+            <ViewSwitch filters={filters} view="list" />
+            <a
+              href={filterKey.replace(/^\/leads/, "/leads/export")}
+              download
+              aria-label="Als CSV herunterladen"
+              className={secondaryButton}
+            >
+              <Icon name="download" className="size-4" />
+              <span className="sm:hidden">CSV</span>
+              <span className="hidden sm:inline">Als CSV herunterladen</span>
+            </a>
+          </>
         }
       />
 
@@ -128,10 +139,7 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
           </div>
           <ul className="divide-line divide-y">
             {leads.map((lead) => {
-              const problem =
-                lead.fields && typeof lead.fields === "object" && !Array.isArray(lead.fields)
-                  ? (lead.fields as Record<string, unknown>).problem
-                  : undefined;
+              const problem = leadProblem(lead.fields);
               const isNew = lead.status === "new";
               const title = lead.name || lead.phone || "Ohne Namen";
               return (
@@ -158,7 +166,7 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
                     </div>
                   </div>
                   <p className="text-muted md:text-ink truncate text-[13px] max-md:order-3 max-md:col-start-1 md:text-sm">
-                    {typeof problem === "string" && problem ? problem : "–"}
+                    {problem ?? "–"}
                   </p>
                   {admin && (
                     <p className="text-muted truncate text-[13px] max-md:order-4 max-md:col-start-1">
