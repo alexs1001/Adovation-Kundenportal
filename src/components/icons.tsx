@@ -8,6 +8,15 @@ const PATHS = {
       <path d="M5.2 4h9.6L17 11v4a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-4L5.2 4Z" />
     </>
   ),
+  list: <path d="M7 5h10M7 10h10M7 15h10M3.5 5h.01M3.5 10h.01M3.5 15h.01" />,
+  board: (
+    <>
+      <rect x="3" y="3.5" width="3.800" height="13" rx="1" />
+      <rect x="8.1" y="3.5" width="3.800" height="9" rx="1" />
+      <rect x="13.2" y="3.5" width="3.800" height="6" rx="1" />
+    </>
+  ),
+  move: <path d="M3 7h13m0 0-3-3m3 3-3 3M17 13.500H4m0 0 3-3m-3 3 3 3" />,
   clients: (
     <>
       <path d="M4 17V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v13" />

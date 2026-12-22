@@ -54,6 +54,7 @@ export async function setLeadStatus(_prev: ActionState, formData: FormData): Pro
 
   revalidatePath(`/leads/${leadId}`);
   revalidatePath("/leads");
+  revalidatePath("/leads/board");
   return { ok: true };
 }
 
