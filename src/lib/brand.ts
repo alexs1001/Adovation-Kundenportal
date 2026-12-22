@@ -4,7 +4,7 @@
  */
 export const BRAND = {
   name: "LeadWon",
-  byline: "by Adovation Performance Marketing",
+  byline: "by Adovation",
   description: "Alle Anfragen Ihrer Landingpages an einem Ort.",
 } as const;
 

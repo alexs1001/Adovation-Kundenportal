@@ -66,7 +66,7 @@ export function Logo({ className = "", size = "md" }: { className?: string; size
       <span className="flex flex-col items-start">
         <Wordmark className={`w-auto ${lg ? "h-[21px]" : "h-[15px]"}`} />
         <span
-          className={`leading-none whitespace-nowrap opacity-65 ${lg ? "mt-2 text-[11px]" : "mt-1.5 text-[9px]"}`}
+          className={`leading-none whitespace-nowrap opacity-65 ${lg ? "mt-2 text-[13px]" : "mt-1.5 text-[11px]"}`}
         >
           {BRAND.byline}
         </span>

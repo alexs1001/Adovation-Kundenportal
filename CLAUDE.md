@@ -241,7 +241,7 @@ Test-Leads (Name erkennbar als Test, z. B. "Test") bekommen `is_test=true`, werd
 
 ## 6. Portal-Oberfläche
 
-Stil: professionelle Software (seit 2026-12-22, Abschnitt 13 „Oberfläche als Software“): dunkle Navigation, helle Arbeitsfläche, Magenta als einzige Akzentfarbe, dunkler Modus umschaltbar. Mobile zuerst, denn Handwerker schauen am Handy nach. Produktlogo ist LeadWon mit der Zeile „by Adovation Performance Marketing“ (`src/components/logo.tsx`). Das offizielle Adovation-Logo liegt unverändert in `public/` und wird nicht nachgebaut.
+Stil: professionelle Software (seit 2026-12-22, Abschnitt 13 „Oberfläche als Software“): dunkle Navigation, helle Arbeitsfläche, Magenta als einzige Akzentfarbe, dunkler Modus umschaltbar. Mobile zuerst, denn Handwerker schauen am Handy nach. Produktlogo ist LeadWon mit der Zeile „by Adovation“ (`src/components/logo.tsx`). Das offizielle Adovation-Logo liegt unverändert in `public/` und wird nicht nachgebaut.
 
 ### Kunden-Ansicht
 
@@ -561,5 +561,5 @@ Ziel von Alex: Das Portal soll wie ein eigenständiges, hochwertiges Softwarepro
 - **Dunkler Modus:** Umschalter im Konto-Bereich, gespeichert pro Gerät in `localStorage` (`src/lib/theme.ts`, Inline-Script vor dem ersten Zeichnen). Standard ist hell.
 - **Dunkles Panel** (`pipeline-hero.tsx`) auf Kunden, Leads und Auswertung: eine Kernaussage und der Weg vom Lead zum Auftrag als Balken. Auf der Leads-Seite am Handy nur die Aussage, damit die Liste sofort sichtbar ist.
 - **Diagramme:** `trend-chart.tsx` (Verlauf mit Fadenkreuz, Maus, Finger, Pfeiltasten) und `reports/monthly-chart.tsx`; Zahlen immer zusätzlich als Tabelle.
-- **Produktname** ist seit 2026-12-22 **LeadWon** (Entscheidung von Alex), klein darunter „by Adovation Performance Marketing“. Name in `src/lib/brand.ts`, gezeichnetes Logo in `src/components/logo.tsx` (W, dessen zweite Hälfte ein steigender Haken in Magenta ist), dieselbe Form in `src/app/favicon.ico` und `apple-icon.png`. Login- und Einladungsmail nennen LeadWon; Lead-Mails und Absenderadressen bleiben unverändert (Abschnitt 7). Markenregister noch nicht geprüft.
+- **Produktname** ist seit 2026-12-22 **LeadWon** (Entscheidung von Alex), klein darunter „by Adovation“. Name in `src/lib/brand.ts`, gezeichnetes Logo in `src/components/logo.tsx` (W, dessen zweite Hälfte ein steigender Haken in Magenta ist), dieselbe Form in `src/app/favicon.ico` und `apple-icon.png`. Login- und Einladungsmail nennen LeadWon; Lead-Mails und Absenderadressen bleiben unverändert (Abschnitt 7). Markenregister noch nicht geprüft.
 - Next hält die vorige Seite versteckt im DOM. In E2E-Tests deshalb nach Rolle suchen (`getByRole`), nicht nur nach Text.
