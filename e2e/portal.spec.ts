@@ -148,6 +148,35 @@ test("client A sees and works on own leads only", async ({ page }) => {
   await page.goto("/leads?q=01701234567&status=all");
   await expect(page.getByText("Max Muster")).toBeVisible();
 
+  // Pipeline board: move with the select, undo, then drag to "Auftrag" with an order value.
+  await page.goto("/leads/board");
+  const column = (name: string) => page.getByRole("region", { name, exact: true });
+  const card = (name: string) => page.getByRole("link", { name, exact: true });
+  await expect(column("Neu")).toBeVisible();
+  await expect(card("Sabine Dach")).toHaveCount(0);
+  await page.getByRole("combobox", { name: "Max Muster verschieben" }).selectOption("contacted");
+  await expect(page.getByText("Max Muster: Kontaktiert")).toBeVisible();
+  await expect(column("Kontaktiert").getByRole("link", { name: "Max Muster", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Rückgängig" }).click();
+  await expect(page.getByText("Max Muster: Neu")).toBeVisible();
+
+  const phone = page.viewportSize()!;
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const from = (await card("Max Muster").boundingBox())!;
+  const to = (await column("Auftrag").boundingBox())!;
+  await page.mouse.move(from.x + 20, from.y + 8);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 40, from.y + 20, { steps: 4 });
+  await page.mouse.move(to.x + to.width / 2, to.y + 200, { steps: 10 });
+  await page.mouse.up();
+  await page.getByRole("dialog").getByLabel("Auftragswert (€, netto)").fill("7.500");
+  await page.getByRole("button", { name: "Als Auftrag speichern" }).click();
+  await expect(page.getByText("Max Muster: Auftrag")).toBeVisible();
+  await page.reload();
+  await expect(column("Auftrag").getByRole("link", { name: "Max Muster", exact: true })).toBeVisible();
+  await expect(column("Auftrag").getByText(/7\.500,00/)).toBeVisible();
+  await page.setViewportSize(phone);
+
   // The CSV export only contains own leads, even when asking for client B.
   const csv = await (await page.request.get(`/leads/export?status=all&client=${SEED.clientBId}`)).text();
   expect(csv).toContain(leadName);

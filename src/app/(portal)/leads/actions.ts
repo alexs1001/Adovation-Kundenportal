@@ -21,6 +21,7 @@ const uuid = z.uuid();
 function revalidateLead(leadId: string) {
   revalidatePath(`/leads/${leadId}`);
   revalidatePath("/leads");
+  revalidatePath("/leads/board");
   revalidatePath("/heute");
 }
 
@@ -143,6 +144,7 @@ export async function deleteLead(formData: FormData) {
   const { error } = await supabase.from("leads").delete().eq("id", leadId);
   if (error) redirect(`/leads/${leadId}?delete=failed`);
   revalidatePath("/leads");
+  revalidatePath("/leads/board");
   revalidatePath("/heute");
   redirect("/leads");
 }

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { Icon } from "@/components/icons";
 import { controlClass, inputClass, segment, segmentGroup } from "@/components/ui";
 import { LEAD_STATUSES, STATUS_LABELS } from "@/lib/leads/constants";
-import { filtersToHref, type FilterValues } from "@/lib/leads/filter-href";
+import { filtersToHref, type FilterValues, type LeadView } from "@/lib/leads/filter-href";
 
 const PERIODS: { value: FilterValues["period"]; label: string }[] = [
   { value: "all", label: "Gesamter Zeitraum" },
@@ -20,15 +20,18 @@ const STATUS_CHIPS: { value: FilterValues["status"]; label: string }[] = [
   { value: "all", label: "Alle" },
 ];
 
-/** Lead list filters. Every change applies immediately, no submit button. */
+/** Filters of the lead list and the board. Every change applies immediately, no submit button. */
 export function LeadFilters({
   initial,
   admin,
   clients,
+  view = "list",
 }: {
   initial: FilterValues;
   admin: boolean;
   clients: { id: string; name: string }[];
+  /** The board has a column per status, so it goes without the status filter. */
+  view?: LeadView;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -38,7 +41,7 @@ export function LeadFilters({
 
   const apply = (next: FilterValues) => {
     setFilters(next);
-    startTransition(() => router.replace(filtersToHref(next), { scroll: false }));
+    startTransition(() => router.replace(filtersToHref(next, 1, view), { scroll: false }));
   };
 
   // Search applies shortly after typing stops.
@@ -54,21 +57,23 @@ export function LeadFilters({
 
   return (
     <div className="space-y-3" role="search" aria-busy={pending}>
-      <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-        <div className={`${segmentGroup} max-w-none`} aria-label="Status">
-          {STATUS_CHIPS.map((c) => (
-            <button
-              key={c.value}
-              type="button"
-              aria-pressed={filters.status === c.value}
-              onClick={() => apply({ ...filters, status: c.value })}
-              className={segment(filters.status === c.value)}
-            >
-              {c.label}
-            </button>
-          ))}
+      {view === "list" && (
+        <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+          <div className={`${segmentGroup} max-w-none`} aria-label="Status">
+            {STATUS_CHIPS.map((c) => (
+              <button
+                key={c.value}
+                type="button"
+                aria-pressed={filters.status === c.value}
+                onClick={() => apply({ ...filters, status: c.value })}
+                className={segment(filters.status === c.value)}
+              >
+                {c.label}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative min-w-0 flex-1 basis-64">

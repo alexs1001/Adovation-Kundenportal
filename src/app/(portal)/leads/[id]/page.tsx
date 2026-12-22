@@ -89,7 +89,11 @@ export default async function LeadDetailPage({ params, searchParams }: PageProps
   return (
     <div className="space-y-6">
       <PageHeader
-        back={{ href: "/leads", label: "Alle Leads" }}
+        back={
+          sp.von === "board"
+            ? { href: "/leads/board", label: "Zum Board" }
+            : { href: "/leads", label: "Alle Leads" }
+        }
         title={lead.name || "Ohne Namen"}
         badge={
           <>

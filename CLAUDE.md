@@ -573,3 +573,15 @@ Ziel von Alex: Das Portal soll wie ein eigenständiges, hochwertiges Softwarepro
 - Der Trigger `leads_settle_follow_up` räumt auf, egal wie der Status geändert wird (Portal, Mail-Link): Ein Statuswechsel erledigt eine fällige Wiedervorlage, „Auftrag“, „Kein Auftrag“ und „Ungültig“ jede. Abgeschlossene Leads können keine bekommen.
 - Seite `/heute` (Abfragen in `src/lib/leads/today.ts`, Regeln in `src/lib/leads/follow-up.ts`): überfällig, heute dran, neue Leads ohne Wiedervorlage (neueste zuerst), eingeklappt „Später dran“. Neue Leads mit späterer Wiedervorlage erscheinen erst an dem Tag. Test-Leads zählen nicht.
 - `/heute` ist die Startseite für Kunden; Admins starten weiter unter „Kunden“ und sehen unter „Heute“ alle Kunden. Die Zahl im Menü steht jetzt bei „Heute“ statt bei „Leads“.
+
+### Pipeline-Board (2026-12-22)
+
+Zweite Ansicht der Leads unter `/leads/board`, Umschalter „Liste | Board“ (`leads/view-switch.tsx`). Suche, Zeitraum, Kunde und Test-Leads gelten in beiden Ansichten. Keine Migration.
+
+- Spalten Neu, Kontaktiert, Termin, Auftrag (mit Summe der Auftragswerte). „Kein Auftrag“ und „Ungültig“ haben keine Spalte, sondern beim Ziehen Ablageflächen am unteren Rand und sonst Links in die gefilterte Liste.
+- Höchstens 50 Karten je Spalte (`COLUMN_LIMIT`), Anzahl und Summe zählen immer alle Leads.
+- Ziehen mit `@dnd-kit/core` (Maus und Finger: am Handy Karte kurz halten). Ohne Ziehen, auch für Tastatur und Screenreader: Auswahlfeld „verschieben“ auf jeder Karte.
+- Karten springen sofort um (`useOptimistic`, reine Logik in `src/lib/leads/board.ts`), danach 8 Sekunden „Rückgängig“ (erzeugt einen weiteren Eintrag im Verlauf).
+- Ziehen auf „Auftrag“ fragt nach dem Auftragswert (darf leer bleiben). Wegziehen von „Auftrag“ löscht den Wert und wird deshalb vorher bestätigt, ohne „Rückgängig“.
+- `board/actions.ts` verschiebt nur, wenn der Lead noch den Status hat, den der Nutzer sah; sonst Hinweis und frisches Board.
+- „Rückgängig“ holt eine Wiedervorlage nicht zurück, die durch den Statuswechsel erledigt wurde.
