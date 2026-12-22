@@ -3,6 +3,9 @@ import { parseServerEnv, publicEnv } from "@/lib/env";
 import { sendMail } from "@/lib/mail/resend";
 import { actionLinksFor } from "@/lib/mail/action-links";
 import { renderLeadNotification } from "@/lib/mail/lead-notification";
+import { pushKeysOrNull } from "@/lib/push/config";
+import { pushNewLead } from "@/lib/push/notify";
+import { createPushDeps } from "@/lib/push/push-deps";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { toIngestClient, type IngestDeps } from "./ingest";
 
@@ -93,6 +96,12 @@ export function createIngestDeps(): IngestDeps {
         type: "email_sent",
         note: `Benachrichtigung an ${client.notificationEmails.length} Empfänger gesendet`,
       });
+    },
+
+    async pushLead(lead, client) {
+      const keys = pushKeysOrNull();
+      if (!keys) return;
+      await pushNewLead(lead, client, publicEnv().NEXT_PUBLIC_APP_URL, createPushDeps(keys));
     },
 
     async warnAdmin(subject, text) {

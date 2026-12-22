@@ -563,3 +563,16 @@ Ziel von Alex: Das Portal soll wie ein eigenständiges, hochwertiges Softwarepro
 - **Diagramme:** `trend-chart.tsx` (Verlauf mit Fadenkreuz, Maus, Finger, Pfeiltasten) und `reports/monthly-chart.tsx`; Zahlen immer zusätzlich als Tabelle.
 - **Produktname** ist seit 2026-12-22 **LeadWon** (Entscheidung von Alex), klein darunter „by Adovation“. Name in `src/lib/brand.ts`, gezeichnetes Logo in `src/components/logo.tsx` (W, dessen zweite Hälfte ein steigender Haken in Magenta ist), dieselbe Form in `src/app/favicon.ico` und `apple-icon.png`. Login- und Einladungsmail nennen LeadWon; Lead-Mails und Absenderadressen bleiben unverändert (Abschnitt 7). Markenregister noch nicht geprüft.
 - Next hält die vorige Seite versteckt im DOM. In E2E-Tests deshalb nach Rolle suchen (`getByRole`), nicht nur nach Text.
+
+### Push aufs Handy (2026-12-22)
+
+Neue Leads melden sich als Push-Nachricht, zusätzlich zur E-Mail. Seite `/handy` („Push aufs Handy“ im Konto-Menü), Hinweis auf der Leads-Seite am Handy, solange es dort nicht eingeschaltet ist.
+
+- **Struktur:** `src/lib/push/` (`notify.ts` = Text, Versandablauf mit deps; `push-deps.ts` = Produktion mit `web-push`; `subscription.ts` = Prüfung; `devices.ts` = Geräte des Nutzers), `public/sw.js` (Service Worker, kein Caching), `src/app/manifest.ts` (Installation als App), `src/app/(portal)/handy`.
+- **Migration** `20261222010000_push_subscriptions.sql`: Tabelle `push_subscriptions` (ein Gerät je Zeile, höchstens 10 pro Nutzer). Jeder sieht und löscht nur die eigenen Geräte, auch Admins; Schreiben nur über `save_push_subscription()`.
+- **Empfänger:** Nutzer des Kunden und alle Admins, die es eingeschaltet haben. Admins sehen den Kundennamen im Text. Kein Push bei Spam und Test-Leads. Schlägt Push fehl, wird nur geloggt.
+- **Inhalt:** Name, PLZ, Anliegen (Feld `problem`). Telefon und E-Mail nie, weil der Text auf dem Sperrbildschirm steht.
+- **Schlüssel (VAPID)** werden aus `MAIL_LINK_SECRET` abgeleitet, keine eigene Variable. Ohne die Variable gibt es kein Push. Wird sie geändert, muss jedes Gerät Push neu einschalten.
+- **iPhone:** Push geht nur, wenn das Portal auf dem Home-Bildschirm liegt (ab iOS 16.4); `/handy` zeigt dort zuerst die Anleitung. Format „Declarative Web Push“, ältere Geräte und andere Browser laufen über `sw.js`.
+- Gesendet wird nur an die Push-Dienste von Apple, Google, Mozilla und Microsoft (`isPushServiceUrl`).
+- **Abmelden** gilt seitdem nur für das aktuelle Gerät (`scope: "local"`) und schaltet dort Push aus. Sonst würde Abmelden am Computer die App auf dem Handy mit abmelden.

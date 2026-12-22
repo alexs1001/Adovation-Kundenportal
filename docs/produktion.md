@@ -59,17 +59,17 @@ Free-Tarif reicht: 3.000 Mails im Monat, höchstens 100 am Tag, eine eigene Doma
 2. Region der Functions: `fra1` (Frankfurt), nah an Supabase. Ist in `vercel.json` festgelegt.
 3. Umgebungsvariablen (Production):
 
-   | Variable                        | Wert                                                                               |
-   | ------------------------------- | ---------------------------------------------------------------------------------- |
-   | `NEXT_PUBLIC_SUPABASE_URL`      | Supabase > Project Settings > API > Project URL                                    |
-   | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | anon/publishable key                                                               |
-   | `SUPABASE_SERVICE_ROLE_KEY`     | service_role/secret key (nur Server)                                               |
-   | `RESEND_API_KEY`                | aus Resend                                                                         |
-   | `ADMIN_BCC_EMAIL`               | interne Kopie aller Lead-Mails und Fehlerwarnungen, ein Postfach, das jemand liest |
-   | `NEXT_PUBLIC_APP_URL`           | `https://portal.adovation.de`                                                      |
-   | `CRON_SECRET`                   | zufällige Zeichenkette, mind. 16 Zeichen (schützt die Erinnerungs-Route)           |
-   | `MAIL_LINK_SECRET`              | zufällige Zeichenkette, mind. 32 Zeichen (signiert die Status-Links in Lead-Mails) |
-   | `MAIL_FROM`                     | optional, Standard `Adovation Lead System <leads@adovation.de>`                    |
+   | Variable                        | Wert                                                                                                             |
+   | ------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+   | `NEXT_PUBLIC_SUPABASE_URL`      | Supabase > Project Settings > API > Project URL                                                                  |
+   | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | anon/publishable key                                                                                             |
+   | `SUPABASE_SERVICE_ROLE_KEY`     | service_role/secret key (nur Server)                                                                             |
+   | `RESEND_API_KEY`                | aus Resend                                                                                                       |
+   | `ADMIN_BCC_EMAIL`               | interne Kopie aller Lead-Mails und Fehlerwarnungen, ein Postfach, das jemand liest                               |
+   | `NEXT_PUBLIC_APP_URL`           | `https://portal.adovation.de`                                                                                    |
+   | `CRON_SECRET`                   | zufällige Zeichenkette, mind. 16 Zeichen (schützt die Erinnerungs-Route)                                         |
+   | `MAIL_LINK_SECRET`              | zufällige Zeichenkette, mind. 32 Zeichen (signiert die Status-Links in Lead-Mails, Grundlage der Push-Schlüssel) |
+   | `MAIL_FROM`                     | optional, Standard `Adovation Lead System <leads@adovation.de>`                                                  |
 
 4. Erinnerungsmails: `/api/cron/reminders` muss alle 10–15 Minuten aufgerufen werden (Header `Authorization: Bearer <CRON_SECRET>`). Auf Vercel Pro in `vercel.json` eintragen:
    `"crons": [{ "path": "/api/cron/reminders", "schedule": "*/10 * * * *" }]`. Vercel Hobby erlaubt nur einen Lauf pro Tag, das reicht für die 1-Stunden-Erinnerung nicht. Ohne `RESEND_API_KEY` antwortet die Route nur mit `skipped`.

@@ -57,6 +57,9 @@ function AccountLinks({ hasPassword }: { hasPassword: boolean }) {
       <Link href="/konto" className={accountRow}>
         <Icon name="key" /> {hasPassword ? "Passwort ändern" : "Passwort festlegen"}
       </Link>
+      <Link href="/handy" className={accountRow}>
+        <Icon name="bell" /> Push aufs Handy
+      </Link>
       <ThemeToggle className={accountRow} />
       <form action="/auth/signout" method="post">
         <button type="submit" className={accountRow}>
@@ -110,7 +113,7 @@ export default async function PortalLayout({ children }: LayoutProps<"/">) {
         </AccountMenu>
       </header>
 
-      <main className="flex-1 pb-24 lg:pb-12 lg:pl-64">
+      <main className="flex-1 pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-12 lg:pl-64">
         <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-8 sm:py-9">{children}</div>
       </main>
       <NavLinks items={items} variant="tabs" />

@@ -56,6 +56,8 @@ export interface IngestDeps {
   /** true = allowed. */
   hitRateLimit(key: string, limit: number, windowSeconds: number): Promise<boolean>;
   notifyClient(lead: StoredLead, client: IngestClient): Promise<void>;
+  /** Push to phones; comes on top of the mail, so a failure is only logged. */
+  pushLead(lead: StoredLead, client: IngestClient): Promise<void>;
   warnAdmin(subject: string, text: string): Promise<void>;
   log(event: string, data: Record<string, unknown>): void;
 }
@@ -203,6 +205,14 @@ export async function handleLeadSubmission(request: Request, deps: IngestDeps): 
 
   // 8. Notify (never for spam or test leads). Failure must not lose the lead.
   if (status !== "invalid" && !isTest) {
+    // Runs alongside the mail so neither waits for the other.
+    const push = deps.pushLead(stored, client).catch((error: unknown) =>
+      deps.log("lead_push_failed", {
+        lead: stored.id,
+        client: client.slug,
+        error: error instanceof Error ? error.message : String(error),
+      }),
+    );
     try {
       await deps.notifyClient(stored, client);
     } catch (error) {
@@ -223,6 +233,7 @@ export async function handleLeadSubmission(request: Request, deps: IngestDeps): 
           }),
         );
     }
+    await push;
   }
 
   return json(201, { id: stored.id });
