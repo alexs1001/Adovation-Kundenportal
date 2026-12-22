@@ -7,20 +7,19 @@ import { NavLinks, type NavItem } from "@/components/nav-links";
 import { ThemeToggle } from "@/components/theme";
 import { Avatar } from "@/components/ui";
 import { requireSession, type Session } from "@/lib/auth";
-import { getLeadStats } from "@/lib/leads/queries";
+import { countTodayLeads } from "@/lib/leads/today";
 
 // Every page here depends on the logged-in user, so there is no static shell to prerender.
 export const instant = false;
 
-/** Number of leads nobody has worked on yet, next to "Leads" in the menu. */
-async function NewLeadsBadge({ clientId }: { clientId: string | null }) {
-  const stats = await getLeadStats(clientId).catch(() => []);
-  const count = stats.reduce((sum, s) => sum + s.newCount, 0);
+/** Number of leads that need a call now, next to "Heute" in the menu. */
+async function TodayBadge() {
+  const count = await countTodayLeads().catch(() => 0);
   if (count === 0) return null;
   return (
     <span className="bg-accent inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1.5 text-[11px] leading-none font-semibold text-white tabular-nums">
       {count > 99 ? "99+" : count}
-      <span className="sr-only"> neu</span>
+      <span className="sr-only"> zu tun</span>
     </span>
   );
 }
@@ -29,15 +28,16 @@ function navItems(session: Session): NavItem[] {
   const admin = session.profile.role === "admin";
   const items: NavItem[] = [
     {
-      href: "/leads",
-      label: "Leads",
-      icon: "leads",
+      href: "/heute",
+      label: "Heute",
+      icon: "today",
       badge: (
         <Suspense fallback={null}>
-          <NewLeadsBadge clientId={admin ? null : session.profile.client_id} />
+          <TodayBadge />
         </Suspense>
       ),
     },
+    { href: "/leads", label: "Leads", icon: "leads" },
   ];
   if (admin) items.unshift({ href: "/admin", label: "Kunden", icon: "clients" });
   if (session.features.reports) items.push({ href: "/reports", label: "Auswertung", icon: "reports" });

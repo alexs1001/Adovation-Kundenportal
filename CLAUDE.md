@@ -167,6 +167,8 @@ create table leads (
   gclid text,                                           -- für spätere Offline-Conversion-Importe
   external_id text,                                     -- optional, zur Duplikat-Erkennung
   is_test boolean not null default false,
+  follow_up_on date,                                    -- Wiedervorlage: Tag des nächsten Schritts
+  follow_up_note text,                                  -- was dann zu tun ist (höchstens 200 Zeichen)
   unique (client_id, external_id)
 );
 create index on leads (client_id, created_at desc);
@@ -176,7 +178,7 @@ create index on leads (client_id, status);
 create table lead_events (
   id uuid primary key default gen_random_uuid(),
   lead_id uuid not null references leads(id) on delete cascade,
-  type text not null check (type in ('status_change','note','email_sent','reminder_sent')),
+  type text not null check (type in ('status_change','note','email_sent','reminder_sent','follow_up')),
   from_status text, to_status text,
   note text,
   actor uuid references profiles(id),                   -- null = System
@@ -192,7 +194,7 @@ Hilfsfunktionen `is_admin()` und `current_client_id()` (security definer, lesen 
 - `lead_events`: lesen/schreiben nur, wenn der zugehörige Lead sichtbar ist.
 - `clients`, `api_keys`: nur Admins; Kunden dürfen ihren eigenen `clients`-Eintrag lesen. `api_keys` nie für Kunden lesbar.
 - `profiles`: eigener Eintrag lesbar, Admins alle.
-- Kunden dürfen an Leads **nur** `status`, `deal_value`, `closed_at` ändern (per Trigger oder über Server Actions erzwingen), nicht Kontaktdaten oder Herkunft.
+- Kunden dürfen an Leads **nur** `status`, `deal_value`, `closed_at` und die Wiedervorlage (`follow_up_on`, `follow_up_note`) ändern (per Trigger oder über Server Actions erzwingen), nicht Kontaktdaten oder Herkunft.
 
 **Pflicht:** Zu den RLS-Regeln gehören Tests (siehe Abschnitt 9), die beweisen, dass Kunde A keine Leads von Kunde B lesen oder ändern kann.
 
@@ -246,6 +248,7 @@ Stil: professionelle Software (seit 2026-12-22, Abschnitt 13 „Oberfläche als 
 ### Kunden-Ansicht
 
 - **Login:** E-Mail und Passwort oder E-Mail-Magic-Link. Beim ersten Login per Link wird angeboten, ein Passwort festzulegen (überspringbar). Der Link bleibt der Weg bei vergessenem Passwort. Passwort unter „Mein Zugang“ änderbar.
+- **Heute zu tun** (Startseite, `/heute`): überfällige und heute fällige Wiedervorlagen, dann neue Leads. Anrufen, „Erledigt“/„Kontaktiert“ und „Morgen wieder“ direkt in der Zeile.
 - **Lead-Liste:** neueste zuerst, Filter nach Status und Zeitraum, Suche nach Name/Telefon/PLZ. Neue Leads deutlich markiert.
 - **Lead-Detail:** alle Angaben, Telefonnummer und E-Mail als Tipp-Links (`tel:`, `mailto:`), Statuswechsel mit einem Tipp, Notizen, Verlauf. Bei Status „Auftrag" Auftragswert eintragen.
 - **Kleine Kennzahlen oben:** neue Leads, Leads diesen Monat, Anteil kontaktiert, gewonnene Aufträge.
@@ -556,10 +559,17 @@ src/app/(portal)/admin/sites-overview.tsx     „Angebundene Seiten“ auf der A
 
 Ziel von Alex: Das Portal soll wie ein eigenständiges, hochwertiges Softwareprodukt wirken, dabei leicht verständlich bleiben. Keine neuen Funktionen, keine Schemaänderung.
 
-- **Rahmen** (`src/app/(portal)/layout.tsx`): am Computer dunkle Seitenleiste mit Zahl der neuen Leads, am Handy dunkler Kopf mit Konto-Menü (`account-menu.tsx`) und Tab-Leiste unten. Seiten ohne Login nutzen `src/components/public-shell.tsx`.
+- **Rahmen** (`src/app/(portal)/layout.tsx`): am Computer dunkle Seitenleiste mit Zahl der Leads, die heute dran sind (bei „Heute“), am Handy dunkler Kopf mit Konto-Menü (`account-menu.tsx`) und Tab-Leiste unten. Seiten ohne Login nutzen `src/components/public-shell.tsx`.
 - **Farben** als Tokens in `src/app/globals.css`, hell und dunkel. Akzent ist das Magenta von adovation.de (`#e6007e`). `panel-*` bleibt in beiden Ansichten dunkel. Magenta heißt: wichtigste Aktion, neuer Lead oder Datenreihe; Fehler sind rot (`bad`).
 - **Dunkler Modus:** Umschalter im Konto-Bereich, gespeichert pro Gerät in `localStorage` (`src/lib/theme.ts`, Inline-Script vor dem ersten Zeichnen). Standard ist hell.
 - **Dunkles Panel** (`pipeline-hero.tsx`) auf Kunden, Leads und Auswertung: eine Kernaussage und der Weg vom Lead zum Auftrag als Balken. Auf der Leads-Seite am Handy nur die Aussage, damit die Liste sofort sichtbar ist.
 - **Diagramme:** `trend-chart.tsx` (Verlauf mit Fadenkreuz, Maus, Finger, Pfeiltasten) und `reports/monthly-chart.tsx`; Zahlen immer zusätzlich als Tabelle.
 - **Produktname** ist seit 2026-12-22 **LeadWon** (Entscheidung von Alex), klein darunter „by Adovation“. Name in `src/lib/brand.ts`, gezeichnetes Logo in `src/components/logo.tsx` (W, dessen zweite Hälfte ein steigender Haken in Magenta ist), dieselbe Form in `src/app/favicon.ico` und `apple-icon.png`. Login- und Einladungsmail nennen LeadWon; Lead-Mails und Absenderadressen bleiben unverändert (Abschnitt 7). Markenregister noch nicht geprüft.
 - Next hält die vorige Seite versteckt im DOM. In E2E-Tests deshalb nach Rolle suchen (`getByRole`), nicht nur nach Text.
+
+### „Heute zu tun“ mit Wiedervorlage (2026-12-22)
+
+- Migration `20261222004500_follow_ups.sql`: `leads.follow_up_on` (Berliner Kalendertag, keine Uhrzeit) und `follow_up_note`, höchstens eine offene Wiedervorlage pro Lead. Setzen, Verschieben und Entfernen nur über `set_lead_follow_up()` (security invoker), das den Verlaufseintrag `follow_up` schreibt; Nutzer können diesen Typ nicht selbst anlegen.
+- Der Trigger `leads_settle_follow_up` räumt auf, egal wie der Status geändert wird (Portal, Mail-Link): Ein Statuswechsel erledigt eine fällige Wiedervorlage, „Auftrag“, „Kein Auftrag“ und „Ungültig“ jede. Abgeschlossene Leads können keine bekommen.
+- Seite `/heute` (Abfragen in `src/lib/leads/today.ts`, Regeln in `src/lib/leads/follow-up.ts`): überfällig, heute dran, neue Leads ohne Wiedervorlage (neueste zuerst), eingeklappt „Später dran“. Neue Leads mit späterer Wiedervorlage erscheinen erst an dem Tag. Test-Leads zählen nicht.
+- `/heute` ist die Startseite für Kunden; Admins starten weiter unter „Kunden“ und sehen unter „Heute“ alle Kunden. Die Zahl im Menü steht jetzt bei „Heute“ statt bei „Leads“.

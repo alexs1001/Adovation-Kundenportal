@@ -23,6 +23,8 @@ const base: ExportLead = {
   gclid: "abc",
   external_id: null,
   is_test: false,
+  follow_up_on: null,
+  follow_up_note: null,
   clients: {
     name: "Abdichtung Muster GmbH",
     field_config: [

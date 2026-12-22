@@ -19,7 +19,7 @@ test("first link login offers a password, which then works for the next login", 
   await page.getByLabel("Passwort", { exact: true }).fill(PASSWORD);
   await page.getByLabel("Passwort wiederholen").fill(PASSWORD);
   await page.getByRole("button", { name: "Passwort speichern" }).click();
-  await expect(page).toHaveURL(/\/leads$/);
+  await expect(page).toHaveURL(/\/heute$/);
   await openAccountMenu(page);
   await expect(page.getByRole("link", { name: "Passwort ändern" })).toBeVisible();
 
@@ -38,7 +38,7 @@ test("first link login offers a password, which then works for the next login", 
 
   await page.getByLabel("Passwort", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
-  await expect(page).toHaveURL(/\/leads$/);
+  await expect(page).toHaveURL(/\/heute$/);
 
   // Later changes happen under "Mein Zugang".
   await openAccountMenu(page);

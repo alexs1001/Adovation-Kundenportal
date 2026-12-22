@@ -110,6 +110,10 @@ SUPABASE_DB_URL=postgresql://postgres:postgres@127.0.0.1:5432/portal_test npm ru
 
 `e2e/portal.spec.ts` spielt den ganzen Weg durch: Lead per API einliefern, als Kunde A per Magic Link (aus Mailpit) anmelden, Lead bearbeiten, Zugriff auf Kunde B prüfen, als Admin Schlüssel erzeugen und sperren, Filter wirken ohne Knopf. `e2e/password.spec.ts` prüft Passwort festlegen nach dem ersten Link-Login und die Anmeldung mit Passwort (Seed-Nutzer `kunde-a2@example.com`). Voraussetzung: `npm run db:reset`, `.env.local` mit den lokalen Werten, `npm run build && npm start`, dann `npm run test:e2e`. Die CI macht das automatisch im Job „End-to-end“.
 
+## Heute zu tun
+
+`/heute` ist die Startseite für Kunden: überfällige und heute fällige Wiedervorlagen, dann neue Leads. Das Datum wird am Lead unter „Wann geht es weiter?“ gesetzt. Regeln in `CLAUDE.md`, Abschnitt „Heute zu tun“ mit Wiedervorlage. Die Migration `20261222004500_follow_ups.sql` muss vor dem Deploy eingespielt sein.
+
 ## Page-Performance
 
 Reiter beim Kunden, der misst, wie gut seine Landingpages konvertieren (Ersatz für die Perspective-Statistiken). Snippet `public/t.js`, Endpunkt `POST /api/track`. Anleitung zum Anbinden einer Kundenseite: [`docs/page-performance.md`](docs/page-performance.md). Der Seed enthält 60 Tage Beispieldaten für „Abdichtung Muster GmbH“.

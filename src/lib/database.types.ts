@@ -6,7 +6,7 @@
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
 export type LeadStatus = "new" | "contacted" | "appointment" | "won" | "lost" | "invalid";
-export type LeadEventType = "status_change" | "note" | "email_sent" | "reminder_sent";
+export type LeadEventType = "status_change" | "note" | "email_sent" | "reminder_sent" | "follow_up";
 export type ProfileRole = "admin" | "client";
 
 export type Database = {
@@ -119,6 +119,9 @@ export type Database = {
           gclid: string | null;
           external_id: string | null;
           is_test: boolean;
+          /** Berlin calendar day, YYYY-MM-DD. */
+          follow_up_on: string | null;
+          follow_up_note: string | null;
         };
         Insert: {
           id?: string;
@@ -142,6 +145,8 @@ export type Database = {
           gclid?: string | null;
           external_id?: string | null;
           is_test?: boolean;
+          follow_up_on?: string | null;
+          follow_up_note?: string | null;
         };
         Update: Partial<Database["public"]["Tables"]["leads"]["Insert"]>;
         Relationships: [
@@ -325,6 +330,10 @@ export type Database = {
       is_protected_account: { Args: { p_user_id: string }; Returns: boolean };
       set_lead_status: {
         Args: { p_lead_id: string; p_status: string; p_deal_value?: number | null; p_note?: string | null };
+        Returns: undefined;
+      };
+      set_lead_follow_up: {
+        Args: { p_lead_id: string; p_on?: string | null; p_note?: string | null };
         Returns: undefined;
       };
       lead_report: {
