@@ -5,9 +5,11 @@ import { Icon } from "@/components/icons";
 import { Logo } from "@/components/logo";
 import { NavLinks, type NavItem } from "@/components/nav-links";
 import { ThemeToggle } from "@/components/theme";
+import { TourButton, TourProvider } from "@/components/tour/tour";
 import { Avatar } from "@/components/ui";
 import { requireSession, type Session } from "@/lib/auth";
 import { getLeadStats } from "@/lib/leads/queries";
+import { tourSteps } from "@/lib/tour/steps";
 
 // Every page here depends on the logged-in user, so there is no static shell to prerender.
 export const instant = false;
@@ -83,14 +85,17 @@ export default async function PortalLayout({ children }: LayoutProps<"/">) {
     </div>
   );
 
-  return (
+  const shell = (
     <div className="flex min-h-full flex-1 flex-col">
       <aside className="bg-panel dark:border-line fixed inset-y-0 left-0 z-20 hidden w-64 flex-col overflow-y-auto px-3 pt-6 pb-4 text-white lg:flex dark:border-r">
         <Link href="/" aria-label="Startseite" className="mx-3 mb-9 self-start">
           <Logo />
         </Link>
         <NavLinks items={items} variant="sidebar" />
-        <div className="border-panel-line mt-auto space-y-3 border-t pt-4">
+        <div className="mt-auto pt-6 pb-2">
+          <TourButton className={accountRow} />
+        </div>
+        <div data-tour="account" className="border-panel-line space-y-3 border-t pt-4">
           {identity}
           <div>
             <AccountLinks hasPassword={session.hasPassword} />
@@ -98,16 +103,27 @@ export default async function PortalLayout({ children }: LayoutProps<"/">) {
         </div>
       </aside>
 
-      <header className="bg-panel sticky top-0 z-20 flex items-center justify-between px-4 py-3 text-white lg:hidden">
+      <header
+        data-tour-header
+        className="bg-panel sticky top-0 z-20 flex items-center justify-between px-4 py-3 text-white lg:hidden"
+      >
         <Link href="/" aria-label="Startseite">
           <Logo />
         </Link>
-        <AccountMenu trigger={<Avatar name={organisation} tone="panel" />}>
-          {identity}
-          <div className="border-panel-line mt-4 border-t pt-2">
-            <AccountLinks hasPassword={session.hasPassword} />
+        <div className="flex items-center gap-1">
+          <TourButton
+            compact
+            className="text-panel-muted flex size-10 items-center justify-center rounded-lg hover:text-white"
+          />
+          <div data-tour="account">
+            <AccountMenu trigger={<Avatar name={organisation} tone="panel" />}>
+              {identity}
+              <div className="border-panel-line mt-4 border-t pt-2">
+                <AccountLinks hasPassword={session.hasPassword} />
+              </div>
+            </AccountMenu>
           </div>
-        </AccountMenu>
+        </div>
       </header>
 
       <main className="flex-1 pb-24 lg:pb-12 lg:pl-64">
@@ -115,5 +131,11 @@ export default async function PortalLayout({ children }: LayoutProps<"/">) {
       </main>
       <NavLinks items={items} variant="tabs" />
     </div>
+  );
+
+  return (
+    <TourProvider steps={tourSteps({ admin, nav: items.map((i) => i.href) })} autoStart={!session.tourSeen}>
+      {shell}
+    </TourProvider>
   );
 }

@@ -114,6 +114,10 @@ SUPABASE_DB_URL=postgresql://postgres:postgres@127.0.0.1:5432/portal_test npm ru
 
 Leads als Karten unter `/leads/board` (Umschalter „Liste | Board“): Karten von „Neu“ bis „Auftrag“ ziehen oder über die Pfeile verschieben. Details in `CLAUDE.md`, Abschnitt „Pipeline-Board“.
 
+## Rundgang
+
+Neue Zugänge werden beim ersten Anmelden einmal durch das Portal geführt; „Rundgang starten“ (am Handy das Fragezeichen oben) wiederholt das. Schritte und Texte: `src/lib/tour/steps.ts`. Details in `CLAUDE.md`, Abschnitt „Rundgang“.
+
 ## Page-Performance
 
 Reiter beim Kunden, der misst, wie gut seine Landingpages konvertieren (Ersatz für die Perspective-Statistiken). Snippet `public/t.js`, Endpunkt `POST /api/track`. Anleitung zum Anbinden einer Kundenseite: [`docs/page-performance.md`](docs/page-performance.md). Der Seed enthält 60 Tage Beispieldaten für „Abdichtung Muster GmbH“.

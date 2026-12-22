@@ -53,12 +53,19 @@ export async function loginWithLink(page: Page, email: string) {
   await page.goto(url.pathname + url.search);
 }
 
-/** Logs in by e-mail link and skips the "set a password" prompt of the first login. */
+/** Closes the guided tour that starts by itself for accounts that have not seen it. */
+export async function skipTour(page: Page) {
+  await page.getByRole("dialog").getByRole("button", { name: "Überspringen" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+}
+
+/** Logs in by e-mail link and skips what a first login asks for: password and guided tour. */
 export async function login(page: Page, email: string) {
   await loginWithLink(page, email);
   if (/\/konto\?willkommen=1/.test(page.url())) {
     await page.getByRole("button", { name: "Später festlegen" }).click();
     await expect(page).not.toHaveURL(/\/konto/);
+    await skipTour(page);
   }
 }
 

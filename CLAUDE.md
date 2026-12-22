@@ -574,3 +574,14 @@ Zweite Ansicht der Leads unter `/leads/board`, Umschalter „Liste | Board“ (`
 - Karten springen sofort um (`useOptimistic`, reine Logik in `src/lib/leads/board.ts`), danach 8 Sekunden „Rückgängig“ (erzeugt einen weiteren Eintrag im Verlauf).
 - Ziehen auf „Auftrag“ fragt nach dem Auftragswert (darf leer bleiben). Wegziehen von „Auftrag“ löscht den Wert und wird deshalb vorher bestätigt, ohne „Rückgängig“.
 - `board/actions.ts` verschiebt nur, wenn der Lead noch den Status hat, den der Nutzer sah; sonst Hinweis und frisches Board.
+
+### Rundgang (2026-12-22)
+
+Geführtes Tutorial für neue Zugänge: Hervorhebung mit Pfeil, „Weiter“, „Zurück“, „Überspringen“. Keine Migration, keine neue Abhängigkeit.
+
+- Schritte und Texte in `src/lib/tour/steps.ts` (getrennt für Admin und Kunde, nur Bereiche, die im Menü des Nutzers stehen; `/heute` ist schon vorgesehen). Position von Sprechblase und Ausschnitt in `position.ts` (reine Logik, getestet), Anzeige in `src/components/tour/tour.tsx` (modaler `<dialog>`, liegt im Portal-Layout und überlebt Seitenwechsel).
+- Hervorgehoben wird das sichtbare Element mit `data-tour="…"`. Wer so ein Element entfernt oder umbaut, muss den Schritt anpassen; `e2e/password.spec.ts` läuft den ganzen Kunden-Rundgang ab. Fehlt ein Ziel, erscheint der Schritt nach 6 Sekunden ohne Hervorhebung.
+- Startet von selbst auf der Startseite (`/leads`, `/admin`, `/heute`), solange `tour_seen` in den `user_metadata` fehlt, also einmal pro Zugang und erst nach der Passwort-Frage. Gesetzt wird der Wert bei „Fertig“ oder „Überspringen“. Er steuert nur die Oberfläche, keine Rechte.
+- Erneut starten: „Rundgang starten“ in der Seitenleiste, am Handy das Fragezeichen oben im Kopf.
+- `/leads/beispiel` zeigt einen erfundenen Lead ohne Funktion (`inert`), damit der Rundgang auch ohne echte Leads erklärt, wie man einen Lead bearbeitet.
+- E2E: Nach dem ersten Login liegt der Rundgang über der Seite, `login()` in `e2e/helpers.ts` überspringt ihn.

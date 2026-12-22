@@ -114,13 +114,13 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
       />
 
       {leads.length === 0 ? (
-        <EmptyState title="Keine Leads gefunden">
+        <EmptyState title="Keine Leads gefunden" tourId="lead-list">
           {filters.status === "open" && !filters.q
             ? "Gerade ist nichts offen. Neue Leads erscheinen hier automatisch."
             : "Für diese Auswahl gibt es keine Leads. Ändern Sie die Filter oben."}
         </EmptyState>
       ) : (
-        <section aria-label="Ergebnisse" className={`${surface} overflow-hidden`}>
+        <section aria-label="Ergebnisse" data-tour="lead-list" className={`${surface} overflow-hidden`}>
           <div
             className={`${columns(admin)} text-muted border-line hidden border-b px-5 py-3 text-xs font-medium md:grid`}
           >

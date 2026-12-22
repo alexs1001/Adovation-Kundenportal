@@ -42,7 +42,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
         title="Kunden"
         subtitle="Alle Kunden mit ihren Leads und Aufträgen auf einen Blick."
         actions={
-          <Link href="/admin/clients/new" className={primaryButton}>
+          <Link href="/admin/clients/new" data-tour="new-client" className={primaryButton}>
             <Icon name="plus" className="size-4" /> Neuer Kunde
           </Link>
         }
@@ -75,11 +75,11 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
       />
 
       {(clients ?? []).length === 0 ? (
-        <EmptyState title="Noch keine Kunden angelegt">
+        <EmptyState title="Noch keine Kunden angelegt" tourId="client-list">
           Legen Sie oben über „Neuer Kunde“ den ersten Kunden an.
         </EmptyState>
       ) : (
-        <section aria-label="Kundenliste" className={`${surface} overflow-hidden`}>
+        <section aria-label="Kundenliste" data-tour="client-list" className={`${surface} overflow-hidden`}>
           <div
             className={`${COLUMNS} text-muted border-line hidden border-b px-6 py-3 text-xs font-medium lg:grid`}
           >

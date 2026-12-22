@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import type { Tables } from "@/lib/database.types";
 import { PASSWORD_SET_FLAG } from "@/lib/password";
 import { createClient } from "@/lib/supabase/server";
+import { TOUR_SEEN_FLAG } from "@/lib/tour/seen";
 
 export interface Session {
   userId: string;
@@ -14,6 +15,8 @@ export interface Session {
   features: { reports: boolean; performance: boolean };
   /** True once the user has set a password in the portal (see lib/password.ts). */
   hasPassword: boolean;
+  /** True once the user finished or skipped the guided tour. */
+  tourSeen: boolean;
 }
 
 /** Logged-in user with profile, or null. Cached per request. */
@@ -46,6 +49,7 @@ export const getSession = cache(async (): Promise<Session | null> => {
     clientName,
     features,
     hasPassword: user.user_metadata?.[PASSWORD_SET_FLAG] === true,
+    tourSeen: user.user_metadata?.[TOUR_SEEN_FLAG] === true,
   };
 });
 
