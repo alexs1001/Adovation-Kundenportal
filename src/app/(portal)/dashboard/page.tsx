@@ -120,7 +120,10 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
             </Suspense>
           </div>
 
-          <div className="min-w-0 @max-4xl:mt-3 @4xl:col-span-3 @4xl:row-start-1">
+          <div
+            data-tour="dashboard-numbers"
+            className="min-w-0 @max-4xl:mt-3 @4xl:col-span-3 @4xl:row-start-1"
+          >
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-[15px] font-semibold tracking-[-0.01em]">Überblick</h2>
               <div className="flex min-w-0 flex-wrap items-center gap-2">
