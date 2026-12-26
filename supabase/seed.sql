@@ -71,9 +71,9 @@ insert into public.clients (id, name, slug, notification_emails, field_config) v
 -- ---------------------------------------------------------------------------
 insert into public.profiles (id, role, client_id, full_name) values
   ('00000000-0000-4000-a000-000000000001', 'admin', null, 'Admin Lokal'),
-  ('00000000-0000-4000-a000-0000000000a1', 'client', '10000000-0000-4000-a000-00000000000a', 'Kunde A Mitarbeiter'),
-  ('00000000-0000-4000-a000-0000000000b1', 'client', '10000000-0000-4000-a000-00000000000b', 'Kunde B Mitarbeiter'),
-  ('00000000-0000-4000-a000-0000000000a2', 'client', '10000000-0000-4000-a000-00000000000a', 'Kunde A Zweiter Zugang');
+  ('00000000-0000-4000-a000-0000000000a1', 'client', '10000000-0000-4000-a000-00000000000a', 'Thomas Keller'),
+  ('00000000-0000-4000-a000-0000000000b1', 'client', '10000000-0000-4000-a000-00000000000b', 'Martin Brandt'),
+  ('00000000-0000-4000-a000-0000000000a2', 'client', '10000000-0000-4000-a000-00000000000a', 'Julia Keller');
 
 -- ---------------------------------------------------------------------------
 -- API keys for local testing (only hashes are stored; the plain keys are listed

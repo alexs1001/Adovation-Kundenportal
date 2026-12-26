@@ -15,9 +15,11 @@ import {
 } from "@dnd-kit/core";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
+import { useEffect, useOptimistic, useState, useTransition } from "react";
 import { Icon } from "@/components/icons";
-import { inputClass, primaryButton, secondaryButton } from "@/components/ui";
+import { Modal } from "@/components/modal";
+import { useToast } from "@/components/toast";
+import { dangerButton, FormError, inputClass, primaryButton, secondaryButton } from "@/components/ui";
 import type { LeadStatus } from "@/lib/database.types";
 import { formatCurrency, parseDecimal, telHref } from "@/lib/format";
 import {
@@ -48,13 +50,6 @@ const EMPTY_TEXT: Record<BoardColumnStatus, string> = {
   won: "Hierher, sobald der Auftrag da ist.",
 };
 
-interface Notice {
-  text: string;
-  error?: boolean;
-  leadId?: string;
-  undo?: { lead: BoardLead; to: LeadStatus };
-}
-
 /** The exit bar lies on top of the columns, so it wins where both are under the pointer. */
 const collisions: CollisionDetection = (args) => {
   const hits = pointerWithin(args);
@@ -77,8 +72,12 @@ export function PipelineBoard({ board: serverBoard, filters }: { board: Board; f
   const [board, applyMove] = useOptimistic(serverBoard, moveLead);
   const [, startTransition] = useTransition();
   const [dragged, setDragged] = useState<BoardLead | null>(null);
-  const [question, setQuestion] = useState<{ lead: BoardLead; to: LeadStatus } | null>(null);
-  const [notice, setNotice] = useState<Notice | null>(null);
+  /** Kept after closing, so the dialog does not go blank while it fades out. */
+  const [question, setQuestion] = useState<{ lead: BoardLead; to: LeadStatus; key: number } | null>(null);
+  const [asking, setAsking] = useState(false);
+  /** Shows for a moment where the card went. */
+  const [movedId, setMovedId] = useState<string | null>(null);
+  const toast = useToast();
 
   const sensors = useSensors(
     // A few pixels of tolerance keep a click on the card a click.
@@ -88,37 +87,42 @@ export function PipelineBoard({ board: serverBoard, filters }: { board: Board; f
   );
 
   const save = (lead: BoardLead, to: LeadStatus, dealValue = "") => {
-    setNotice(null);
+    toast(null);
+    setMovedId(lead.id);
     startTransition(async () => {
       applyMove({ lead, to, dealValue: parseDecimal(dealValue) });
       const result = await moveCard({ leadId: lead.id, from: lead.status, to, dealValue }).catch(() => ({
         error: "Keine Verbindung. Der Lead wurde nicht verschoben.",
       }));
       if (result.error) {
-        setNotice({ text: result.error, error: true });
+        toast({ text: result.error, error: true });
         router.refresh();
         return;
       }
-      setNotice({
+      toast({
         text: `${lead.title}: ${STATUS_LABELS[to]}`,
-        leadId: lead.id,
         // Leaving "Auftrag" was confirmed before, and its value is gone.
-        undo: lead.status === "won" ? undefined : { lead: { ...lead, status: to }, to: lead.status },
+        action:
+          lead.status === "won"
+            ? undefined
+            : { label: "Rückgängig", run: () => save({ ...lead, status: to }, lead.status) },
       });
     });
   };
 
   const requestMove = (lead: BoardLead, to: LeadStatus) => {
     if (to === lead.status) return;
-    if (to === "won" || lead.status === "won") setQuestion({ lead, to });
-    else save(lead, to);
+    if (to === "won" || lead.status === "won") {
+      setQuestion({ lead, to, key: Date.now() });
+      setAsking(true);
+    } else save(lead, to);
   };
 
   useEffect(() => {
-    if (!notice) return;
-    const t = setTimeout(() => setNotice(null), 8000);
+    if (!movedId) return;
+    const t = setTimeout(() => setMovedId(null), 2500);
     return () => clearTimeout(t);
-  }, [notice]);
+  }, [movedId]);
 
   return (
     <DndContext
@@ -137,7 +141,7 @@ export function PipelineBoard({ board: serverBoard, filters }: { board: Board; f
       }}
     >
       <div
-        className={`-mx-4 flex gap-3 overflow-x-auto px-4 pb-2 sm:-mx-8 sm:px-8 xl:mx-0 xl:grid xl:grid-cols-4 xl:overflow-visible xl:px-0 ${
+        className={`-mx-4 flex gap-3 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10 xl:mx-0 xl:grid xl:grid-cols-4 xl:overflow-visible xl:px-0 ${
           dragged ? "" : "max-sm:snap-x max-sm:snap-mandatory max-sm:scroll-px-4"
         }`}
       >
@@ -147,7 +151,7 @@ export function PipelineBoard({ board: serverBoard, filters }: { board: Board; f
             status={status}
             column={board.columns[status]}
             allHref={filtersToHref({ ...filters, status })}
-            highlightId={notice?.leadId}
+            highlightId={movedId}
             onMove={requestMove}
           />
         ))}
@@ -159,7 +163,7 @@ export function PipelineBoard({ board: serverBoard, filters }: { board: Board; f
           <Link
             key={status}
             href={filtersToHref({ ...filters, status })}
-            className="hover:text-ink underline underline-offset-4"
+            className="hover:text-ink decoration-line-strong underline underline-offset-4 transition-colors"
           >
             {STATUS_LABELS[status]} ({board.exits[status]})
           </Link>
@@ -175,37 +179,20 @@ export function PipelineBoard({ board: serverBoard, filters }: { board: Board; f
         )}
       </DragOverlay>
 
-      {notice && !dragged && (
-        <div className="pointer-events-none fixed inset-x-0 bottom-20 z-30 flex justify-center px-4 lg:bottom-6 lg:left-64">
-          <div
-            role={notice.error ? "alert" : "status"}
-            className="bg-panel dark:border-line-strong pointer-events-auto flex max-w-md min-w-0 items-center gap-4 rounded-xl px-4 py-3 text-sm text-white shadow-lg dark:border"
-          >
-            <span className="min-w-0 break-words">{notice.text}</span>
-            {notice.undo && (
-              <button
-                type="button"
-                onClick={() => save(notice.undo!.lead, notice.undo!.to)}
-                className="shrink-0 font-semibold underline underline-offset-4"
-              >
-                Rückgängig
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-
-      {question && (
-        <OrderDialog
-          lead={question.lead}
-          to={question.to}
-          onCancel={() => setQuestion(null)}
-          onConfirm={(dealValue) => {
-            setQuestion(null);
-            save(question.lead, question.to, dealValue);
-          }}
-        />
-      )}
+      <Modal open={asking} onClose={() => setAsking(false)} labelledBy="order-dialog-title">
+        {question && (
+          <OrderForm
+            key={question.key}
+            lead={question.lead}
+            to={question.to}
+            onCancel={() => setAsking(false)}
+            onConfirm={(dealValue) => {
+              setAsking(false);
+              save(question.lead, question.to, dealValue);
+            }}
+          />
+        )}
+      </Modal>
     </DndContext>
   );
 }
@@ -220,7 +207,7 @@ function Column({
   status: BoardColumnStatus;
   column: BoardColumn;
   allHref: string;
-  highlightId?: string;
+  highlightId: string | null;
   onMove: (lead: BoardLead, to: LeadStatus) => void;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: status });
@@ -229,8 +216,8 @@ function Column({
     <section
       ref={setNodeRef}
       aria-labelledby={headingId}
-      className={`flex h-[62dvh] min-h-80 w-[82%] shrink-0 snap-start flex-col rounded-2xl border transition-colors sm:w-72 lg:h-[calc(100dvh-17rem)] xl:w-auto ${
-        isOver ? "border-accent bg-accent-soft" : "border-line bg-line/40 dark:bg-subtle/50"
+      className={`flex h-[62dvh] min-h-80 w-[82%] shrink-0 snap-start flex-col rounded-2xl border transition-colors sm:w-72 lg:h-[calc(100dvh-16rem)] xl:w-auto ${
+        isOver ? "border-accent/50 bg-accent-soft" : "bg-subtle dark:bg-canvas/60 border-transparent"
       }`}
     >
       <header className="px-3.5 pt-3.5 pb-2.5">
@@ -242,7 +229,7 @@ function Column({
           <span className="text-muted ml-auto text-sm tabular-nums">{column.total}</span>
         </div>
         {status === "won" && column.value > 0 && (
-          <p className="mt-1 text-lg font-semibold tracking-tight tabular-nums">
+          <p className="mt-1 text-base font-semibold tracking-tight tabular-nums">
             {formatCurrency(column.value)}
           </p>
         )}
@@ -291,7 +278,7 @@ function DraggableCard({
 }
 
 const cardAction =
-  "relative z-10 inline-flex size-10 shrink-0 items-center justify-center rounded-lg border border-line text-muted transition hover:border-line-strong hover:text-ink";
+  "relative z-10 inline-flex size-10 shrink-0 items-center justify-center rounded-lg border border-line text-muted transition hover:border-line-strong hover:text-ink lg:size-8.5";
 
 function CardBody({
   lead,
@@ -308,16 +295,16 @@ function CardBody({
     <article
       className={`bg-surface relative rounded-xl border p-3 transition ${
         lifted
-          ? "border-accent rotate-2 shadow-xl"
+          ? "border-line-strong shadow-pop scale-[1.02] rotate-2"
           : highlighted
-            ? "border-accent ring-accent/20 ring-3"
-            : "border-line hover:border-line-strong"
+            ? "border-accent/60 ring-accent/15 animate-rise ring-3"
+            : "border-line shadow-control hover:border-line-strong"
       }`}
     >
       <Link
         href={`/leads/${lead.id}?von=board`}
         draggable={false}
-        className="block text-[15px] leading-5 font-semibold break-words after:absolute after:inset-0 after:rounded-xl"
+        className="block text-sm leading-5 font-semibold break-words after:absolute after:inset-0 after:rounded-xl"
       >
         {lead.title}
         {lead.isTest && <span className="text-muted ml-2 text-xs font-normal">(Test)</span>}
@@ -335,7 +322,7 @@ function CardBody({
         <div
           className={`${cardAction} focus-within:outline-accent focus-within:outline-2 focus-within:outline-offset-2`}
         >
-          <Icon name="move" className="size-[18px]" />
+          <Icon name="move" className="size-4" />
           <select
             aria-label={`${lead.title} verschieben`}
             title="Verschieben"
@@ -362,7 +349,7 @@ function CardBody({
             title={lead.phone}
             className={
               lead.status === "new"
-                ? "bg-accent hover:bg-accent-strong relative z-10 inline-flex size-10 shrink-0 items-center justify-center rounded-lg text-white transition"
+                ? "bg-accent hover:bg-accent-strong relative z-10 inline-flex size-10 shrink-0 items-center justify-center rounded-lg text-white transition lg:size-8.5"
                 : cardAction
             }
           >
@@ -377,7 +364,7 @@ function CardBody({
 /** Drop targets for leads that came to nothing. Only there while a card is being dragged. */
 function ExitBar() {
   return (
-    <div className="border-line bg-surface fixed inset-x-0 bottom-0 z-30 flex gap-3 border-t p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:left-64 lg:px-8">
+    <div className="border-line bg-surface/90 shadow-pop fixed inset-x-0 bottom-0 z-30 flex gap-3 border-t p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xl transition duration-200 lg:left-(--sidebar) lg:px-8 starting:translate-y-full">
       {BOARD_EXITS.map((status) => (
         <ExitTarget key={status} status={status} />
       ))}
@@ -400,7 +387,7 @@ function ExitTarget({ status }: { status: BoardExitStatus }) {
 }
 
 /** Asks for the order value, or confirms that an order and its value are taken back. */
-function OrderDialog({
+function OrderForm({
   lead,
   to,
   onCancel,
@@ -411,69 +398,60 @@ function OrderDialog({
   onCancel: () => void;
   onConfirm: (dealValue: string) => void;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
   const [error, setError] = useState(false);
   const won = to === "won";
 
-  useEffect(() => ref.current?.showModal(), []);
-
   return (
-    <dialog
-      ref={ref}
-      aria-labelledby="order-dialog-title"
-      onClose={onCancel}
-      className="bg-surface text-ink border-line m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border p-6 backdrop:bg-black/50"
+    <form
+      className="p-5 sm:p-6"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const value = String(new FormData(e.currentTarget).get("dealValue") ?? "").trim();
+        const amount = parseDecimal(value);
+        if (value !== "" && (amount === null || amount < 0)) setError(true);
+        else onConfirm(value);
+      }}
     >
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          const value = String(new FormData(e.currentTarget).get("dealValue") ?? "").trim();
-          const amount = parseDecimal(value);
-          if (value !== "" && (amount === null || amount < 0)) setError(true);
-          else onConfirm(value);
-        }}
-      >
-        <h2 id="order-dialog-title" className="text-lg font-semibold tracking-tight">
-          {won ? "Auftrag gewonnen!" : "Auftrag zurücknehmen?"}
-        </h2>
-        <p className="text-muted mt-1 text-sm leading-6">
-          {won
-            ? `Was ist der Auftrag von ${lead.title} wert? Sie können das Feld auch leer lassen.`
-            : `${lead.title} steht dann auf „${STATUS_LABELS[to]}“.${
-                lead.dealValue !== null
-                  ? ` Der Auftragswert von ${formatCurrency(lead.dealValue)} wird gelöscht.`
-                  : ""
-              }`}
-        </p>
-        {won && (
-          <label className="mt-5 block">
-            <span className="text-sm font-medium">Auftragswert (€, netto)</span>
-            <input
-              name="dealValue"
-              inputMode="decimal"
-              autoComplete="off"
-              autoFocus
-              placeholder="z. B. 12500"
-              aria-invalid={error}
-              onChange={() => setError(false)}
-              className={`mt-1.5 ${inputClass}`}
-            />
-          </label>
-        )}
-        {error && (
-          <p className="text-bad mt-2 text-sm" role="alert">
-            Bitte geben Sie eine Zahl ein, z. B. 12500.
-          </p>
-        )}
-        <div className="mt-6 flex flex-wrap justify-end gap-2">
-          <button type="button" onClick={onCancel} className={secondaryButton}>
-            Abbrechen
-          </button>
-          <button type="submit" className={primaryButton}>
-            {won ? "Als Auftrag speichern" : "Zurücknehmen"}
-          </button>
+      <h2 id="order-dialog-title" className="text-base font-semibold tracking-[-0.01em]">
+        {won ? "Auftrag gewonnen!" : "Auftrag zurücknehmen?"}
+      </h2>
+      <p className="text-muted mt-1 text-sm leading-6">
+        {won
+          ? `Was ist der Auftrag von ${lead.title} wert? Sie können das Feld auch leer lassen.`
+          : `${lead.title} steht dann auf „${STATUS_LABELS[to]}“.${
+              lead.dealValue !== null
+                ? ` Der Auftragswert von ${formatCurrency(lead.dealValue)} wird gelöscht.`
+                : ""
+            }`}
+      </p>
+      {won && (
+        <label className="mt-5 block">
+          <span className="text-sm font-medium">Auftragswert (€, netto)</span>
+          <input
+            name="dealValue"
+            inputMode="decimal"
+            autoComplete="off"
+            autoFocus
+            placeholder="z. B. 12500"
+            aria-invalid={error}
+            onChange={() => setError(false)}
+            className={`mt-1.5 ${inputClass}`}
+          />
+        </label>
+      )}
+      {error && (
+        <div className="mt-2">
+          <FormError>Bitte geben Sie eine Zahl ein, z. B. 12500.</FormError>
         </div>
-      </form>
-    </dialog>
+      )}
+      <div className="mt-6 flex justify-end gap-2 max-sm:flex-col-reverse max-sm:*:min-h-11">
+        <button type="button" onClick={onCancel} className={secondaryButton}>
+          Abbrechen
+        </button>
+        <button type="submit" className={won ? primaryButton : dangerButton}>
+          {won ? "Als Auftrag speichern" : "Zurücknehmen"}
+        </button>
+      </div>
+    </form>
   );
 }

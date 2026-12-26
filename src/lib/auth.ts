@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import type { Tables } from "@/lib/database.types";
+import { displayNameOf } from "@/lib/display-name";
 import { PASSWORD_SET_FLAG } from "@/lib/password";
 import { createClient } from "@/lib/supabase/server";
 import { TOUR_SEEN_FLAG } from "@/lib/tour/seen";
@@ -11,6 +12,8 @@ export interface Session {
   email: string | null;
   profile: Tables<"profiles">;
   clientName: string | null;
+  /** Name the user gave under "Mein Zugang", else the one from the invitation. */
+  displayName: string | null;
   /** Sections this user may open. Admins see everything; clients what an admin switched on. */
   features: { reports: boolean; performance: boolean };
   /** True once the user has set a password in the portal (see lib/password.ts). */
@@ -47,6 +50,7 @@ export const getSession = cache(async (): Promise<Session | null> => {
     email: user.email ?? null,
     profile,
     clientName,
+    displayName: displayNameOf(user.user_metadata, profile.full_name),
     features,
     hasPassword: user.user_metadata?.[PASSWORD_SET_FLAG] === true,
     tourSeen: user.user_metadata?.[TOUR_SEEN_FLAG] === true,
@@ -61,7 +65,7 @@ export async function requireSession(): Promise<Session> {
 
 export async function requireAdmin(): Promise<Session> {
   const session = await requireSession();
-  if (session.profile.role !== "admin") redirect("/leads");
+  if (session.profile.role !== "admin") redirect("/dashboard");
   return session;
 }
 

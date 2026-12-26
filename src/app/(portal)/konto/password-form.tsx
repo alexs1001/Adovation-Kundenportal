@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import { PasswordInput } from "@/components/password-input";
-import { inputClass, primaryButton } from "@/components/ui";
+import { FormError, inputClass, Notice, primaryButton } from "@/components/ui";
 import { PASSWORD_MIN_LENGTH } from "@/lib/password";
 import { setPassword, type PasswordState } from "./actions";
 
@@ -35,16 +35,12 @@ export function PasswordForm({
         autoComplete="new-password"
         className={inputClass}
       />
-      {state.status === "error" && (
-        <p className="text-bad text-sm" role="alert">
-          {state.message}
-        </p>
-      )}
+      {state.status === "error" && <FormError>{state.message}</FormError>}
       {state.status === "saved" && (
-        <p className="text-ok text-sm" role="status">
+        <Notice tone="ok" role="status">
           Passwort gespeichert. Sie können sich jetzt auf jedem Gerät mit E-Mail-Adresse und Passwort
           anmelden.
-        </p>
+        </Notice>
       )}
       <button type="submit" disabled={pending} className={primaryButton}>
         {pending ? "Wird gespeichert …" : "Passwort speichern"}

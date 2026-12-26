@@ -1,7 +1,7 @@
 import { pageTitle } from "@/lib/brand";
 import { redirect } from "next/navigation";
 import { PerformanceView } from "@/components/page-performance/performance-view";
-import { PageHeader } from "@/components/ui";
+import { Page, PageHeader } from "@/components/ui";
 import { requireSession } from "@/lib/auth";
 import { publicEnv } from "@/lib/env";
 import { listTrackingSites } from "@/lib/tracking/queries";
@@ -15,7 +15,7 @@ export default async function PerformancePage({ searchParams }: PageProps<"/perf
   const clientId = session.profile.client_id;
   if (session.profile.role === "admin" || !clientId) redirect("/admin");
   // Switched on per client by an admin; the database enforces the same rule (RLS).
-  if (!session.features.performance) redirect("/leads");
+  if (!session.features.performance) redirect("/dashboard");
 
   const sites = await listTrackingSites(clientId);
   const { range, siteId, compare } = readPerfParams(
@@ -24,7 +24,7 @@ export default async function PerformancePage({ searchParams }: PageProps<"/perf
   );
 
   return (
-    <div className="space-y-6">
+    <Page>
       <PageHeader
         title="Page-Performance"
         subtitle="Wie gut Ihre Landingpages Besucher zu Anfragen und Terminen machen."
@@ -39,6 +39,6 @@ export default async function PerformancePage({ searchParams }: PageProps<"/perf
         appUrl={publicEnv().NEXT_PUBLIC_APP_URL}
         admin={false}
       />
-    </div>
+    </Page>
   );
 }

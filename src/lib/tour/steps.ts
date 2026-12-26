@@ -13,7 +13,8 @@ export interface TourStep {
 /** Lead with made-up data, so the tour works before the first real lead has arrived. */
 export const EXAMPLE_LEAD_PATH = "/leads/beispiel";
 
-const mark = (name: string) => `[data-tour="${name}"]`;
+/** One element can stand for several steps: data-tour="account tour-button". */
+const mark = (name: string) => `[data-tour~="${name}"]`;
 const navLink = (href: string) => `${mark("nav")} a[href="${href}"]`;
 
 /**
@@ -33,6 +34,13 @@ export function tourSteps({ admin, nav }: { admin: boolean; nav: string[] }): To
       target: mark("nav"),
       title: "Ihr Menü",
       text: "Hier wechseln Sie zwischen den Bereichen. Die Zahl in Magenta zeigt, wie viele Leads auf Sie warten.",
+    },
+    !admin && {
+      id: "dashboard",
+      path: "/dashboard",
+      target: mark("dashboard-attention"),
+      title: "Ihr Dashboard",
+      text: "Hier starten Sie. Ganz oben steht, wer auf Ihren Anruf wartet, darunter Ihre wichtigsten Zahlen und was zuletzt passiert ist.",
     },
     admin && {
       id: "clients",
@@ -115,13 +123,13 @@ export function tourSteps({ admin, nav }: { admin: boolean; nav: string[] }): To
       id: "account",
       target: mark("account"),
       title: "Ihr Zugang",
-      text: "Hier ändern Sie Ihr Passwort, schalten auf die dunkle Ansicht um und melden sich ab.",
+      text: "Hier ändern Sie Ihren Namen und Ihr Passwort, schalten auf die dunkle Ansicht um und melden sich ab.",
     },
     {
       id: "restart",
       target: mark("tour-button"),
       title: "Das war’s schon",
-      text: "Über diesen Knopf starten Sie den Rundgang jederzeit noch einmal.",
+      text: "Hinter diesem Knopf finden Sie auch „Rundgang starten“, falls Sie alles noch einmal sehen möchten.",
     },
   ];
   return steps.filter((s): s is TourStep => s !== false);

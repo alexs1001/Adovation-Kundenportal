@@ -16,9 +16,9 @@ export function ClientTabs({ clientId, active }: { clientId: string; active: (ty
             key={tab.key}
             href={`/admin/clients/${clientId}${tab.suffix}`}
             aria-current={current ? "page" : undefined}
-            className={`-mb-px shrink-0 border-b-2 px-3 py-2.5 text-sm font-medium transition ${
+            className={`-mb-px shrink-0 border-b-2 px-3 py-2.5 text-sm font-medium transition-colors ${
               current
-                ? "border-accent text-ink"
+                ? "border-ink text-ink"
                 : "text-muted hover:border-line-strong hover:text-ink border-transparent"
             }`}
           >

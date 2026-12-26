@@ -28,7 +28,7 @@ export async function moveCard(input: z.infer<typeof moveSchema>): Promise<Actio
   const { data: lead } = await supabase.from("leads").select("status").eq("id", leadId).maybeSingle();
   if (!lead) return { error: "Diesen Lead gibt es nicht mehr." };
   if (lead.status !== from)
-    return { error: "Jemand hat den Lead inzwischen geändert. Das Board ist wieder aktuell." };
+    return { error: "Jemand hat den Lead inzwischen geändert. Sie sehen jetzt den aktuellen Stand." };
 
   const form = new FormData();
   form.set("leadId", leadId);

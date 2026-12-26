@@ -3,6 +3,7 @@
 import { usePathname, useRouter } from "next/navigation";
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useLayoutEffect,
@@ -18,7 +19,7 @@ import { EXAMPLE_LEAD_PATH, type TourStep } from "@/lib/tour/steps";
 import { markTourSeen } from "./actions";
 
 /** The tour only starts by itself on a start page, not over a lead opened from an e-mail. */
-const AUTO_START_PATHS = ["/admin", "/heute", "/leads"];
+const AUTO_START_PATHS = ["/admin", "/dashboard", "/heute", "/leads"];
 /** If the highlighted part does not show up in time, the step is explained without it. */
 const TARGET_TIMEOUT_MS = 6000;
 
@@ -39,6 +40,8 @@ export function TourProvider({
   const [open, setOpen] = useState(false);
   const [offered, setOffered] = useState(false);
 
+  const start = useCallback(() => setOpen(true), []);
+
   if (autoStart && !offered && AUTO_START_PATHS.includes(pathname)) {
     setOffered(true);
     setOpen(true);
@@ -52,30 +55,15 @@ export function TourProvider({
   };
 
   return (
-    <TourContext value={() => setOpen(true)}>
+    <TourContext value={start}>
       {children}
       {open && <Tour steps={steps} onClose={close} />}
     </TourContext>
   );
 }
 
-/** Starts the tour again; a menu row in the sidebar, an icon in the phone header. */
-export function TourButton({ className, compact = false }: { className: string; compact?: boolean }) {
-  const start = useContext(TourContext);
-  return (
-    <button
-      type="button"
-      data-tour="tour-button"
-      onClick={start}
-      className={className}
-      aria-label={compact ? "Rundgang starten" : undefined}
-      title={compact ? "Rundgang starten" : undefined}
-    >
-      <Icon name="help" />
-      {!compact && "Rundgang starten"}
-    </button>
-  );
-}
+/** Starts the tour again, from the account menu and the command palette. */
+export const useStartTour = () => useContext(TourContext);
 
 /** Next keeps earlier pages hidden in the DOM and the menu exists twice: take the visible one. */
 function findVisible(selector: string): HTMLElement | null {
@@ -204,21 +192,21 @@ function Tour({ steps, onClose }: { steps: TourStep[]; onClose: (finished: boole
       }}
       onKeyDown={onKeyDown}
       className={`text-ink fixed inset-0 m-0 h-full max-h-none w-full max-w-none overflow-hidden p-0 backdrop:bg-transparent ${
-        place ? "bg-transparent" : "bg-black/65"
+        place ? "bg-transparent" : "bg-black/50"
       }`}
     >
       {place && (
         <div
           aria-hidden
           data-tour-spotlight
-          className="ring-accent pointer-events-none absolute rounded-2xl shadow-[0_0_0_200vmax_rgb(0_0_0/0.65)] ring-2 transition-all duration-300 ease-out"
+          className="ring-accent ease-spring pointer-events-none absolute rounded-2xl shadow-[0_0_0_200vmax_rgb(0_0_0/0.5)] ring-2 transition-all duration-(--t-move)"
           style={place.hole}
         />
       )}
       <div
         ref={bubble}
-        className={`bg-surface border-line absolute w-[min(23rem,calc(100vw-1.5rem))] rounded-2xl border p-5 shadow-2xl ${
-          place ? "transition-[top,left] duration-300 ease-out" : "top-1/2 left-1/2 -translate-1/2"
+        className={`animate-rise bg-surface border-line shadow-pop absolute w-[min(23rem,calc(100vw-1.5rem))] rounded-2xl border p-5 ${
+          place ? "ease-spring transition-[top,left] duration-(--t-move)" : "inset-0 m-auto h-fit"
         }`}
         style={place?.bubble}
       >

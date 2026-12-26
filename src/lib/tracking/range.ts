@@ -59,12 +59,13 @@ export function addDays(day: string, n: number): string {
 export const daysBetween = (first: string, last: string) =>
   Math.round((toUtcDate(last).getTime() - toUtcDate(first).getTime()) / 86_400_000) + 1;
 
-function isValidDay(day: string | undefined): day is string {
+export function isValidDay(day: string | undefined): day is string {
   if (!day || !DAY.test(day)) return false;
   return toUtcDate(day).toISOString().slice(0, 10) === day;
 }
 
-const midnight = (day: string) => {
+/** Midnight (Berlin) at the start of the day, as ISO instant. */
+export const midnight = (day: string) => {
   const [y, m, d] = day.split("-").map(Number);
   return berlinMidnight(y!, m! - 1, d!).toISOString();
 };

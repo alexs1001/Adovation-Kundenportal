@@ -1,8 +1,9 @@
 import { pageTitle } from "@/lib/brand";
 import Link from "next/link";
 import { connection } from "next/server";
-import { PublicShell } from "@/components/public-shell";
-import { primaryButton } from "@/components/ui";
+import { PublicShell, publicTitle } from "@/components/public-shell";
+import { Icon } from "@/components/icons";
+import { primaryButton, textLink } from "@/components/ui";
 import { STATUS_LABELS } from "@/lib/leads/constants";
 import { inspectLinkToken } from "@/lib/leads/link-action";
 import { ACTION_LINKS } from "@/lib/mail/action-links";
@@ -26,9 +27,7 @@ export default async function LinkActionPage({ params }: PageProps<"/l/[token]">
     <PublicShell>
       {state.kind === "invalid" && (
         <>
-          <h1 className="text-[1.75rem] leading-tight font-semibold tracking-[-0.025em]">
-            Link nicht mehr gültig
-          </h1>
+          <h1 className={publicTitle}>Link nicht mehr gültig</h1>
           <p className="text-muted mt-2 text-sm leading-6">
             Dieser Link ist abgelaufen oder unvollständig. Bitte öffnen Sie den Lead im Portal.
           </p>
@@ -37,14 +36,14 @@ export default async function LinkActionPage({ params }: PageProps<"/l/[token]">
 
       {state.kind === "ready" && (
         <>
-          <h1 className="text-[1.75rem] leading-tight font-semibold tracking-[-0.025em]">{state.leadName}</h1>
+          <h1 className={publicTitle}>{state.leadName}</h1>
           {state.clientName && <p className="text-muted mt-1 text-sm">{state.clientName}</p>}
           <p className="mt-6 text-base leading-7">
             Status auf <strong>„{label(state.payload.status)}“</strong> setzen?
           </p>
           <form action={confirmLinkAction} className="mt-6">
             <input type="hidden" name="token" value={token} />
-            <button type="submit" className={`${primaryButton} w-full py-3 text-base`}>
+            <button type="submit" className={`${primaryButton} min-h-11 w-full`}>
               Ja, „{label(state.payload.status)}“
             </button>
           </form>
@@ -53,7 +52,7 @@ export default async function LinkActionPage({ params }: PageProps<"/l/[token]">
 
       {state.kind === "done" && (
         <>
-          <h1 className="text-[1.75rem] leading-tight font-semibold tracking-[-0.025em]">Gespeichert</h1>
+          <h1 className={publicTitle}>Gespeichert</h1>
           <p className="text-muted mt-2 text-sm leading-6">
             {state.leadName} steht jetzt auf „{STATUS_LABELS[state.current]}“. Danke!
           </p>
@@ -62,7 +61,7 @@ export default async function LinkActionPage({ params }: PageProps<"/l/[token]">
 
       {state.kind === "stale" && (
         <>
-          <h1 className="text-[1.75rem] leading-tight font-semibold tracking-[-0.025em]">Schon bearbeitet</h1>
+          <h1 className={publicTitle}>Schon bearbeitet</h1>
           <p className="text-muted mt-2 text-sm leading-6">
             {state.leadName} steht inzwischen auf „{STATUS_LABELS[state.current]}“. Dieser Link ändert nichts
             mehr. Weitere Änderungen bitte im Portal.
@@ -73,16 +72,13 @@ export default async function LinkActionPage({ params }: PageProps<"/l/[token]">
       {state.kind !== "invalid" ? (
         <Link
           href={`/leads/${state.payload.leadId}`}
-          className="text-accent-text mt-8 inline-block text-sm font-medium hover:underline"
+          className={`${textLink} mt-8 inline-flex items-center gap-1 text-sm`}
         >
-          Lead im Portal öffnen →
+          Lead im Portal öffnen <Icon name="chevron" className="size-3.5" />
         </Link>
       ) : (
-        <Link
-          href="/leads"
-          className="text-accent-text mt-8 inline-block text-sm font-medium hover:underline"
-        >
-          Zum Portal →
+        <Link href="/leads" className={`${textLink} mt-8 inline-flex items-center gap-1 text-sm`}>
+          Zum Portal <Icon name="chevron" className="size-3.5" />
         </Link>
       )}
     </PublicShell>

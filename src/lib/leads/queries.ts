@@ -98,6 +98,20 @@ export async function listLeads(filters: LeadFilters, opts: { admin: boolean }) 
   return { leads: data, total: count ?? 0 };
 }
 
+/** Newest leads matching a search word, in any status. Test leads stay out, also for admins. */
+export async function searchLeads(q: string, limit = 7) {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("leads")
+    .select("id, client_id, created_at, name, phone, postal_code, status, fields")
+    .eq("is_test", false)
+    .or(searchFilter(q))
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  if (error) throw error;
+  return data;
+}
+
 /** The free-text problem from the form, if the client asks for it. */
 export function leadProblem(fields: Tables<"leads">["fields"]): string | null {
   if (!fields || typeof fields !== "object" || Array.isArray(fields)) return null;

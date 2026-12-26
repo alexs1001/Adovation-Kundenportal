@@ -76,9 +76,9 @@ export async function SitesOverview() {
       }
     >
       {rows.length === 0 ? (
-        <p className="text-muted bg-subtle rounded-2xl px-4 py-3 text-sm">Noch keine Seite eingerichtet.</p>
+        <p className="text-muted bg-subtle rounded-xl px-4 py-3 text-sm">Noch keine Seite eingerichtet.</p>
       ) : (
-        <ul className="divide-line border-line divide-y overflow-hidden rounded-2xl border">
+        <ul className="divide-line border-line divide-y overflow-hidden rounded-xl border">
           {rows.map(({ site, cur, prev, lastEventAt, health }) => {
             const conv = siteConversion(cur, prev);
             return (

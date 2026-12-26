@@ -43,10 +43,10 @@ function UserRows({
   currentUserId: string;
 }) {
   if (users.length === 0) {
-    return <p className="text-muted bg-subtle rounded-2xl px-4 py-3 text-sm">Noch niemand eingeladen.</p>;
+    return <p className="text-muted bg-subtle rounded-xl px-4 py-3 text-sm">Noch niemand eingeladen.</p>;
   }
   return (
-    <ul className="divide-line bg-subtle divide-y overflow-hidden rounded-2xl">
+    <ul className="divide-line bg-subtle divide-y overflow-hidden rounded-xl">
       {users.map((u) => (
         <li key={u.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
           <Avatar name={u.fullName || u.email || "?"} />
