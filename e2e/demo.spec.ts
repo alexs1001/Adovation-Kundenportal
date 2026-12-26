@@ -68,6 +68,32 @@ async function lookAround(page: Page) {
   await expect(dialog).toHaveCount(0);
 }
 
+/** The page behind a dialog stays still, but is never locked itself: a lock could be left behind. */
+async function expectPageHeld(page: Page) {
+  await page.mouse.move(200, 200);
+  await page.mouse.wheel(0, 300);
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  expect(
+    await page.evaluate(() =>
+      [document.documentElement, document.body].map((el) => getComputedStyle(el).overflowY),
+    ),
+  ).toEqual(["visible", "visible"]);
+}
+
+async function expectPageScrolls(page: Page) {
+  await page.mouse.move(200, 400);
+  await page.mouse.wheel(0, 300);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
+}
+
+test("the page scrolls again after the tour was skipped", async ({ page }) => {
+  await openDemo(page);
+  await expectPageHeld(page);
+  await lookAround(page);
+  await expectPageScrolls(page);
+});
+
 test("the tour leads through every section and ends with a message", async ({ page }) => {
   await openDemo(page);
   const tour = page.getByRole("dialog");
@@ -83,8 +109,10 @@ test("the tour leads through every section and ends with a message", async ({ pa
 
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(tour).toContainText("So erreichen wir Sie im Portal");
+  await expectPageHeld(page);
   await tour.getByRole("button", { name: "Verstanden" }).click();
   await expect(tour).toHaveCount(0);
+  await expectPageScrolls(page);
 
   // Seen is seen, until the link is opened again.
   await page.reload();
@@ -133,6 +161,26 @@ test("shows filled pages everywhere, but saves nothing", async ({ page }) => {
     "step",
   );
   await expect(page.getByText("Darf nicht gespeichert werden")).toHaveCount(0);
+});
+
+test("the dashboard starts calm and keeps everything one tap away", async ({ page }) => {
+  await openDemo(page);
+  await lookAround(page);
+  const main = page.getByRole("main");
+  await expect(main.getByText("Erste Reaktion")).toBeHidden();
+  await main.getByText("Alle Zahlen und Verlauf").click();
+  await expect(main.getByText("Erste Reaktion")).toBeVisible();
+  await expect(main.getByRole("region", { name: "Verlauf" })).toBeVisible();
+  await expect(main.getByRole("link", { name: "Leads als CSV" })).toBeVisible();
+
+  await main.getByRole("button", { name: "Letzte Aktivität" }).click();
+  await expect(main.getByText("ist als neuer Lead eingegangen").first()).toBeVisible();
+
+  // Another period keeps the figures open.
+  await main.getByRole("button", { name: /^Zeitraum:/ }).click();
+  await page.getByRole("button", { name: "Letzte 7 Tage" }).click();
+  await expect(main.getByText(/in den 7 Tagen davor/).first()).toBeVisible();
+  await expect(main.getByText("Erste Reaktion")).toBeVisible();
 });
 
 test("leads neither to the administration nor to real data", async ({ page }) => {

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, type PointerEvent, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type PointerEvent, type ReactNode } from "react";
+import { holdScroll } from "@/lib/hold-scroll";
 
 /** Lets a sheet be pulled down by its handle; far or fast enough closes it. */
 export function useSheetDrag(close: () => void) {
@@ -66,21 +67,18 @@ export function Modal({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
 
-  useEffect(() => {
+  // Also closes when the page is left or hidden (it stays in the DOM): an open dialog
+  // nobody sees would block everything else.
+  useLayoutEffect(() => {
+    if (!open) return;
     const el = ref.current!;
-    if (open && !el.open) {
-      // The page behind stops scrolling; its scrollbar leaves a gap of the same width, so nothing jumps.
-      const root = document.documentElement;
-      root.style.setProperty("--scrollbar", `${window.innerWidth - root.clientWidth}px`);
-      el.showModal();
-    }
-    if (!open && el.open) el.close();
+    if (!el.open) el.showModal();
+    const release = holdScroll(el);
+    return () => {
+      release();
+      el.close();
+    };
   }, [open]);
-  // Leaving the page (it stays hidden in the DOM) must not leave a dialog open.
-  useEffect(() => {
-    const el = ref.current!;
-    return () => el.close();
-  }, []);
 
   return (
     <dialog

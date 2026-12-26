@@ -54,22 +54,28 @@ export function CampaignList({
                 </div>
               </div>
               {r && c.sites.length > 0 && (
-                <dl className="mt-4 grid grid-cols-3 gap-x-4 gap-y-3 sm:grid-cols-5">
+                <dl className="mt-4 grid grid-cols-3 gap-x-4">
                   {(
                     [
-                      ["Besucher", formatInt(r.visits)],
                       ["Anfragen", formatInt(r.requests)],
-                      ["Anfragequote", formatRate(r.rate)],
                       ["Aufträge", formatInt(r.won)],
                       ["Auftragswert", formatMetric(r.wonValue, "currency")],
                     ] as const
                   ).map(([label, value]) => (
                     <div key={label} className="min-w-0">
                       <dt className="text-muted text-xs">{label}</dt>
-                      <dd className="mt-0.5 truncate font-semibold tabular-nums">{value}</dd>
+                      <dd className="mt-0.5 truncate text-lg font-semibold tracking-tight tabular-nums">
+                        {value}
+                      </dd>
                     </div>
                   ))}
                 </dl>
+              )}
+              {r && c.sites.length > 0 && r.visits > 0 && (
+                <p className="text-muted mt-3 text-[13px] leading-5">
+                  {r.visits === 1 ? "1 Besucher" : `${formatInt(r.visits)} Besucher`}, Anfragequote{" "}
+                  {formatRate(r.rate)}
+                </p>
               )}
             </li>
           );

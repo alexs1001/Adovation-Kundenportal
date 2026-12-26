@@ -12,7 +12,7 @@ import { Delta, EmptyState, h1Class, Page, surface, tileGrid } from "@/component
 import { requireSession, type Session } from "@/lib/auth";
 import { pageTitle } from "@/lib/brand";
 import { METRIC_LABELS } from "@/lib/dashboard/labels";
-import { dashboardMetrics, type MetricKey } from "@/lib/dashboard/metrics";
+import { dashboardMetrics, type MetricKey, type VisitArea } from "@/lib/dashboard/metrics";
 import {
   loadActivity,
   loadAttention,
@@ -22,16 +22,17 @@ import {
   type Activity,
 } from "@/lib/dashboard/queries";
 import { DASHBOARD_PERIODS, parseDashboardRange, spanText, type DashboardRange } from "@/lib/dashboard/range";
-import { weekSummary } from "@/lib/dashboard/summary";
+import { waitingText, weekSummary } from "@/lib/dashboard/summary";
 import {
   chartMetrics,
+  comparisonText,
   deltaView,
   leadsHref,
+  mainMetrics,
   metricHint,
   previousText,
   tileMetrics,
 } from "@/lib/dashboard/view";
-import type { PieceKind } from "@/lib/opening/plan";
 import { firstName, greeting } from "@/lib/display-name";
 import { formatRelative } from "@/lib/format";
 import { isLeadStatus, STATUS_LABELS } from "@/lib/leads/constants";
@@ -41,7 +42,14 @@ import { berlinToday } from "@/lib/tracking/range";
 import { AttentionList } from "./attention-list";
 import { MessagePopup } from "./message-popup";
 import { MetricChart } from "./metric-chart";
-import { ChartSkeleton, AttentionSkeleton, ListSkeleton, OverviewSkeleton } from "./skeletons";
+import { RecentTabs } from "./recent-tabs";
+import {
+  AttentionSkeleton,
+  ChartSkeleton,
+  FiguresSkeleton,
+  OverviewSkeleton,
+  RowsSkeleton,
+} from "./skeletons";
 
 export const metadata = { title: pageTitle("Dashboard") };
 
@@ -100,91 +108,106 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
           <Messages session={session} />
         </Suspense>
       )}
-      <PendingRegion className="@container space-y-6 lg:space-y-7">
-        <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
-          <div data-intro="wipe" className="min-w-0">
-            <p className="text-muted text-[13px] leading-5">
-              {[longDate.format(now), organisation].filter(Boolean).join(" · ")}
-            </p>
-            <h1 className={`${h1Class} mt-1`}>
-              {greeting(now)}
-              {name && `, ${name}`}
-            </h1>
-            <div className="text-muted mt-1.5 max-w-2xl text-sm leading-6">
-              <Suspense
-                fallback={<span className="skeleton inline-block h-3.5 w-72 max-w-full align-middle" />}
-              >
-                <Summary clientId={clientId} now={now} />
-              </Suspense>
-            </div>
+      <PendingRegion className="@container space-y-4 lg:space-y-5">
+        <header data-intro="wipe" className="pb-2">
+          <p className="text-muted text-[13px] leading-5">
+            {[longDate.format(now), organisation].filter(Boolean).join(" · ")}
+          </p>
+          <h1 className={`${h1Class} mt-1`}>
+            {greeting(now)}
+            {name && `, ${name}`}
+          </h1>
+          <div className="text-muted mt-1.5 max-w-2xl text-sm leading-6">
+            <Suspense
+              fallback={<span className="skeleton inline-block h-3.5 w-72 max-w-full align-middle" />}
+            >
+              <Waiting {...scope} />
+            </Suspense>
           </div>
-          <QuickActions session={session} clientId={clientId} />
         </header>
 
-        {/* On phones the leads that wait come first; on wide screens they stand next to the chart. */}
         <div className="grid grid-cols-1 gap-4 @4xl:grid-cols-3 @4xl:gap-5">
-          <div data-tour="dashboard-attention" className="min-w-0 @4xl:col-start-3 @4xl:row-start-2">
+          <div data-tour="dashboard-attention" className="min-w-0 @4xl:col-span-2">
             <Suspense fallback={<AttentionSkeleton />}>
               <AttentionCard {...scope} />
             </Suspense>
           </div>
 
-          <div
+          <section
+            aria-label="Ihre Zahlen"
             data-tour="dashboard-numbers"
-            className="min-w-0 @max-4xl:mt-3 @4xl:col-span-3 @4xl:row-start-1"
+            data-intro="paint"
+            className={`${surface} flex min-w-0 flex-col p-5 sm:p-6`}
           >
-            <div data-intro="wipe" className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-[15px] font-semibold tracking-[-0.01em]">Überblick</h2>
-              <div className="flex min-w-0 flex-wrap items-center gap-2">
-                {admin && clients.length > 0 && (
-                  <FilterSelect
-                    label="Kunde"
-                    value={clientId ?? ""}
-                    options={[
-                      { value: "", label: "Alle Kunden", href: `/dashboard?${rangeQuery}` },
-                      ...clients.map((c) => ({
-                        value: c.id,
-                        label: c.name,
-                        href: `/dashboard?client=${c.id}&${rangeQuery}`,
-                      })),
-                    ]}
-                    className="max-w-52"
-                  />
-                )}
-                <RangePicker
-                  base={base}
-                  period={range.period}
-                  presets={DASHBOARD_PERIODS}
-                  from={range.firstDay}
-                  to={range.lastDay}
-                  today={berlinToday(now)}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-[15px] leading-6 font-semibold tracking-[-0.01em]">Ihre Zahlen</h2>
+              <RangePicker
+                base={base}
+                period={range.period}
+                presets={DASHBOARD_PERIODS}
+                from={range.firstDay}
+                to={range.lastDay}
+                today={berlinToday(now)}
+              />
+              {admin && clients.length > 0 && (
+                <FilterSelect
+                  label="Kunde"
+                  value={clientId ?? ""}
+                  options={[
+                    { value: "", label: "Alle Kunden", href: `/dashboard?${rangeQuery}` },
+                    ...clients.map((c) => ({
+                      value: c.id,
+                      label: c.name,
+                      href: `/dashboard?client=${c.id}&${rangeQuery}`,
+                    })),
+                  ]}
+                  className="w-full"
                 />
-              </div>
+              )}
             </div>
-            <PendingContent>
+            <PendingContent className="mt-2 flex flex-1 flex-col">
+              <Suspense fallback={<FiguresSkeleton />}>
+                <Figures {...scope} range={range} />
+              </Suspense>
+            </PendingContent>
+          </section>
+        </div>
+
+        <RecentTabs
+          leads={
+            <Suspense fallback={<RowsSkeleton />}>
+              <LatestLeads {...scope} />
+            </Suspense>
+          }
+          activity={
+            <Suspense fallback={<RowsSkeleton />}>
+              <ActivityList {...scope} />
+            </Suspense>
+          }
+        />
+
+        {/* Everything for those who want to know more; closed, so the page starts calm. */}
+        <details data-intro="paint" className={`${surface} px-5 sm:px-6`}>
+          <summary className="flex min-h-14 items-center text-[15px] font-semibold tracking-[-0.01em]">
+            Alle Zahlen und Verlauf
+          </summary>
+          <div className="space-y-5 pb-5 sm:pb-6">
+            <p className="text-muted text-sm leading-6">
+              <Suspense fallback={null}>
+                <Summary clientId={clientId} now={now} />
+              </Suspense>
+            </p>
+            <PendingContent className="space-y-6">
               <Suspense fallback={<OverviewSkeleton />}>
                 <Tiles {...scope} range={range} />
               </Suspense>
+              <Suspense fallback={<ChartSkeleton />}>
+                <Chart {...scope} range={range} />
+              </Suspense>
             </PendingContent>
+            <QuickActions session={session} clientId={clientId} />
           </div>
-
-          <PendingContent className="min-w-0 @4xl:col-span-2 @4xl:row-start-2">
-            <Suspense fallback={<ChartSkeleton />}>
-              <ChartCard {...scope} range={range} />
-            </Suspense>
-          </PendingContent>
-
-          <div className="min-w-0 @4xl:col-span-2">
-            <Suspense fallback={<ListSkeleton />}>
-              <LatestLeads {...scope} />
-            </Suspense>
-          </div>
-          <div className="min-w-0">
-            <Suspense fallback={<ListSkeleton />}>
-              <ActivityCard {...scope} />
-            </Suspense>
-          </div>
-        </div>
+        </details>
       </PendingRegion>
     </Page>
   );
@@ -192,6 +215,11 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
 
 async function Messages({ session }: { session: Session }) {
   return <MessagePopup messages={await listUnreadMessages(session)} />;
+}
+
+/** The one thing to know when the page opens. */
+async function Waiting({ clientId, clientNames, now }: Scope) {
+  return waitingText(await attentionFor(clientId, clientNames, now));
 }
 
 async function Summary({ clientId, now }: { clientId: string | null; now: Date }) {
@@ -221,11 +249,7 @@ function QuickActions({ session, clientId }: { session: Session; clientId: strin
   const look =
     "border-line bg-surface shadow-control hover:border-line-strong hover:bg-subtle flex min-h-9 shrink-0 items-center gap-2 rounded-lg border px-3 text-[13px] font-medium transition active:scale-[0.975] [&>svg]:text-muted";
   return (
-    <nav
-      aria-label="Schnellzugriff"
-      data-intro="drag"
-      className="-mx-4 flex max-w-[100vw] [scrollbar-width:none] gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:px-0"
-    >
+    <nav aria-label="Schnellzugriff" className="flex flex-wrap gap-2">
       {actions.map(({ href, label, icon, download }) =>
         download ? (
           <a key={href} href={href} download className={look}>
@@ -259,26 +283,58 @@ const metricsFor = ({ clientId, session, now, range }: Scope & { range: Dashboar
     now.getTime(),
   );
 
-async function Tiles(props: Scope & { range: DashboardRange }) {
-  const { session, clientId, range } = props;
-  const data = await metricsFor(props);
-  const admin = session.profile.role === "admin";
+/** Where a figure leads to when it is tapped. */
+function metricLinks(
+  { session, clientId, range }: Scope & { range: DashboardRange },
+  area: VisitArea | null,
+): Record<MetricKey, string> {
+  const client = session.profile.role === "admin" ? clientId : null;
   const reports = session.features.reports
-    ? `/reports${admin && clientId ? `?client=${clientId}` : ""}`
-    : leadsHref(range, admin ? clientId : null);
-  const pages = `${admin && clientId ? `/admin/clients/${clientId}` : ""}/${data.area ?? "campaigns"}`;
-  const links: Record<MetricKey, string> = {
-    leads: leadsHref(range, admin ? clientId : null),
+    ? `/reports${client ? `?client=${client}` : ""}`
+    : leadsHref(range, client);
+  const pages = `${client ? `/admin/clients/${client}` : ""}/${area ?? "campaigns"}`;
+  return {
+    leads: leadsHref(range, client),
     contacted: reports,
     response: reports,
-    orders: leadsHref(range, admin ? clientId : null, "won").replace(/&period=[^&]*/, ""),
+    orders: leadsHref(range, client, "won").replace(/&period=[^&]*/, ""),
     value: reports,
     visits: pages,
     conversion: pages,
   };
+}
+
+/** Three figures a craftsman asks for, each with a comparison in words. */
+async function Figures(props: Scope & { range: DashboardRange }) {
+  const data = await metricsFor(props);
+  const links = metricLinks(props, data.area);
+  return (
+    <ul className="divide-line flex flex-1 flex-col divide-y">
+      {mainMetrics(data).map((m) => (
+        <li key={m.key} className="group/figure relative flex flex-1 flex-col justify-center py-4 last:pb-0">
+          <Link
+            href={links[m.key]}
+            className="text-muted group-hover/figure:text-ink text-sm leading-5 transition-colors after:absolute after:inset-0"
+          >
+            {METRIC_LABELS[m.key]}
+          </Link>
+          <p className="mt-0.5 text-[1.75rem] leading-9 font-semibold tracking-[-0.03em]">
+            <AnimatedValue value={m.current} kind={m.kind} />
+          </p>
+          <p className="text-muted text-[13px] leading-5">{comparisonText(m, props.range.period)}</p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+async function Tiles(props: Scope & { range: DashboardRange }) {
+  const { range } = props;
+  const data = await metricsFor(props);
+  const links = metricLinks(props, data.area);
 
   return (
-    <ul data-intro="paint" className={`${tileGrid} @4xl:grid-cols-5`}>
+    <ul className={`${tileGrid} shadow-none @4xl:grid-cols-5`}>
       {tileMetrics(data).map((m) => {
         const delta = deltaView(m);
         return (
@@ -317,12 +373,12 @@ async function Tiles(props: Scope & { range: DashboardRange }) {
   );
 }
 
-async function ChartCard(props: Scope & { range: DashboardRange }) {
+async function Chart(props: Scope & { range: DashboardRange }) {
   const { range } = props;
   const data = await metricsFor(props);
   const previous = range.period === "heute" ? "Gestern" : spanText(range.previous);
   return (
-    <section aria-label="Verlauf" data-intro="paint" className={`${surface} h-full p-5 sm:p-6`}>
+    <section aria-label="Verlauf">
       <MetricChart
         metrics={chartMetrics(data)}
         labels={range.buckets.map((b) => b.label)}
@@ -334,54 +390,14 @@ async function ChartCard(props: Scope & { range: DashboardRange }) {
   );
 }
 
-function ListCard({
-  title,
-  count,
-  link,
-  intro = "paint",
-  children,
-}: {
-  title: string;
-  count?: number;
-  link?: { href: string; label: string };
-  /** How the card arrives in the opening of the demo. */
-  intro?: PieceKind;
-  children: ReactNode;
-}) {
-  return (
-    <section data-intro={intro} className={`${surface} flex h-full flex-col p-5 sm:p-6`}>
-      <div className="mb-2 flex items-center justify-between gap-3">
-        <h2 className="flex items-center gap-2 text-[15px] leading-6 font-semibold tracking-[-0.01em]">
-          {title}
-          {count !== undefined && count > 0 && (
-            <span className="bg-press text-muted min-w-5 rounded-full px-1.5 text-center text-xs leading-5 font-medium tabular-nums">
-              {count}
-            </span>
-          )}
-        </h2>
-        {link && (
-          <Link
-            href={link.href}
-            className="group/link text-muted hover:text-ink inline-flex items-center gap-0.5 text-[13px] font-medium transition-colors"
-          >
-            {link.label}
-            <Icon
-              name="chevron"
-              className="size-3.5 transition-transform duration-200 group-hover/link:translate-x-0.5"
-            />
-          </Link>
-        )}
-      </div>
-      {children}
-    </section>
-  );
-}
-
 const adminClient = ({ session, clientId }: Scope) =>
   session.profile.role === "admin" && clientId ? `client=${clientId}` : "";
 
+/** The greeting and the card use the same leads. */
+const attentionFor = cache(loadAttention);
+
 async function AttentionCard(scope: Scope) {
-  const { items, newCount, staleCount, noValueCount } = await loadAttention(
+  const { items, newCount, staleCount, noValueCount } = await attentionFor(
     scope.clientId,
     scope.clientNames,
     scope.now,
@@ -389,14 +405,11 @@ async function AttentionCard(scope: Scope) {
   const total = newCount + staleCount + noValueCount;
   const client = adminClient(scope);
   return (
-    <ListCard
-      title="Handlungsbedarf"
-      intro="drag"
-      count={total}
-      link={
-        newCount > 0 ? { href: `/leads?status=new${client && `&${client}`}`, label: "Alle neuen" } : undefined
-      }
-    >
+    <section data-intro="drag" className={`${surface} flex h-full flex-col p-5 sm:p-6`}>
+      <div className="mb-2 flex items-center justify-between gap-3">
+        <h2 className="text-[15px] leading-6 font-semibold tracking-[-0.01em]">Handlungsbedarf</h2>
+        {newCount > 0 && <MoreLink href={`/leads?status=new${client && `&${client}`}`}>Alle neuen</MoreLink>}
+      </div>
       {items.length > 0 ? (
         <>
           <AttentionList items={items} />
@@ -413,7 +426,22 @@ async function AttentionCard(scope: Scope) {
           </EmptyState>
         </div>
       )}
-    </ListCard>
+    </section>
+  );
+}
+
+function MoreLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <Link
+      href={href}
+      className="group/link text-muted hover:text-ink inline-flex items-center gap-0.5 text-[13px] font-medium transition-colors"
+    >
+      {children}
+      <Icon
+        name="chevron"
+        className="size-3.5 transition-transform duration-200 group-hover/link:translate-x-0.5"
+      />
+    </Link>
   );
 }
 
@@ -421,10 +449,7 @@ async function LatestLeads(scope: Scope) {
   const leads = await loadLatestLeads(scope.clientId);
   const client = adminClient(scope);
   return (
-    <ListCard
-      title="Neueste Leads"
-      link={leads.length > 0 ? { href: `/leads${client && `?${client}`}`, label: "Alle Leads" } : undefined}
-    >
+    <>
       {leads.length === 0 ? (
         <EmptyState title="Noch keine Leads" framed={false}>
           Sobald jemand das Formular auf der Landingpage abschickt, erscheint die Anfrage hier.
@@ -465,7 +490,12 @@ async function LatestLeads(scope: Scope) {
           ))}
         </ul>
       )}
-    </ListCard>
+      {leads.length > 0 && (
+        <div className="pt-3">
+          <MoreLink href={`/leads${client && `?${client}`}`}>Alle Leads</MoreLink>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -489,7 +519,7 @@ function activityText(a: Activity): string {
   }
 }
 
-async function ActivityCard(scope: Scope) {
+async function ActivityList(scope: Scope) {
   const activity = await loadActivity(scope.clientId);
   const actor = (a: Activity) =>
     a.type === "lead" || a.actor === null
@@ -497,40 +527,36 @@ async function ActivityCard(scope: Scope) {
       : a.actor.id === scope.session.userId
         ? "von Ihnen"
         : `von ${a.actor.name ?? "Team"}`;
-  return (
-    <ListCard title="Letzte Aktivität">
-      {activity.length === 0 ? (
-        <EmptyState title="Noch nichts passiert" icon="clock" framed={false}>
-          Hier sehen Sie, wer wann was geändert hat.
-        </EmptyState>
-      ) : (
-        <ol className="pt-2">
-          {activity.map((a) => (
-            <li
-              key={a.id}
-              className="before:bg-line relative flex gap-3 pb-4 before:absolute before:top-7 before:bottom-0 before:left-3 before:w-px last:pb-0 last:before:hidden"
-            >
-              <span className="bg-subtle text-muted flex size-6 shrink-0 items-center justify-center rounded-full">
-                <Icon name={ACTIVITY_ICONS[a.type]} className="size-3.5" />
-              </span>
-              <div className="min-w-0 pt-0.5">
-                <p className="text-[13px] leading-5 break-words">
-                  <Link href={`/leads/${a.leadId}`} className="font-medium hover:underline">
-                    {a.leadTitle}
-                  </Link>{" "}
-                  <span className="text-muted">{activityText(a)}</span>
-                </p>
-                {a.type === "note" && a.note && (
-                  <p className="text-muted line-clamp-2 text-[13px] leading-5 break-words">„{a.note}“</p>
-                )}
-                <p className="text-muted text-xs leading-5">
-                  {[formatRelative(a.at, scope.now), actor(a)].filter(Boolean).join(" · ")}
-                </p>
-              </div>
-            </li>
-          ))}
-        </ol>
-      )}
-    </ListCard>
+  return activity.length === 0 ? (
+    <EmptyState title="Noch nichts passiert" icon="clock" framed={false}>
+      Hier sehen Sie, wer wann was geändert hat.
+    </EmptyState>
+  ) : (
+    <ol className="pt-2">
+      {activity.map((a) => (
+        <li
+          key={a.id}
+          className="before:bg-line relative flex gap-3 pb-4 before:absolute before:top-7 before:bottom-0 before:left-3 before:w-px last:pb-0 last:before:hidden"
+        >
+          <span className="bg-subtle text-muted flex size-6 shrink-0 items-center justify-center rounded-full">
+            <Icon name={ACTIVITY_ICONS[a.type]} className="size-3.5" />
+          </span>
+          <div className="min-w-0 pt-0.5">
+            <p className="text-[13px] leading-5 break-words">
+              <Link href={`/leads/${a.leadId}`} className="font-medium hover:underline">
+                {a.leadTitle}
+              </Link>{" "}
+              <span className="text-muted">{activityText(a)}</span>
+            </p>
+            {a.type === "note" && a.note && (
+              <p className="text-muted line-clamp-2 text-[13px] leading-5 break-words">„{a.note}“</p>
+            )}
+            <p className="text-muted text-xs leading-5">
+              {[formatRelative(a.at, scope.now), actor(a)].filter(Boolean).join(" · ")}
+            </p>
+          </div>
+        </li>
+      ))}
+    </ol>
   );
 }

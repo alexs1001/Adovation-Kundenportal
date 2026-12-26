@@ -18,7 +18,7 @@ import { requireSession } from "@/lib/auth";
 import { totalUnread } from "@/lib/chat/chat";
 import { listChannels } from "@/lib/chat/queries";
 import { getLeadStats } from "@/lib/leads/queries";
-import { navGroups } from "@/lib/nav";
+import { homeHref, navGroups } from "@/lib/nav";
 import { tourSteps } from "@/lib/tour/steps";
 
 // Every page here depends on the logged-in user, so there is no static shell to prerender.
@@ -72,6 +72,7 @@ export default async function PortalLayout({ children }: LayoutProps<"/">) {
           demo: session.demo,
           nav: groups.flatMap((g) => g.items.map((i) => i.href)),
         })}
+        home={homeHref(admin)}
         autoStart={!session.tourSeen}
       >
         <ToastProvider>

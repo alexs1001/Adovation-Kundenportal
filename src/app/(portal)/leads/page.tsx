@@ -98,6 +98,7 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
               <ul className="divide-line divide-y">
                 {leads.map((lead) => {
                   const problem = leadProblem(lead.fields);
+                  const origin = leadOrigin(lead);
                   const isNew = lead.status === "new";
                   const title = lead.name || lead.phone || "Ohne Namen";
                   return (
@@ -128,27 +129,31 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
                             )}
                           </Link>
                           <p className="text-muted truncate text-[13px]">
-                            {[lead.postal_code || "Ohne PLZ", leadOrigin(lead)?.name]
-                              .filter(Boolean)
-                              .join(" · ")}
+                            {lead.postal_code || "Ohne PLZ"}
+                            {/* On phones clients find the origin on the lead; the team compares it here. */}
+                            {origin && <span className={admin ? "" : "max-md:hidden"}> · {origin.name}</span>}
+                            {!admin && (
+                              <span className="md:hidden"> · {formatRelative(lead.created_at)}</span>
+                            )}
                           </p>
                         </div>
                       </div>
-                      <p className="text-muted md:text-ink truncate text-[13px] max-md:order-3 max-md:col-start-1 md:text-sm">
+                      <p className="text-muted md:text-ink truncate text-[13px] max-md:order-4 max-md:col-span-2 max-md:col-start-1 md:text-sm">
                         {problem ?? "–"}
                       </p>
                       {admin && (
-                        <p className="text-muted truncate text-[13px] max-md:order-4 max-md:col-start-1">
+                        <p className="text-muted truncate text-[13px] max-md:order-5 max-md:col-span-2 max-md:col-start-1">
                           {clientNames.get(lead.client_id)}
+                          <span className="md:hidden"> · {formatRelative(lead.created_at)}</span>
                         </p>
                       )}
                       <div className="max-md:order-2 max-md:justify-self-end">
                         <StatusBadge status={lead.status} />
                       </div>
-                      <p className="text-muted text-[13px] max-md:order-5 max-md:col-start-1 max-md:text-xs">
+                      <p className="text-muted text-[13px] max-md:hidden">
                         {formatRelative(lead.created_at)}
                       </p>
-                      <div className="justify-self-end max-md:col-start-2 max-md:row-span-2 max-md:row-start-2">
+                      <div className="justify-self-end max-md:col-start-3 max-md:row-span-2 max-md:row-start-1">
                         {lead.phone && (
                           <a
                             href={telHref(lead.phone)}
@@ -200,7 +205,7 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
 
 /** Table-like row on wide screens; on phones name and status share the first line. */
 const columns = (admin: boolean) =>
-  `grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-0.5 ${
+  `grid-cols-[minmax(0,1fr)_auto_auto] gap-x-3 md:gap-x-4 gap-y-0.5 ${
     admin
       ? "md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_7rem_6rem_2.5rem]"
       : "md:grid-cols-[minmax(0,1.4fr)_minmax(0,1.3fr)_7rem_6rem_2.5rem]"
