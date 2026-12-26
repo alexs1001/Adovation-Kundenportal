@@ -37,8 +37,8 @@ export async function sendMessageAction(input: MessageInput): Promise<SendState>
     return {
       error:
         error.code === "22023"
-          ? "Es gibt keinen Kunden, an den die Nachricht gehen könnte."
-          : "Die Nachricht konnte nicht gesendet werden. Bitte erneut versuchen.",
+          ? "Es gibt keinen Kunden, an den die Ankündigung gehen könnte."
+          : "Die Ankündigung konnte nicht gesendet werden. Bitte erneut versuchen.",
     };
   }
   revalidatePath("/admin/messages");

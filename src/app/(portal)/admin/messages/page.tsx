@@ -8,7 +8,7 @@ import { formatDateTime } from "@/lib/format";
 import { listSentMessages, type SentMessage } from "@/lib/messages-queries";
 import { withdrawMessageAction } from "./actions";
 
-export const metadata = { title: pageTitle("Nachrichten") };
+export const metadata = { title: pageTitle("Ankündigungen") };
 
 export default async function AdminMessagesPage({ searchParams }: PageProps<"/admin/messages">) {
   await requireAdmin();
@@ -16,24 +16,24 @@ export default async function AdminMessagesPage({ searchParams }: PageProps<"/ad
   const messages = await listSentMessages();
   const newMessage = (
     <Link href="/admin/messages/new" className={primaryButton}>
-      <Icon name="plus" className="size-4" /> Neue Nachricht
+      <Icon name="plus" className="size-4" /> Neue Ankündigung
     </Link>
   );
 
   return (
     <Page className="max-w-4xl space-y-6">
       <PageHeader
-        title="Nachrichten"
+        title="Ankündigungen"
         subtitle="Mitteilungen an Ihre Kunden. Sie öffnen sich groß, sobald ein Kunde sein Dashboard aufruft."
         actions={messages.length > 0 && newMessage}
       />
       {gesendet === "1" && (
         <Notice tone="ok" role="status">
-          Die Nachricht ist verschickt. Ihre Kunden sehen sie beim nächsten Öffnen des Dashboards.
+          Die Ankündigung ist verschickt. Ihre Kunden sehen sie beim nächsten Öffnen des Dashboards.
         </Notice>
       )}
       {messages.length === 0 ? (
-        <EmptyState title="Noch keine Nachricht verschickt" icon="megaphone" action={newMessage}>
+        <EmptyState title="Noch keine Ankündigung verschickt" icon="megaphone" action={newMessage}>
           Informieren Sie alle oder einzelne Kunden, z. B. über Betriebsferien oder eine neue Funktion.
         </EmptyState>
       ) : (
@@ -94,7 +94,7 @@ function Sent({ message: m }: { message: SentMessage }) {
         <form action={withdrawMessageAction} className="mt-3">
           <input type="hidden" name="id" value={m.id} />
           <button type="submit" className="text-muted hover:text-bad text-sm transition-colors">
-            Nachricht zurückziehen
+            Ankündigung zurückziehen
           </button>
         </form>
       )}

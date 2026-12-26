@@ -123,9 +123,13 @@ Neue Zugänge werden beim ersten Anmelden einmal durch das Portal geführt; „R
 
 Zwei getrennte Bereiche je Kunde: **Kampagnen** (mit eigenem Namen, darin Landingpages: Besucher, Anfragen, Absprung je Schritt, Aufträge) und **Website** (Besucher, beliebte Seiten, Herkunft). Snippet `public/t.js`, Endpunkt `POST /api/track`. Anbinden, Zählweise und Endpunkt: [`docs/page-performance.md`](docs/page-performance.md). Der Seed enthält 60 Tage Beispieldaten für „Abdichtung Muster GmbH“.
 
-## Nachrichten an Kunden
+## Ankündigungen an Kunden
 
-Admins schreiben unter **Nachrichten** allen oder einzelnen Kunden. Die Nachricht öffnet sich groß auf dem Dashboard des Kunden, bis er „Verstanden“ antippt; unter „Nachrichten“ bleibt sie nachlesbar. Details in `CLAUDE.md`, Abschnitt „Kampagnen, Website, Nachrichten“.
+Admins schreiben unter **Ankündigungen** allen oder einzelnen Kunden. Die Ankündigung öffnet sich groß auf dem Dashboard des Kunden, bis er „Verstanden“ antippt; unter „Ankündigungen“ bleibt sie nachlesbar. Details in `CLAUDE.md`, Abschnitt „Kampagnen, Website, Nachrichten“.
+
+## Chat
+
+Unter **Chat** schreiben Adovation und jeder Kunde miteinander, bei Bedarf in mehreren Kanälen je Kunde, mit Bildern und Dateien (bis 4 MB). Wer eine Nachricht nicht gleich liest, bekommt eine E-Mail. Dateien liegen im privaten Supabase-Bucket `chat-files`, den die App beim ersten Hochladen anlegt. Details in `CLAUDE.md`, Abschnitt „Chat“.
 
 ## Sicherheit
 

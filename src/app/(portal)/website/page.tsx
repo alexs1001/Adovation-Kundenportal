@@ -18,10 +18,12 @@ export default async function WebsitePage({ searchParams }: PageProps<"/website"
 
   return (
     <Page>
-      <PageHeader
-        title="Website"
-        subtitle="Wer Ihre Website besucht und was dort angesehen wird, ohne die Landingpages Ihrer Kampagnen."
-      />
+      <div data-tour="website">
+        <PageHeader
+          title="Website"
+          subtitle="Wer Ihre Website besucht und was dort angesehen wird, ohne die Landingpages Ihrer Kampagnen."
+        />
+      </div>
       {sites.length === 0 ? (
         <EmptyState title="Wird gerade eingerichtet" icon="website">
           Sobald Adovation Ihre Website angebunden hat, erscheinen hier die Zahlen.

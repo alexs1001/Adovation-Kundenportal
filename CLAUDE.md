@@ -62,7 +62,7 @@ Das Portal ersetzt den manuellen Gmail-Weiterleitungs-Workflow und wird später 
 ### Nicht-Ziele (vorerst)
 
 - Kein Abrechnungs-/Rechnungssystem
-- Kein Chat, kein Ticketsystem
+- Kein Ticketsystem (ein Chat mit Kunden kam 2026-12-26 auf Wunsch von Alex dazu, Abschnitt 13 „Chat“)
 - Keine Anzeigenverwaltung (das läuft in Google Ads)
 - Kein Landingpage-Baukasten: Landingpages sind eigene, selbst gecodete Next.js-Projekte, getrennt von diesem Repo
 
@@ -658,3 +658,29 @@ src/lib/messages.ts, messages-queries.ts                 Prüfung und Abfragen d
 - Die Anleitung für Claude enthält nie einen Schlüssel. Er wird einmal angezeigt und von Alex in Vercel eingetragen.
 - Die Code-Prüfung ruft die Seite vom Server ab: nur https, keine privaten Adressen, Weiterleitungen nur innerhalb der hinterlegten Domains.
 - Das Nachrichten-Fenster öffnet sich auf dem Dashboard erst nach dem Rundgang. Nur „Verstanden“ gilt als gelesen, Schließen nicht.
+
+### Chat (2026-12-26)
+
+Jeder Kunde hat einen eigenen Chat mit dem Adovation-Team, mit einem Kanal „Allgemein“ und beliebig vielen weiteren (Vorbild Discord, nur einfacher). Kunden sehen sich untereinander nicht. Die einseitigen „Nachrichten“ heißen in der Oberfläche seitdem **Ankündigungen**; Adressen und Tabellen (`messages`) sind gleich geblieben.
+
+**Struktur**
+
+```
+supabase/migrations/20261226120000_chat.sql   Tabellen, RLS, alle Schreib-Funktionen; Tests in supabase/tests/chat.test.ts
+src/lib/chat/chat.ts                          Regeln und Anordnung ohne I/O (Browser und Server)
+src/lib/chat/send.ts, notify.ts               Senden bzw. Mail, I/O über deps; send-deps.ts = Produktion
+src/lib/chat/queries.ts, files.ts, http.ts    Lesen (RLS), Dateien im Storage, Prüfung der eigenen Endpunkte
+src/app/(portal)/chat                         Oberfläche; sync, send, history, unread, files/[messageId] als Endpunkte
+src/components/shell/chat-badge.tsx           Zahl der ungelesenen Nachrichten im Menü
+```
+
+**Regeln**
+
+- `chat_messages`, `chat_reactions` und `chat_reads` schreiben Nutzer nur über die Funktionen `chat_*` (security definer). Name und Seite (`team` | `client`) setzt die Datenbank und speichert sie an der Nachricht, weil Kunden die Profile des Teams nicht lesen dürfen.
+- Kanäle legen nur Admins an. „Allgemein“ entsteht per Trigger mit dem Kunden. Archivierte Kanäle sind nur noch lesbar.
+- Neue Nachrichten kommen per Abfrage (`/chat/sync`, alle 3 Sekunden, bei Ruhe seltener, nur solange die Seite sichtbar ist). Der Browser spricht so nie direkt mit Supabase und die CSP bleibt eng. `chat_channels.version` zählt jede Änderung; Nachrichten werden nur bei neuer Version übertragen. Jede neue Schreib-Funktion muss `chat_touch_channel()` aufrufen.
+- Die Nachrichten-ID kommt vom Absender, ein zweiter Versuch erzeugt keine doppelte Nachricht.
+- Dateien: privater Bucket `chat-files`, Zugriff nur über das Portal nach RLS-Prüfung der Nachricht. Erlaubt sind JPG, PNG, WebP, GIF, PDF, DOCX, XLSX bis 4 MB (Vercel nimmt höchstens 4,5 MB an); der Typ wird am Inhalt erkannt. Fotos verkleinert der Browser vorher, dabei fällt auch der Aufnahmeort weg. Beim Löschen einer Nachricht oder eines Kunden werden die Dateien mit gelöscht.
+- E-Mail: 30 Sekunden nach dem Senden an alle auf der anderen Seite, die noch nicht gelesen haben (`chat_claim_notifications`), jeweils einzeln an die Login-Adresse. Danach erst wieder, wenn sie gelesen haben, höchstens einmal am Tag. Läuft über `after()`, also ohne Garantie, falls der Server in den 30 Sekunden beendet wird.
+- Ein offener Chat füllt am Handy den ganzen Bildschirm, die Tab-Leiste ist dort ausgeblendet (`page-frame.tsx`). Die Liste ist mit `flex-col-reverse` gebaut: Scrollposition 0 ist das Ende.
+- Offen: Aufbewahrungsfrist der Chats (wie bei Leads, Abschnitt 11).

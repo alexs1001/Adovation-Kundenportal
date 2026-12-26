@@ -4,6 +4,7 @@ import { login, postLead, SEED } from "./helpers";
 const unique = Date.now().toString(36);
 const leadName = `E2E Kunde ${unique}`;
 const messageTitle = `Betriebsferien ${unique}`;
+const chatText = `Hallo aus dem Test ${unique}`;
 
 /** Session of client A, reused later: Supabase limits how often one address gets a login mail. */
 let clientSession: Awaited<ReturnType<BrowserContext["storageState"]>>;
@@ -272,7 +273,7 @@ test("admin connects a landing page, receives its leads, sends a message and del
 
   // A message to one client, seen as preview first.
   await page.goto("/admin/messages");
-  await page.getByRole("link", { name: "Neue Nachricht" }).click();
+  await page.getByRole("link", { name: "Neue Ankündigung" }).click();
   await page.getByLabel("Titel").fill(messageTitle);
   await page.getByLabel("Text", { exact: true }).fill("Wir sind ab dem 7. Januar wieder da.");
   await page.getByLabel("Nur bestimmte Kunden").check();
@@ -281,10 +282,20 @@ test("admin connects a landing page, receives its leads, sends a message and del
   await page.getByLabel("Abdichtung Muster GmbH").check();
   await page.getByRole("button", { name: "Vorschau ansehen" }).click();
   const preview = page.getByRole("dialog", { name: messageTitle });
-  await expect(preview.getByText("Nachricht vom Adovation-Team")).toBeVisible();
+  await expect(preview.getByText("Ankündigung vom Adovation-Team")).toBeVisible();
   await preview.getByRole("button", { name: "Jetzt verschicken" }).click();
   await expect(page).toHaveURL(/\/admin\/messages\?gesendet=1$/);
   await expect(page.getByRole("article", { name: messageTitle })).toContainText("Gelesen von 0 von 1");
+
+  // The chat with the same client, with a picture.
+  await page.goto("/chat");
+  await page.getByRole("link", { name: /Abdichtung Muster GmbH/ }).click();
+  await page.getByRole("link", { name: "Allgemein" }).click();
+  await page.getByRole("textbox", { name: "Nachricht" }).fill(chatText);
+  await page.getByLabel("Datei auswählen").setInputFiles("public/adovation-logo.png");
+  await page.getByRole("button", { name: "Senden" }).click();
+  await expect(page.getByRole("img", { name: "adovation-logo.png" })).toBeVisible();
+  await expect(page.getByText("wird gesendet")).toHaveCount(0);
 
   // Delete a client completely (same session: a second link login would hit the mail rate limit).
   // Bounded action timeouts so a stuck step reports where it stuck instead of the whole test timing out.
@@ -333,5 +344,28 @@ test("a message opens big on the client's dashboard until it is confirmed", asyn
   // It can be read again later.
   await page.goto("/messages");
   await expect(page.getByRole("article", { name: messageTitle })).toBeVisible();
+
+  // The chat shows what the team wrote, and the answer quotes it.
+  const chatTab = page.getByRole("navigation", { name: "Hauptmenü" }).getByRole("link", { name: /Chat$/ });
+  await expect(chatTab).toContainText("1 neu");
+  await chatTab.click();
+  const fromTeam = page.getByRole("listitem").filter({ hasText: chatText });
+  await expect(fromTeam).toContainText("Adovation");
+  const picture = fromTeam.getByRole("img");
+  await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(100);
+  await fromTeam.getByRole("button", { name: "Antworten und mehr" }).click();
+  await page.getByRole("button", { name: "Antworten", exact: true }).click();
+  await page.getByRole("textbox", { name: "Nachricht" }).fill("Danke, passt!");
+  await page.getByRole("button", { name: "Senden" }).click();
+  const answer = page.getByRole("listitem").filter({ hasText: "Danke, passt!" });
+  await expect(answer).toContainText(`Admin Lokal ${chatText}`);
+  await expect(page.getByText("Wird gesendet")).toHaveCount(0);
+
+  // Other websites cannot write in the name of a logged-in user.
+  const foreign = await page.request.post("/chat/send", {
+    headers: { origin: "https://evil.example" },
+    multipart: { id: "x" },
+  });
+  expect(foreign.status()).toBe(403);
   await context.close();
 });

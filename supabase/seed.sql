@@ -227,3 +227,29 @@ select '30000000-0000-4000-a000-0000000000a3',
        case when (r / 10000) % 5 < 2 then 'desktop' else 'mobile' end, md5('seed-web-' || d || '-' || i)
 from views
 where date_trunc('day', now()) - make_interval(days => d) + make_interval(mins => 7 * 60 + r % 840, secs => n * 35) <= now();
+
+-- ---------------------------------------------------------------------------
+-- Chat: a conversation in the first channel of client A and a second channel.
+-- The channels "Allgemein" come with the clients.
+-- ---------------------------------------------------------------------------
+insert into public.chat_channels (id, client_id, name) values
+  ('50000000-0000-4000-a000-0000000000a2', '10000000-0000-4000-a000-00000000000a', 'Landingpage');
+
+insert into public.chat_messages (id, channel_id, client_id, author_id, author_name, author_side, body, created_at)
+select v.id::uuid, c.id, c.client_id, v.author::uuid, v.name, v.side, v.body, now() - v.age::interval
+from public.chat_channels c
+join (values
+  ('60000000-0000-4000-a000-000000000001', 'Allgemein', '00000000-0000-4000-a000-000000000001', 'Admin Lokal', 'team',
+   'Hallo Herr Keller, die neue Kampagne „Keller abdichten“ läuft seit heute Morgen.', '2 days 3 hours'),
+  ('60000000-0000-4000-a000-000000000002', 'Allgemein', '00000000-0000-4000-a000-0000000000a1', 'Thomas Keller', 'client',
+   'Super, danke! Es kam auch schon die erste Anfrage rein.', '2 days 2 hours'),
+  ('60000000-0000-4000-a000-000000000003', 'Allgemein', '00000000-0000-4000-a000-0000000000a1', 'Thomas Keller', 'client',
+   'Können wir im Januar auch Darmstadt dazunehmen?', '5 hours'),
+  ('60000000-0000-4000-a000-000000000004', 'Landingpage', '00000000-0000-4000-a000-0000000000a1', 'Thomas Keller', 'client',
+   'Ich schicke Ihnen morgen Fotos von der Baustelle für die Seite.', '1 day')
+) as v(id, channel, author, name, side, body, age) on v.channel = c.name
+where c.client_id = '10000000-0000-4000-a000-00000000000a';
+
+insert into public.chat_reads (channel_id, user_id, side, last_read_at)
+select c.id, '00000000-0000-4000-a000-0000000000a1', 'client', now()
+from public.chat_channels c where c.client_id = '10000000-0000-4000-a000-00000000000a';

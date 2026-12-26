@@ -10,6 +10,7 @@ describe("navGroups", () => {
       "/dashboard",
       "/leads",
       "/leads/board",
+      "/chat",
       "/messages",
     ]);
     expect(hrefs({ admin: false, reports: true, campaigns: true, website: true })).toEqual([
@@ -19,6 +20,7 @@ describe("navGroups", () => {
       "/campaigns",
       "/website",
       "/reports",
+      "/chat",
       "/messages",
     ]);
   });

@@ -32,7 +32,7 @@ export function tourSteps({ admin, nav }: { admin: boolean; nav: string[] }): To
       id: "nav",
       target: mark("nav"),
       title: "Ihr Menü",
-      text: "Hier wechseln Sie zwischen den Bereichen. Die Zahl in Magenta zeigt, wie viele Leads auf Sie warten.",
+      text: "Hier wechseln Sie zwischen den Bereichen. Eine Zahl in Magenta zeigt, dass dort etwas Neues auf Sie wartet.",
     },
     admin && {
       id: "clients",
@@ -136,9 +136,17 @@ export function tourSteps({ admin, nav }: { admin: boolean; nav: string[] }): To
     has("/website") && {
       id: "website",
       path: "/website",
-      target: navLink("/website"),
+      target: mark("website"),
       title: "Website",
       text: "Getrennt davon stehen hier die Zahlen Ihrer Website: Besucher, beliebte Seiten und Herkunft.",
+    },
+    has("/chat") && {
+      id: "chat",
+      target: navLink("/chat"),
+      title: "Chat",
+      text: admin
+        ? "Hier schreiben Sie mit Ihren Kunden. Jeder Kunde hat seinen eigenen Chat und sieht die anderen nicht."
+        : "Hier schreiben Sie direkt mit uns, auch mit Fotos und Dateien. Ungelesene Nachrichten sehen Sie an der Zahl.",
     },
     {
       id: "account",

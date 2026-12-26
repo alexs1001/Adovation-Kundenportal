@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { isProtectedAccount } from "@/lib/admin-queries";
+import { removeChatFiles } from "@/lib/chat/files";
 import { deleteClient, type DeleteClientDeps } from "@/lib/admin/delete-client";
 import { requireAdmin } from "@/lib/auth";
 import { BRAND } from "@/lib/brand";
@@ -274,6 +275,21 @@ export async function deleteClientAction(formData: FormData) {
     async deleteLeads(id) {
       const { error } = await supabase.from("leads").delete().eq("client_id", id);
       if (error) throw error;
+    },
+    async deleteChatFiles(id) {
+      const page = 500;
+      for (let from = 0; ; from += page) {
+        const { data, error } = await supabase
+          .from("chat_messages")
+          .select("channel_id, file_key")
+          .eq("client_id", id)
+          .not("file_key", "is", null)
+          .order("id")
+          .range(from, from + page - 1);
+        if (error) throw error;
+        await removeChatFiles(data.map((m) => ({ channelId: m.channel_id, key: m.file_key! })));
+        if (data.length < page) break;
+      }
     },
     async deleteClientRow(id) {
       const { data, error } = await supabase.from("clients").delete().eq("id", id).select("id");

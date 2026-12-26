@@ -1,14 +1,16 @@
 import type { IconName } from "@/components/icons";
 
 /** Menu of the portal. Pure data, shared by sidebar, tab bar, top bar and command palette. */
+export type NavCounter = "leads" | "chat";
+
 export interface NavItem {
   href: string;
   label: string;
   /** Shorter label for the tab bar on phones. */
   short?: string;
   icon: IconName;
-  /** Shows how many leads nobody has worked on yet. */
-  counter?: boolean;
+  /** Number in magenta: leads nobody has worked on yet, or unread chat messages. */
+  counter?: NavCounter;
   /** Phones: only in the "Mehr" sheet, not in the tab bar. */
   secondary?: boolean;
   /** Extra words the command palette finds it by. */
@@ -46,6 +48,8 @@ export function navGroups(access: NavAccess): NavGroup[] {
       href: "/website",
       label: "Website",
       icon: "website",
+      // The tab bar holds five entries including "Mehr".
+      secondary: analysis.length > 0,
       keywords: "homepage besucher seiten herkunft",
     });
   }
@@ -54,8 +58,7 @@ export function navGroups(access: NavAccess): NavGroup[] {
       href: "/reports",
       label: "Auswertung",
       icon: "reports",
-      // The tab bar holds five entries including "Mehr".
-      secondary: analysis.length > 1,
+      secondary: access.admin || analysis.length > 0,
       keywords: "bericht statistik kennzahlen umsatz",
     });
   }
@@ -69,7 +72,7 @@ export function navGroups(access: NavAccess): NavGroup[] {
     {
       label: "Anfragen",
       items: [
-        { href: "/leads", label: "Leads", icon: "leads", counter: true, keywords: "liste kontakte" },
+        { href: "/leads", label: "Leads", icon: "leads", counter: "leads", keywords: "liste kontakte" },
         {
           href: "/leads/board",
           label: "Board",
@@ -81,10 +84,18 @@ export function navGroups(access: NavAccess): NavGroup[] {
     },
     { label: "Analyse", items: analysis },
   ];
+  const chat: NavItem = {
+    href: "/chat",
+    label: "Chat",
+    icon: "chat",
+    counter: "chat",
+    keywords: "schreiben nachricht fragen kontakt unterhaltung",
+  };
   if (access.admin) {
     groups.push({
       label: "Verwaltung",
       items: [
+        chat,
         {
           href: "/admin",
           label: "Kunden",
@@ -93,10 +104,10 @@ export function navGroups(access: NavAccess): NavGroup[] {
         },
         {
           href: "/admin/messages",
-          label: "Nachrichten",
+          label: "Ankündigungen",
           icon: "megaphone",
           secondary: true,
-          keywords: "mitteilung kunden informieren",
+          keywords: "nachricht mitteilung kunden informieren rundschreiben",
         },
       ],
     });
@@ -104,12 +115,13 @@ export function navGroups(access: NavAccess): NavGroup[] {
     groups.push({
       label: "Adovation",
       items: [
+        chat,
         {
           href: "/messages",
-          label: "Nachrichten",
+          label: "Ankündigungen",
           icon: "megaphone",
           secondary: true,
-          keywords: "mitteilung team",
+          keywords: "nachricht mitteilung team",
         },
       ],
     });
