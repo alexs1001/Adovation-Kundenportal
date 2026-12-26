@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { reducedMotion } from "@/components/animated-value";
 import {
   clamp01,
@@ -10,7 +10,7 @@ import {
   easeSettle,
   GATHER_MS,
   markPoints,
-  planIntro,
+  planOpening,
   POP_MS,
   progress,
   swarmPosition,
@@ -18,7 +18,8 @@ import {
   type PieceKind,
   type Plan,
   type Rect,
-} from "@/lib/demo/intro";
+} from "@/lib/opening/plan";
+import { firstOpening } from "@/lib/opening/session";
 import { drawCursor, drawMark, drawSelection, type Colors } from "./draw";
 
 /** The dashboard streams in. If it takes longer than this, the opening starts with what is there. */
@@ -77,11 +78,11 @@ interface Stage {
 }
 
 /**
- * Opening of the demo: cursors form the logo, burst apart and build the real dashboard, whose
+ * Opening of the portal: cursors form the logo, burst apart and build the real page, whose
  * parts carry `data-intro`. They are only covered and moved by paused animations, never
  * changed, so ending early at any moment leaves the normal page behind.
  */
-export function DemoIntro({ onDone }: { onDone: () => void }) {
+export function Opening({ onDone }: { onDone: () => void }) {
   const cover = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const done = useRef(onDone);
@@ -89,8 +90,12 @@ export function DemoIntro({ onDone }: { onDone: () => void }) {
     done.current = onDone;
   }, [onDone]);
 
-  useEffect(() => {
-    if (reducedMotion()) return done.current();
+  // Before the first paint, so the page neither shows up early nor under a cover it does not need.
+  const first = useRef<boolean | null>(null);
+  useLayoutEffect(() => {
+    first.current ??= firstOpening() && !reducedMotion();
+    if (!first.current) return done.current();
+    cover.current!.style.display = "block";
     const el = canvas.current!;
     const ctx = el.getContext("2d");
     if (!ctx) return done.current();
@@ -148,6 +153,7 @@ export function DemoIntro({ onDone }: { onDone: () => void }) {
         stage = setStage(homes, view);
         burst = clock;
         cover.current!.style.background = "transparent";
+        delete root.dataset.opening;
       }
       const t = clock - burst;
       if (stage && t >= stage.plan.end) return finish();
@@ -289,7 +295,7 @@ export function DemoIntro({ onDone }: { onDone: () => void }) {
   }, []);
 
   return (
-    <div ref={cover} data-demo-intro className="demo-intro fixed inset-0 z-60 motion-reduce:hidden">
+    <div ref={cover} data-opening-cover className="opening fixed inset-0 z-60 motion-reduce:hidden">
       <canvas ref={canvas} aria-hidden className="absolute inset-0 size-full" />
       <button
         type="button"
@@ -303,11 +309,11 @@ export function DemoIntro({ onDone }: { onDone: () => void }) {
   );
 }
 
-const DARK = "#0e0d0c"; // same as .demo-intro in globals.css and the page of /demo
+const DARK = "#0e0d0c"; // same as .opening in globals.css and the page of /demo
 const LIGHT = "#f4f2ef";
 
 /** Finds the parts of the page, hides them and plans who builds them. */
-function setStage(homes: Parameters<typeof planIntro>[1], view: { width: number; height: number }): Stage {
+function setStage(homes: Parameters<typeof planOpening>[1], view: { width: number; height: number }): Stage {
   const animations: Animation[] = [];
   const keep = (a: Animation) => {
     animations.push(a);
@@ -323,7 +329,7 @@ function setStage(homes: Parameters<typeof planIntro>[1], view: { width: number;
     const rows = [...el.querySelectorAll("li")].filter((li) => onScreen(toRect(li)));
     return [{ el, rect, rows, kind: el.dataset.intro as PieceKind, parts: rows.map(toRect) }];
   });
-  const plan = planIntro(found, homes, view);
+  const plan = planOpening(found, homes, view);
   const pieces = found.map(({ rows, ...piece }, i) => {
     // Charts draw themselves once their card is there, not under the cover.
     const charts = piece.el.getAnimations({ subtree: true }).filter((a) => a instanceof CSSAnimation);

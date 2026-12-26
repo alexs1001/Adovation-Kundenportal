@@ -1,8 +1,8 @@
 /**
- * Choreography of the opening of the demo: a swarm of cursors gathers to the logo, bursts
- * apart and puts the dashboard together piece by piece. Only numbers here, all of them a
+ * Choreography of the opening of the portal: a swarm of cursors gathers to the logo, bursts
+ * apart and puts the start page together piece by piece. Only numbers here, all of them a
  * function of time, so every moment can be computed and tested without a browser.
- * The drawing is in src/components/demo-intro.
+ * The drawing is in src/components/opening.
  */
 export interface Point {
   x: number;
@@ -180,7 +180,7 @@ function outside(r: Rect, view: { width: number; height: number }): Point {
  * Who builds what and when. `homes` are the places in the logo the cursors start from.
  * Builders take the pieces in turns, helpers click the rows into place, the rest flies off.
  */
-export function planIntro(
+export function planOpening(
   pieces: Piece[],
   homes: (Point & { accent: boolean })[],
   view: { width: number; height: number },

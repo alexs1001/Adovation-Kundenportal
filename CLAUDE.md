@@ -673,7 +673,16 @@ src/lib/demo/rest.ts      Beantwortet die Anfragen des Supabase-Clients aus dem 
 
 - **Trennung:** Mit dem Cookie liefert `createClient()` einen Client ohne Adresse und Schlüssel des echten Projekts. Er lehnt jeden Schreibzugriff ab. Das Cookie gibt also keinen Zugriff, es tauscht nur die Datenquelle. Demo-Nutzer haben die Rolle `client`; der Service-Role-Client darf in Code, den Kunden erreichen, auch deshalb nicht vorkommen.
 - **Neue Funktion einbauen:** Neue Tabellen in `data.ts` (und Verknüpfungen in `RELATIONS`) ergänzen, neue lesende RPCs in `functions.ts`. Fehlt etwas, wirft die Abfrage einen Fehler und die Seite zeigt ihn in der Demo; `e2e/demo.spec.ts` ruft alle Bereiche auf. Neue Server Actions für Kunden prüfen `session.demo` und antworten mit `DEMO_NOTICE`.
-- **Start-Animation** (`src/components/demo-intro/`, Ablauf als reine Zeitfunktion in `src/lib/demo/intro.ts`): Cursor bilden das Logo und bauen dann das echte Dashboard zusammen, danach beginnt der Rundgang. Was mitspielt, trägt `data-intro="paint|wipe|drag"` (Listenpunkte darin erscheinen einzeln), das Logo `data-intro-logo`. Neue Karten auf dem Dashboard brauchen das Attribut, sonst stehen sie von Anfang an da. Die Seite wird nur über pausierte Web Animations bewegt, nie verändert. Überspringbar, entfällt bei `prefers-reduced-motion`.
 - Rundgang und gelesene Nachrichten merkt sich das Cookie des Besuchers. Jeder Aufruf von `/demo` beginnt von vorn.
 - Login, Mail-Links und Links zu echten Leads beenden die Demo von selbst. „Demo beenden“ meldet einen daneben angemeldeten Nutzer nicht ab.
 - Alle Demo-IDs beginnen mit `de300000-`. Telefonnummern stammen aus den Bereichen, die die Bundesnetzagentur für Film und Beispiele freihält, E-Mail-Adressen von example.com.
+
+### Start-Animation (2026-12-26)
+
+Cursor bilden das Logo und bauen dann die echte Startseite zusammen (`/dashboard`, für Admins `/admin`). Keine Migration, keine neue Abhängigkeit.
+
+- **Wann:** einmal pro Browser-Tab (`sessionStorage`, `src/lib/opening/session.ts`), nicht beim Neuladen und nicht beim Zurückkommen in einen offenen Tab. Wer den Tab über einen anderen Link öffnet (z. B. zu einem Lead aus einer Mail), landet direkt dort und sieht sie auch später nicht. `/demo` setzt den Merker zurück und spielt sie immer ab. Überspringbar, entfällt bei `prefers-reduced-motion`.
+- **Aufbau:** Ablauf als reine Zeitfunktion in `src/lib/opening/plan.ts`, Zeichnung in `src/components/opening/`. Die Seite wird nur über pausierte Web Animations bewegt, nie verändert.
+- Was mitspielt, trägt `data-intro="paint|wipe|drag"` (Listenpunkte darin erscheinen einzeln), das Logo `data-intro-logo`. `PageHeader`, `Card` und `PipelineHero` haben es schon; neue Teile der Startseiten brauchen es, sonst stehen sie von Anfang an da.
+- Was sich von selbst über die Seite legt (Rundgang, Nachrichten), wartet mit `useOpening()` auf das Ende.
+- E2E: `skipOpening()` in `e2e/helpers.ts` schaltet sie ab, `login()` macht das schon.
