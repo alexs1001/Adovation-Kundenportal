@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireSession } from "@/lib/auth";
+import { DEMO_NOTICE } from "@/lib/demo/mode";
 import { DISPLAY_NAME_KEY, DISPLAY_NAME_MAX } from "@/lib/display-name";
 import { PASSWORD_PROMPT_SKIPPED_FLAG, PASSWORD_SET_FLAG, passwordProblem } from "@/lib/password";
 import { createClient } from "@/lib/supabase/server";
@@ -14,6 +15,7 @@ export interface PasswordState {
 
 export async function setPassword(_prev: PasswordState, formData: FormData): Promise<PasswordState> {
   const session = await requireSession();
+  if (session.demo) return { status: "error", message: DEMO_NOTICE };
   const password = String(formData.get("password") ?? "");
   const confirm = String(formData.get("confirm") ?? "");
   const welcome = formData.get("welcome") === "1";
@@ -61,7 +63,8 @@ export async function setPassword(_prev: PasswordState, formData: FormData): Pro
 
 /** Name for the greeting and the menu. Only steers the interface, see lib/display-name.ts. */
 export async function setDisplayName(_prev: PasswordState, formData: FormData): Promise<PasswordState> {
-  await requireSession();
+  const session = await requireSession();
+  if (session.demo) return { status: "error", message: DEMO_NOTICE };
   const name = String(formData.get("name") ?? "")
     .replace(/\s+/g, " ")
     .trim();

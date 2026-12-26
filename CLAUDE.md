@@ -658,3 +658,21 @@ src/lib/messages.ts, messages-queries.ts                 Prüfung und Abfragen d
 - Die Anleitung für Claude enthält nie einen Schlüssel. Er wird einmal angezeigt und von Alex in Vercel eingetragen.
 - Die Code-Prüfung ruft die Seite vom Server ab: nur https, keine privaten Adressen, Weiterleitungen nur innerhalb der hinterlegten Domains.
 - Das Nachrichten-Fenster öffnet sich auf dem Dashboard erst nach dem Rundgang. Nur „Verstanden“ gilt als gelesen, Schließen nicht.
+
+### Demo zum Verschicken (2026-12-26)
+
+`/demo` öffnet ohne Login die Kunden-Ansicht mit erfundenen Daten, beginnt mit dem Rundgang und speichert nichts. Keine Migration, keine Umgebungsvariable, kein Demo-Kunde in der Datenbank.
+
+```
+src/app/demo/route.ts     Einstieg: setzt das Cookie, liefert Titel und Bild für die Link-Vorschau (public/demo-preview.jpg)
+src/lib/demo/mode.ts      Cookie `leadwon_demo` (4 Stunden), Weiche für den Proxy
+src/lib/demo/data.ts      Erfundene Daten, relativ zu jetzt und sonst immer gleich
+src/lib/demo/functions.ts Die lesenden Postgres-Funktionen, nachgerechnet aus diesen Daten
+src/lib/demo/rest.ts      Beantwortet die Anfragen des Supabase-Clients aus dem Speicher statt über das Netz
+```
+
+- **Trennung:** Mit dem Cookie liefert `createClient()` einen Client ohne Adresse und Schlüssel des echten Projekts. Er lehnt jeden Schreibzugriff ab. Das Cookie gibt also keinen Zugriff, es tauscht nur die Datenquelle. Demo-Nutzer haben die Rolle `client`; der Service-Role-Client darf in Code, den Kunden erreichen, auch deshalb nicht vorkommen.
+- **Neue Funktion einbauen:** Neue Tabellen in `data.ts` (und Verknüpfungen in `RELATIONS`) ergänzen, neue lesende RPCs in `functions.ts`. Fehlt etwas, wirft die Abfrage einen Fehler und die Seite zeigt ihn in der Demo; `e2e/demo.spec.ts` ruft alle Bereiche auf. Neue Server Actions für Kunden prüfen `session.demo` und antworten mit `DEMO_NOTICE`.
+- Rundgang und gelesene Nachrichten merkt sich das Cookie des Besuchers. Jeder Aufruf von `/demo` beginnt von vorn.
+- Login, Mail-Links und Links zu echten Leads beenden die Demo von selbst. „Demo beenden“ meldet einen daneben angemeldeten Nutzer nicht ab.
+- Alle Demo-IDs beginnen mit `de300000-`. Telefonnummern stammen aus den Bereichen, die die Bundesnetzagentur für Film und Beispiele freihält, E-Mail-Adressen von example.com.

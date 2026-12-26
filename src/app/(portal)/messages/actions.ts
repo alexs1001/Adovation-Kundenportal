@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireSession } from "@/lib/auth";
+import { updateDemoState } from "@/lib/demo/client";
 import { createClient } from "@/lib/supabase/server";
 
 /** "Verstanden": the message no longer opens by itself, on none of the user's devices. */
@@ -10,6 +11,12 @@ export async function confirmMessageAction(messageId: string): Promise<{ ok: boo
   const session = await requireSession();
   const id = z.uuid().safeParse(messageId);
   if (!id.success) return { ok: false };
+  if (session.demo) {
+    await updateDemoState((s) => ({ ...s, readMessages: [...new Set([...s.readMessages, id.data])] }));
+    revalidatePath("/dashboard");
+    revalidatePath("/messages");
+    return { ok: true };
+  }
   const supabase = await createClient();
   // RLS: only for messages the user may see, and only in the own name.
   const { error } = await supabase

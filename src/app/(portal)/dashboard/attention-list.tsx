@@ -9,6 +9,7 @@ import type { AttentionLead } from "@/lib/dashboard/attention";
 import { telHref } from "@/lib/format";
 import { STATUS_LABELS } from "@/lib/leads/constants";
 import type { LeadStatus } from "@/lib/database.types";
+import type { ActionState } from "../leads/actions";
 import { moveCard } from "../leads/board/actions";
 
 const reasonText = (l: AttentionLead) => {
@@ -34,13 +35,14 @@ export function AttentionList({ items }: { items: AttentionLead[] }) {
   const move = (lead: Pick<AttentionLead, "id" | "title">, from: LeadStatus, to: LeadStatus, undo: boolean) =>
     start(async () => {
       if (!undo) remove(lead.id);
-      const result = await moveCard({ leadId: lead.id, from, to, dealValue: "" }).catch(() => ({
+      const result = await moveCard({ leadId: lead.id, from, to, dealValue: "" }).catch((): ActionState => ({
         error: "Keine Verbindung. Der Stand wurde nicht geändert.",
       }));
       if (result.error) {
         toast({ text: result.error, error: true });
         router.refresh();
-      } else
+      } else if (result.notice) toast({ text: result.notice });
+      else
         toast({
           text: `${lead.title}: ${STATUS_LABELS[to]}`,
           action: undo ? undefined : { label: "Rückgängig", run: () => move(lead, to, from, true) },
