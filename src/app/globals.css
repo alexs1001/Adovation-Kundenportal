@@ -500,9 +500,9 @@ details[open]::details-content {
     }
   }
 }
-html:has(.modal[open]) {
-  overflow: hidden;
-  padding-right: var(--scrollbar, 0);
+/* The page behind stays still, see lib/hold-scroll.ts. Never lock <html> or <body> for this. */
+.modal :where(.overflow-y-auto) {
+  overscroll-behavior: contain;
 }
 
 /* ----------------------------------------------------------------- Loading */
