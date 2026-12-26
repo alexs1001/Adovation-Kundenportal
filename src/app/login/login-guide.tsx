@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Icon } from "@/components/icons";
 import type { LoginMode } from "./login-form";
 
 type Step = { title: string; text?: ReactNode };
@@ -37,11 +38,11 @@ export function LoginGuide({ mode, sent }: { mode: LoginMode; sent: boolean }) {
   const current = mode === "link" && sent ? 2 : 0;
 
   return (
-    <section aria-labelledby="login-guide-title" className="bg-subtle rounded-2xl p-5">
-      <h2 id="login-guide-title" className="text-sm font-semibold">
+    <section aria-labelledby="login-guide-title" className="px-2 lg:px-0 lg:pt-8">
+      <h2 id="login-guide-title" className="text-[15px] font-semibold tracking-[-0.01em]">
         {mode === "link" ? "So melden Sie sich per E-Mail an" : "So melden Sie sich mit Passwort an"}
       </h2>
-      <ol className="mt-4 space-y-4">
+      <ol className="mt-5 space-y-4">
         {steps.map((step, index) => {
           const done = index < current;
           const active = index === current && sent;
@@ -51,13 +52,13 @@ export function LoginGuide({ mode, sent }: { mode: LoginMode; sent: boolean }) {
                 aria-hidden="true"
                 className={`flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
                   done
-                    ? "bg-ok text-white"
+                    ? "bg-ok-soft text-ok"
                     : active
                       ? "bg-accent text-white"
                       : "border-line-strong bg-surface text-muted border"
                 }`}
               >
-                {done ? "✓" : index + 1}
+                {done ? <Icon name="check" className="size-3.5" /> : index + 1}
               </span>
               <div className={`min-w-0 text-sm leading-6 ${done ? "text-muted" : ""}`}>
                 <p className="font-medium">

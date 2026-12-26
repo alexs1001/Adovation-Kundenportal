@@ -2,7 +2,7 @@ import { pageTitle } from "@/lib/brand";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PerformanceView } from "@/components/page-performance/performance-view";
-import { PageHeader } from "@/components/ui";
+import { Page, PageHeader } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";
 import { publicEnv } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
@@ -31,7 +31,7 @@ export default async function ClientPerformancePage({
   );
 
   return (
-    <div className="space-y-6">
+    <Page>
       <PageHeader back={{ href: "/admin", label: "Kunden" }} title={client.name} />
       <ClientTabs clientId={id} active="performance" />
       <p className="text-muted text-sm">
@@ -61,6 +61,6 @@ export default async function ClientPerformancePage({
         appUrl={publicEnv().NEXT_PUBLIC_APP_URL}
         admin
       />
-    </div>
+    </Page>
   );
 }

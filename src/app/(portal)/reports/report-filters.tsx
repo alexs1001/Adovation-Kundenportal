@@ -1,9 +1,7 @@
-"use client";
-
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useTransition } from "react";
-import { controlClass, segment, segmentGroup } from "@/components/ui";
+import { FilterSelect } from "@/components/filter-select";
+import { SegmentGroup } from "@/components/glider";
+import { FilterLink } from "@/components/pending";
+import { segment } from "@/components/ui";
 import { REPORT_PERIODS, type ReportPeriod } from "@/lib/reports/range";
 
 const hrefFor = (period: string, client: string | null) =>
@@ -20,40 +18,30 @@ export function ReportFilters({
   /** Empty for client logins, who only see their own figures. */
   clients: { id: string; name: string }[];
 }) {
-  const router = useRouter();
-  const [pending, startTransition] = useTransition();
   return (
-    <div className="flex flex-wrap items-center gap-3" aria-busy={pending}>
-      <div className={segmentGroup} aria-label="Zeitraum">
+    <div className="flex flex-wrap items-center gap-3">
+      <SegmentGroup label="Zeitraum">
         {REPORT_PERIODS.map((p) => (
-          <Link
+          <FilterLink
             key={p.value}
             href={hrefFor(p.value, clientId)}
-            scroll={false}
             aria-current={p.value === period ? "true" : undefined}
             className={segment(p.value === period)}
           >
             {p.label}
-          </Link>
+          </FilterLink>
         ))}
-      </div>
+      </SegmentGroup>
       {clients.length > 0 && (
-        <select
+        <FilterSelect
+          label="Kunde"
           value={clientId ?? ""}
-          onChange={(e) => {
-            const next = e.target.value || null;
-            startTransition(() => router.replace(hrefFor(period, next), { scroll: false }));
-          }}
-          aria-label="Kunde"
-          className={`${controlClass} w-full sm:w-auto`}
-        >
-          <option value="">Alle Kunden</option>
-          {clients.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
+          options={[
+            { value: "", label: "Alle Kunden", href: hrefFor(period, null) },
+            ...clients.map((c) => ({ value: c.id, label: c.name, href: hrefFor(period, c.id) })),
+          ]}
+          className="w-full sm:w-auto"
+        />
       )}
     </div>
   );

@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { inputClass, secondaryButton } from "@/components/ui";
+import { inputClass, secondaryButton, FormError } from "@/components/ui";
 import type { Tables } from "@/lib/database.types";
 import {
   createTrackingSiteAction,
@@ -98,7 +98,7 @@ export function NewTrackingSiteForm({ clientId }: { clientId: string }) {
       <button type="submit" disabled={pending} className={secondaryButton}>
         Seite anlegen
       </button>
-      {state.error && <p className="text-bad text-sm">{state.error}</p>}
+      {state.error && <FormError>{state.error}</FormError>}
     </form>
   );
 }

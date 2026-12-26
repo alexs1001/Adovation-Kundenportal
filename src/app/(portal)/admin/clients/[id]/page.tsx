@@ -4,7 +4,17 @@ import { notFound } from "next/navigation";
 import { SnippetBox } from "@/components/page-performance/snippet-box";
 import { StatTiles } from "@/components/stat-tiles";
 import { Icon } from "@/components/icons";
-import { Card, dangerButton, inputClass, PageHeader, Pill, secondaryButton, surface } from "@/components/ui";
+import {
+  Card,
+  dangerButton,
+  inputClass,
+  Page,
+  PageHeader,
+  Pill,
+  secondaryButton,
+  surface,
+  FormError,
+} from "@/components/ui";
 import { listPortalUsers } from "@/lib/admin-queries";
 import { requireAdmin } from "@/lib/auth";
 import { parseFieldConfig } from "@/lib/field-config";
@@ -60,7 +70,7 @@ export default async function ClientDetailPage({ params, searchParams }: PagePro
   const revokedKeys = (keys ?? []).filter((k) => k.revoked_at);
 
   return (
-    <div className="space-y-6">
+    <Page>
       <PageHeader
         back={{ href: "/admin", label: "Kunden" }}
         title={client.name}
@@ -90,11 +100,11 @@ export default async function ClientDetailPage({ params, searchParams }: PagePro
           >
             <div className="space-y-5">
               {activeKeys.length === 0 ? (
-                <p className="text-muted bg-subtle rounded-2xl px-4 py-3 text-sm">
+                <p className="text-muted bg-subtle rounded-xl px-4 py-3 text-sm">
                   Noch keine Landingpage verbunden.
                 </p>
               ) : (
-                <ul className="divide-line bg-subtle divide-y overflow-hidden rounded-2xl">
+                <ul className="divide-line bg-subtle divide-y overflow-hidden rounded-xl">
                   {activeKeys.map((k) => (
                     <li key={k.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
                       <span aria-hidden className="bg-ok size-2 shrink-0 rounded-full" />
@@ -150,7 +160,7 @@ export default async function ClientDetailPage({ params, searchParams }: PagePro
           >
             <div className="space-y-5">
               {sites.length === 0 ? (
-                <p className="text-muted bg-subtle rounded-2xl px-4 py-3 text-sm">
+                <p className="text-muted bg-subtle rounded-xl px-4 py-3 text-sm">
                   Noch keine Seite eingerichtet.
                 </p>
               ) : (
@@ -259,12 +269,12 @@ export default async function ClientDetailPage({ params, searchParams }: PagePro
                 </div>
               </form>
               {typeof remove === "string" && REMOVE_MESSAGES[remove] && (
-                <p className="text-bad text-sm">{REMOVE_MESSAGES[remove]}</p>
+                <FormError>{REMOVE_MESSAGES[remove]}</FormError>
               )}
             </div>
           </details>
         </div>
       </div>
-    </div>
+    </Page>
   );
 }

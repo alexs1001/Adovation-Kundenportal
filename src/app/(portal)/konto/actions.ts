@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireSession } from "@/lib/auth";
+import { DISPLAY_NAME_KEY, DISPLAY_NAME_MAX } from "@/lib/display-name";
 import { PASSWORD_PROMPT_SKIPPED_FLAG, PASSWORD_SET_FLAG, passwordProblem } from "@/lib/password";
 import { createClient } from "@/lib/supabase/server";
 
@@ -54,7 +55,29 @@ export async function setPassword(_prev: PasswordState, formData: FormData): Pro
   }
 
   if (welcome) redirect("/");
-  refresh(); // footer link and card title switch to "Passwort ändern"
+  refresh(); // the card title switches to "Passwort ändern"
+  return { status: "saved" };
+}
+
+/** Name for the greeting and the menu. Only steers the interface, see lib/display-name.ts. */
+export async function setDisplayName(_prev: PasswordState, formData: FormData): Promise<PasswordState> {
+  await requireSession();
+  const name = String(formData.get("name") ?? "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (name.length > DISPLAY_NAME_MAX) {
+    return { status: "error", message: `Höchstens ${DISPLAY_NAME_MAX} Zeichen, bitte kürzen.` };
+  }
+  const supabase = await createClient();
+  const { error } = await supabase.auth.updateUser({ data: { [DISPLAY_NAME_KEY]: name || null } });
+  if (error) {
+    console.error(JSON.stringify({ event: "display_name_failed", code: error.code ?? null }));
+    return {
+      status: "error",
+      message: "Der Name konnte nicht gespeichert werden. Bitte später erneut versuchen.",
+    };
+  }
+  refresh();
   return { status: "saved" };
 }
 

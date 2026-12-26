@@ -2,7 +2,17 @@ import { pageTitle } from "@/lib/brand";
 import { notFound } from "next/navigation";
 import { StatusBadge } from "@/components/status-badge";
 import { Icon, type IconName } from "@/components/icons";
-import { Card, dangerButton, PageHeader, secondaryButton } from "@/components/ui";
+import {
+  Card,
+  dangerButton,
+  FormError,
+  Page,
+  PageHeader,
+  primaryButton,
+  secondaryButton,
+  signalButton,
+  textLink,
+} from "@/components/ui";
 import { requireSession } from "@/lib/auth";
 import { parseFieldConfig } from "@/lib/field-config";
 import { formatCurrency, formatDateTime, telHref } from "@/lib/format";
@@ -17,7 +27,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   return (
     <div className="min-w-0">
       <dt className="text-muted text-[13px]">{label}</dt>
-      <dd className="mt-0.5 text-[15px] font-medium break-words">{children}</dd>
+      <dd className="mt-0.5 text-sm leading-6 font-medium break-words">{children}</dd>
     </div>
   );
 }
@@ -31,11 +41,11 @@ const EVENT_ICONS: Record<string, IconName> = {
 
 function TimelineItem({ icon, meta, children }: { icon: IconName; meta: string; children: React.ReactNode }) {
   return (
-    <li className="before:bg-line relative flex gap-3.5 pb-6 before:absolute before:top-8 before:bottom-0 before:left-[15px] before:w-px last:pb-0 last:before:hidden">
-      <span className="bg-subtle border-line text-muted flex size-8 shrink-0 items-center justify-center rounded-full border">
+    <li className="before:bg-line relative flex gap-3.5 pb-6 before:absolute before:top-7 before:bottom-0 before:left-[13.5px] before:w-px last:pb-0 last:before:hidden">
+      <span className="bg-subtle text-muted flex size-7 shrink-0 items-center justify-center rounded-full">
         <Icon name={icon} className="size-4" />
       </span>
-      <div className="min-w-0 pt-1">
+      <div className="min-w-0 pt-0.5">
         <p className="text-sm leading-6 break-words whitespace-pre-wrap">{children}</p>
         <p className="text-muted text-xs">{meta}</p>
       </div>
@@ -79,11 +89,10 @@ export default async function LeadDetailPage({ params, searchParams }: PageProps
   const actorName = (actor: string | null, name: string | null | undefined) =>
     actor === null ? "System" : actor === session.userId ? "Sie" : (name ?? "Team");
 
-  const contactButton =
-    "flex min-w-0 items-center justify-center gap-2.5 rounded-xl px-5 py-4 text-base font-semibold transition";
+  const contactButton = "min-h-12 min-w-0 px-5 !text-[15px]";
 
   return (
-    <div className="space-y-6">
+    <Page>
       <PageHeader
         back={
           sp.von === "board"
@@ -102,23 +111,20 @@ export default async function LeadDetailPage({ params, searchParams }: PageProps
         }`}
       />
 
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <div className="space-y-6">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:gap-5">
+        <div className="space-y-4 lg:space-y-5">
           {(lead.phone || lead.email) && (
             <div className="grid gap-2 sm:grid-cols-2">
               {lead.phone && (
                 <a
                   href={telHref(lead.phone)}
-                  className={`${contactButton} bg-accent hover:bg-accent-strong text-white`}
+                  className={`${lead.status === "new" ? signalButton : primaryButton} ${contactButton}`}
                 >
                   <Icon name="phone" /> <span className="truncate">Anrufen: {lead.phone}</span>
                 </a>
               )}
               {lead.email && (
-                <a
-                  href={`mailto:${lead.email}`}
-                  className={`${contactButton} border-line-strong bg-surface hover:bg-subtle border`}
-                >
+                <a href={`mailto:${lead.email}`} className={`${secondaryButton} ${contactButton}`}>
                   <Icon name="mail" /> <span className="truncate">E-Mail: {lead.email}</span>
                 </a>
               )}
@@ -134,7 +140,6 @@ export default async function LeadDetailPage({ params, searchParams }: PageProps
             }
           >
             <StatusControls
-              key={lead.status}
               leadId={lead.id}
               status={lead.status}
               dealValue={lead.deal_value !== null ? Number(lead.deal_value) : null}
@@ -146,7 +151,7 @@ export default async function LeadDetailPage({ params, searchParams }: PageProps
               <Row label="Name">{lead.name || "–"}</Row>
               <Row label="Telefonnummer">
                 {lead.phone ? (
-                  <a href={telHref(lead.phone)} className="hover:text-accent-text">
+                  <a href={telHref(lead.phone)} className={textLink}>
                     {lead.phone}
                   </a>
                 ) : (
@@ -155,7 +160,7 @@ export default async function LeadDetailPage({ params, searchParams }: PageProps
               </Row>
               <Row label="E-Mail">
                 {lead.email ? (
-                  <a href={`mailto:${lead.email}`} className="hover:text-accent-text">
+                  <a href={`mailto:${lead.email}`} className={textLink}>
                     {lead.email}
                   </a>
                 ) : (
@@ -191,7 +196,7 @@ export default async function LeadDetailPage({ params, searchParams }: PageProps
           )}
         </div>
 
-        <div className="space-y-6">
+        <div className="space-y-4 lg:space-y-5">
           <Card
             title="Notizen und Verlauf"
             description="Notizen sehen alle, die Zugang zu diesem Lead haben."
@@ -222,7 +227,7 @@ export default async function LeadDetailPage({ params, searchParams }: PageProps
           </Card>
 
           {admin && (
-            <section className="border-line-strong space-y-4 rounded-2xl border border-dashed p-5">
+            <section className="border-line-strong space-y-4 rounded-2xl border border-dashed p-5 sm:p-6">
               <h2 className="text-sm font-semibold">Verwaltung (nur für Adovation sichtbar)</h2>
               <form action={toggleTestLead}>
                 <input type="hidden" name="leadId" value={lead.id} />
@@ -234,19 +239,19 @@ export default async function LeadDetailPage({ params, searchParams }: PageProps
               <form action={deleteLead} className="space-y-3">
                 <input type="hidden" name="leadId" value={lead.id} />
                 <label className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" name="confirm" className="accent-accent size-4" />
+                  <input type="checkbox" name="confirm" className="switch" />
                   Lead mit Verlauf endgültig löschen
                 </label>
                 <button type="submit" className={dangerButton}>
                   Löschen
                 </button>
-                {sp.delete === "confirm" && <p className="text-bad text-sm">Bitte zuerst bestätigen.</p>}
-                {sp.delete === "failed" && <p className="text-bad text-sm">Löschen fehlgeschlagen.</p>}
+                {sp.delete === "confirm" && <FormError>Bitte zuerst bestätigen.</FormError>}
+                {sp.delete === "failed" && <FormError>Löschen fehlgeschlagen.</FormError>}
               </form>
             </section>
           )}
         </div>
       </div>
-    </div>
+    </Page>
   );
 }

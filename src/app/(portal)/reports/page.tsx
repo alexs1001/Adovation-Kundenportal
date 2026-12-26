@@ -2,7 +2,8 @@ import { pageTitle } from "@/lib/brand";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { HeroFigures, PipelineHero } from "@/components/pipeline-hero";
-import { Card, PageHeader } from "@/components/ui";
+import { PendingContent, PendingRegion } from "@/components/pending";
+import { Card, Page, PageHeader } from "@/components/ui";
 import { requireSession } from "@/lib/auth";
 import { formatCurrency, formatPercent } from "@/lib/format";
 import { listClients } from "@/lib/leads/queries";
@@ -20,7 +21,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
   const session = await requireSession();
   const admin = session.profile.role === "admin";
   // Clients only see reports if an admin switched them on for their client.
-  if (!session.features.reports) redirect("/leads");
+  if (!session.features.reports) redirect("/dashboard");
   const sp = await searchParams;
   const period = parseReportPeriod(first(sp.period));
   const requestedClient = first(sp.client) ?? "";
@@ -45,51 +46,61 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
     : "Alle Kunden";
 
   return (
-    <div className="space-y-6">
+    <Page>
       <PageHeader
         title="Auswertung"
         subtitle="Leads, die im gewählten Zeitraum eingegangen sind. Test-Leads zählen nicht mit."
       />
 
-      <ReportFilters period={period} clientId={admin ? clientFilter : null} clients={clients} />
+      <PendingRegion className="space-y-5">
+        <ReportFilters period={period} clientId={admin ? clientFilter : null} clients={clients} />
 
-      <div data-tour="report-summary">
-        <PipelineHero
-          eyebrow={`${scope} · ${periodLabel}`}
-          headline={formatCurrency(total.wonValue)}
-          stages={[
-            { label: "Eingegangen", count: total.total },
-            { label: "Kontaktiert", count: total.contacted },
-            { label: "Termin", count: total.appointments },
-            { label: "Auftrag", count: total.won },
-          ]}
-          footer={
-            <HeroFigures
-              items={[
-                { label: "Leads werden zum Auftrag", value: formatPercent(total.won, total.total) },
-                { label: "Bis zur ersten Reaktion", value: formatDuration(total.avgFirstResponseMinutes) },
-                {
-                  label: "Wert je Auftrag",
-                  value: total.won > 0 ? formatCurrency(total.wonValue / total.won) : "–",
-                },
+        <PendingContent className="space-y-5">
+          <div data-tour="report-summary">
+            <PipelineHero
+              eyebrow={`${scope} · ${periodLabel}`}
+              headline={formatCurrency(total.wonValue)}
+              stages={[
+                { label: "Eingegangen", count: total.total },
+                { label: "Kontaktiert", count: total.contacted },
+                { label: "Termin", count: total.appointments },
+                { label: "Auftrag", count: total.won },
               ]}
-            />
-          }
-        >
-          Auftragswert aus {total.won === 1 ? "einem Auftrag" : `${total.won} Aufträgen`}, netto.
-        </PipelineHero>
-      </div>
+              footer={
+                <HeroFigures
+                  items={[
+                    { label: "Leads werden zum Auftrag", value: formatPercent(total.won, total.total) },
+                    {
+                      label: "Bis zur ersten Reaktion",
+                      value: formatDuration(total.avgFirstResponseMinutes),
+                    },
+                    {
+                      label: "Wert je Auftrag",
+                      value: total.won > 0 ? formatCurrency(total.wonValue / total.won) : "–",
+                    },
+                  ]}
+                />
+              }
+            >
+              Auftragswert aus {total.won === 1 ? "einem Auftrag" : `${total.won} Aufträgen`}, netto.
+            </PipelineHero>
+          </div>
 
-      <Card title="Leads pro Monat" description="Die letzten 12 Monate, unabhängig vom gewählten Zeitraum.">
-        <MonthlyChart months={monthly} />
-      </Card>
+          <Card
+            title="Leads pro Monat"
+            description="Die letzten 12 Monate, unabhängig vom gewählten Zeitraum."
+          >
+            <MonthlyChart months={monthly} />
+          </Card>
 
-      {admin && !clientFilter && (
-        <Card title="Nach Kunde" description={periodLabel}>
-          <ClientTable clients={clients} byClient={byClient} period={period} />
-        </Card>
-      )}
-    </div>
+          {admin && !clientFilter && (
+            <Card title="Nach Kunde" description={periodLabel}>
+              <ClientTable clients={clients} byClient={byClient} period={period} />
+            </Card>
+          )}
+        </PendingContent>
+      </PendingRegion>
+    </Page>
   );
 }
 
@@ -104,24 +115,24 @@ function ClientTable({
 }) {
   return (
     <div className="border-line -mx-5 -mb-5 overflow-x-auto border-t sm:-mx-6 sm:-mb-6">
-      <table className="w-full min-w-[720px] text-sm">
-        <thead className="text-muted bg-subtle text-left text-xs">
+      <table className="w-full min-w-[720px] text-sm [&_:is(td,th):first-child]:pl-6 [&_:is(td,th):last-child]:pr-6">
+        <thead className="text-muted text-left text-xs">
           <tr>
-            <th className="px-4 py-2.5 font-medium first:pl-6 last:pr-6">Kunde</th>
-            <th className="px-4 py-2.5 text-right font-medium first:pl-6 last:pr-6">Leads</th>
-            <th className="px-4 py-2.5 text-right font-medium first:pl-6 last:pr-6">Kontaktiert</th>
-            <th className="px-4 py-2.5 text-right font-medium first:pl-6 last:pr-6">Termine</th>
-            <th className="px-4 py-2.5 text-right font-medium first:pl-6 last:pr-6">Aufträge</th>
-            <th className="px-4 py-2.5 text-right font-medium first:pl-6 last:pr-6">Auftragswert</th>
-            <th className="px-4 py-2.5 text-right font-medium first:pl-6 last:pr-6">Erste Reaktion</th>
+            <th className="px-4 py-2.5 font-medium">Kunde</th>
+            <th className="px-4 py-2.5 text-right font-medium">Leads</th>
+            <th className="px-4 py-2.5 text-right font-medium">Kontaktiert</th>
+            <th className="px-4 py-2.5 text-right font-medium">Termine</th>
+            <th className="px-4 py-2.5 text-right font-medium">Aufträge</th>
+            <th className="px-4 py-2.5 text-right font-medium">Auftragswert</th>
+            <th className="px-4 py-2.5 text-right font-medium">Erste Reaktion</th>
           </tr>
         </thead>
         <tbody className="divide-line divide-y">
           {clients.map((c) => {
             const r = byClient.get(c.id) ?? EMPTY_REPORT;
             return (
-              <tr key={c.id} className="hover:bg-subtle">
-                <td className="px-4 py-3.5 first:pl-6 last:pr-6">
+              <tr key={c.id} className="hover:bg-subtle transition-colors">
+                <td className="px-4 py-3">
                   <Link
                     href={`/reports?period=${period}&client=${c.id}`}
                     className="hover:text-accent-text font-medium"
@@ -129,16 +140,12 @@ function ClientTable({
                     {c.name}
                   </Link>
                 </td>
-                <td className="px-4 py-3.5 text-right tabular-nums first:pl-6 last:pr-6">{r.total}</td>
-                <td className="px-4 py-3.5 text-right tabular-nums first:pl-6 last:pr-6">
-                  {formatPercent(r.contacted, r.total)}
-                </td>
-                <td className="px-4 py-3.5 text-right tabular-nums first:pl-6 last:pr-6">{r.appointments}</td>
-                <td className="px-4 py-3.5 text-right tabular-nums first:pl-6 last:pr-6">{r.won}</td>
-                <td className="px-4 py-3.5 text-right tabular-nums first:pl-6 last:pr-6">
-                  {formatCurrency(r.wonValue)}
-                </td>
-                <td className="px-4 py-3.5 text-right tabular-nums first:pl-6 last:pr-6">
+                <td className="px-4 py-3 text-right tabular-nums">{r.total}</td>
+                <td className="px-4 py-3 text-right tabular-nums">{formatPercent(r.contacted, r.total)}</td>
+                <td className="px-4 py-3 text-right tabular-nums">{r.appointments}</td>
+                <td className="px-4 py-3 text-right tabular-nums">{r.won}</td>
+                <td className="px-4 py-3 text-right tabular-nums">{formatCurrency(r.wonValue)}</td>
+                <td className="px-4 py-3 text-right tabular-nums">
                   {formatDuration(r.avgFirstResponseMinutes)}
                 </td>
               </tr>

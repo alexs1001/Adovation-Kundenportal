@@ -17,7 +17,11 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#121214",
+  width: "device-width",
+  initialScale: 1,
+  // Lets the tab bar and sheets reach the screen edge; they add the safe area themselves.
+  viewportFit: "cover",
+  themeColor: "#f3f2f0",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

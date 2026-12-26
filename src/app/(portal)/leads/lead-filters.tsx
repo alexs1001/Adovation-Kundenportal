@@ -1,9 +1,10 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useState } from "react";
+import { SegmentGroup } from "@/components/glider";
 import { Icon } from "@/components/icons";
-import { controlClass, inputClass, segment, segmentGroup } from "@/components/ui";
+import { usePendingNavigation } from "@/components/pending";
+import { inputClass, segment, selectClass } from "@/components/ui";
 import { LEAD_STATUSES, STATUS_LABELS } from "@/lib/leads/constants";
 import { filtersToHref, type FilterValues, type LeadView } from "@/lib/leads/filter-href";
 
@@ -33,68 +34,78 @@ export function LeadFilters({
   /** The board has a column per status, so it goes without the status filter. */
   view?: LeadView;
 }) {
-  const router = useRouter();
-  const [pending, startTransition] = useTransition();
+  const { navigate, pending } = usePendingNavigation();
   const [filters, setFilters] = useState(initial);
   const [q, setQ] = useState(initial.q);
-  const first = useRef(true);
+  /** Search word the URL has or is about to get. */
+  const [applied, setApplied] = useState(initial.q);
+
+  // Back button or a link with other filters: follow the URL, but not while it still catches up.
+  const url = filtersToHref(initial, 1, view);
+  const [seen, setSeen] = useState(url);
+  if (seen !== url && !pending) {
+    setSeen(url);
+    setFilters(initial);
+    if (initial.q !== applied) {
+      setQ(initial.q);
+      setApplied(initial.q);
+    }
+  }
 
   const apply = (next: FilterValues) => {
     setFilters(next);
-    startTransition(() => router.replace(filtersToHref(next, 1, view), { scroll: false }));
+    setApplied(next.q);
+    navigate(filtersToHref(next, 1, view));
   };
 
   // Search applies shortly after typing stops.
   useEffect(() => {
-    if (first.current) {
-      first.current = false;
-      return;
-    }
-    const t = setTimeout(() => apply({ ...filters, q: q.trim() }), 350);
+    if (q.trim() === applied) return;
+    const t = setTimeout(() => apply({ ...filters, q: q.trim() }), 300);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q]);
 
   return (
-    <div className="space-y-3" role="search" data-tour="lead-filters" aria-busy={pending}>
+    <div className="space-y-3" role="search" data-tour="lead-filters">
       {view === "list" && (
-        <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-          <div className={`${segmentGroup} max-w-none`} aria-label="Status">
-            {STATUS_CHIPS.map((c) => (
-              <button
-                key={c.value}
-                type="button"
-                aria-pressed={filters.status === c.value}
-                onClick={() => apply({ ...filters, status: c.value })}
-                className={segment(filters.status === c.value)}
-              >
-                {c.label}
-              </button>
-            ))}
-          </div>
-        </div>
+        <SegmentGroup label="Status">
+          {STATUS_CHIPS.map((c) => (
+            <button
+              key={c.value}
+              type="button"
+              aria-pressed={filters.status === c.value}
+              onClick={() => apply({ ...filters, q: q.trim(), status: c.value })}
+              className={segment(filters.status === c.value)}
+            >
+              {c.label}
+            </button>
+          ))}
+        </SegmentGroup>
       )}
 
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-0 flex-1 basis-64">
+        <div className="relative min-w-0 flex-1 basis-full sm:basis-64">
           <input
             type="search"
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Name, Telefon oder PLZ suchen"
             aria-label="Suche"
-            className={`${inputClass} pl-10`}
+            className={`${inputClass} pl-9.5`}
           />
           <Icon
             name="search"
-            className="text-muted pointer-events-none absolute top-1/2 left-3 size-[18px] -translate-y-1/2"
+            className={`pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 transition-colors ${
+              pending ? "text-accent-text animate-pulse" : "text-muted"
+            }`}
           />
         </div>
         <select
           value={filters.period}
           onChange={(e) => apply({ ...filters, period: e.target.value as FilterValues["period"] })}
           aria-label="Zeitraum"
-          className={`${controlClass} flex-1 sm:flex-none`}
+          className={`${selectClass} flex-1 sm:flex-none`}
         >
           {PERIODS.map((p) => (
             <option key={p.value} value={p.value}>
@@ -108,7 +119,7 @@ export function LeadFilters({
               value={filters.clientId ?? ""}
               onChange={(e) => apply({ ...filters, clientId: e.target.value || null })}
               aria-label="Kunde"
-              className={`${controlClass} min-w-0 flex-1 sm:max-w-56 sm:flex-none`}
+              className={`${selectClass} min-w-0 flex-1 sm:max-w-56 sm:flex-none`}
             >
               <option value="">Alle Kunden</option>
               {clients.map((c) => (
@@ -122,13 +133,12 @@ export function LeadFilters({
                 type="checkbox"
                 checked={filters.showTests}
                 onChange={(e) => apply({ ...filters, showTests: e.target.checked })}
-                className="accent-accent size-4"
+                className="switch"
               />
               Test-Leads zeigen
             </label>
           </>
         )}
-        {pending && <span className="text-muted text-xs">Wird geladen …</span>}
       </div>
     </div>
   );

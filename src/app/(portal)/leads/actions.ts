@@ -55,6 +55,7 @@ export async function setLeadStatus(_prev: ActionState, formData: FormData): Pro
   revalidatePath(`/leads/${leadId}`);
   revalidatePath("/leads");
   revalidatePath("/leads/board");
+  revalidatePath("/dashboard");
   return { ok: true };
 }
 
@@ -75,6 +76,7 @@ export async function addLeadNote(_prev: ActionState, formData: FormData): Promi
   if (error) return { error: "Notiz konnte nicht gespeichert werden." };
 
   revalidatePath(`/leads/${parsed.data.leadId}`);
+  revalidatePath("/dashboard");
   return { ok: true };
 }
 
@@ -87,6 +89,7 @@ export async function toggleTestLead(formData: FormData) {
   await supabase.from("leads").update({ is_test: isTest }).eq("id", leadId);
   revalidatePath(`/leads/${leadId}`);
   revalidatePath("/leads");
+  revalidatePath("/dashboard");
 }
 
 /** Admin only: delete a single lead and its history (Löschkonzept). */
@@ -98,5 +101,6 @@ export async function deleteLead(formData: FormData) {
   const { error } = await supabase.from("leads").delete().eq("id", leadId);
   if (error) redirect(`/leads/${leadId}?delete=failed`);
   revalidatePath("/leads");
+  revalidatePath("/dashboard");
   redirect("/leads");
 }

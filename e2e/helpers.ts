@@ -80,7 +80,7 @@ export async function postLead(request: APIRequestContext, key: string | null, b
   });
 }
 
-/** Opens the account menu in the phone header (password, theme, sign-out). */
+/** Opens the sheet behind the last tab on phones (account, theme, tour, sign-out). */
 export async function openAccountMenu(page: Page) {
-  await page.getByLabel("Konto", { exact: true }).click();
+  await page.getByRole("button", { name: "Mehr", exact: true }).click();
 }

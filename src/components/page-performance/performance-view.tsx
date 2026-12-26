@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { TrendChart } from "@/components/trend-chart";
-import { Card, inputClass, primaryButton, segment, segmentGroup, StatStrip } from "@/components/ui";
+import { SegmentGroup } from "@/components/glider";
+import { FilterLink, PendingContent, PendingRegion } from "@/components/pending";
+import { RangePicker } from "@/components/range-picker";
+import { Card, segment, StatStrip, textLink } from "@/components/ui";
 import {
   breakdown,
   change,
@@ -14,7 +17,7 @@ import {
 } from "@/lib/tracking/performance";
 import { getFunnelSteps, getPerformance, hasPageEvents, type TrackingSite } from "@/lib/tracking/queries";
 import { funnelSteps, segmentFunnels, visitCount } from "@/lib/tracking/steps";
-import { PERF_PERIODS, type PerfRange } from "@/lib/tracking/range";
+import { berlinToday, PERF_PERIODS, type PerfRange } from "@/lib/tracking/range";
 import { BreakdownTable, FunnelChart } from "./charts";
 import { formatChange, formatDay, formatDayLong, formatInt, formatRate } from "./format";
 import { SnippetBox } from "./snippet-box";
@@ -57,7 +60,10 @@ export async function PerformanceView({
         <p className="text-muted text-sm leading-6">
           {admin ? (
             <>
-              Legen Sie unter <Link href={`/admin/clients/${clientId}`}>„Übersicht“ → „Seiten-Tracking“</Link>{" "}
+              Legen Sie unter{" "}
+              <Link href={`/admin/clients/${clientId}`} className={textLink}>
+                „Übersicht“ → „Seiten-Tracking“
+              </Link>{" "}
               eine Seite an. Danach erscheint hier das Snippet zum Einbauen.
             </>
           ) : (
@@ -82,78 +88,32 @@ export async function PerformanceView({
       : { period: range.period };
 
   const controls = (
-    <div className="space-y-3">
-      {sites.length > 1 && (
-        <div className={segmentGroup} aria-label="Seite">
-          <Link
-            href={href(basePath, { ...rangeParams, vergleich: keep.vergleich })}
-            className={segment(siteId === null)}
-          >
-            Alle Seiten
-          </Link>
-          {sites.map((s) => (
-            <Link
-              key={s.id}
-              href={href(basePath, { ...rangeParams, site: s.id, vergleich: keep.vergleich })}
-              className={segment(siteId === s.id)}
-            >
-              {s.label || s.site_id}
-            </Link>
-          ))}
-        </div>
-      )}
-      <div className="flex flex-wrap items-center gap-2">
-        <div className={segmentGroup} aria-label="Zeitraum">
-          {PERF_PERIODS.filter((p) => p.value !== "custom").map((p) => (
-            <Link
-              key={p.value}
-              href={href(basePath, { ...keep, period: p.value })}
-              className={segment(range.period === p.value)}
-            >
-              {p.label}
-            </Link>
-          ))}
-        </div>
-        <details className="relative">
-          <summary
-            className={`${segment(range.period === "custom")} list-none select-none [&::-webkit-details-marker]:hidden`}
-          >
-            Eigener Zeitraum
-          </summary>
-          <form
-            action={basePath}
-            className="border-line bg-surface absolute left-0 z-10 mt-2 flex w-72 flex-col gap-2 rounded-2xl border p-4 shadow-lg"
-          >
-            <input type="hidden" name="period" value="custom" />
-            {siteId && <input type="hidden" name="site" value={siteId} />}
-            {keep.vergleich && <input type="hidden" name="vergleich" value={keep.vergleich} />}
-            <label className="text-sm">
-              Von
-              <input
-                type="date"
-                name="from"
-                required
-                defaultValue={range.firstDay}
-                className={`mt-1 ${inputClass}`}
-              />
-            </label>
-            <label className="text-sm">
-              Bis
-              <input
-                type="date"
-                name="to"
-                required
-                defaultValue={range.lastDay}
-                className={`mt-1 ${inputClass}`}
-              />
-            </label>
-            <button type="submit" className={primaryButton}>
-              Anzeigen
-            </button>
-          </form>
-        </details>
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-3">
+        {sites.length > 1 && (
+          <SegmentGroup label="Seite">
+            {[{ id: null, label: "Alle Seiten", site_id: "" }, ...sites].map((s) => (
+              <FilterLink
+                key={s.id}
+                href={href(basePath, { ...rangeParams, site: s.id, vergleich: keep.vergleich })}
+                aria-current={siteId === s.id ? "true" : undefined}
+                className={segment(siteId === s.id)}
+              >
+                {s.label || s.site_id}
+              </FilterLink>
+            ))}
+          </SegmentGroup>
+        )}
+        <RangePicker
+          base={href(basePath, keep)}
+          period={range.period}
+          presets={PERF_PERIODS.filter((p) => p.value !== "custom")}
+          from={range.firstDay}
+          to={range.lastDay}
+          today={berlinToday()}
+        />
       </div>
-      <p className="text-muted text-sm">{rangeText(range)}</p>
+      <p className="text-muted text-[13px]">{rangeText(range)}</p>
     </div>
   );
 
@@ -226,108 +186,111 @@ export async function PerformanceView({
   const goalLabel = withBooking ? "Buchungen" : "Formulare";
 
   return (
-    <div className="space-y-6">
+    <PendingRegion className="space-y-5">
       {controls}
+      <PendingContent className="space-y-5">
+        <StatStrip
+          stats={tiles.map((k) => ({
+            label: k.label,
+            value: k.kind === "count" ? formatInt(k.current ?? 0) : formatRate(k.current),
+            hint: k.hint,
+            delta: formatChange(change(k)) ?? { text: "kein Vergleich möglich", direction: "flat" },
+          }))}
+        />
 
-      <StatStrip
-        stats={tiles.map((k) => ({
-          label: k.label,
-          value: k.kind === "count" ? formatInt(k.current ?? 0) : formatRate(k.current),
-          hint: k.hint,
-          delta: formatChange(change(k)) ?? { text: "kein Vergleich möglich", direction: "flat" },
-        }))}
-      />
+        <Card
+          title="Funnel"
+          description="Wie viele Besucher welchen Schritt erreicht haben. Jeder Besucher zählt einmal pro Tag."
+        >
+          <FunnelChart stages={funnel(cur, withBooking)} />
+        </Card>
 
-      <Card
-        title="Funnel"
-        description="Wie viele Besucher welchen Schritt erreicht haben. Jeder Besucher zählt einmal pro Tag."
-      >
-        <FunnelChart stages={funnel(cur, withBooking)} />
-      </Card>
+        {steps.length > 0 && (
+          <>
+            <StepFunnel steps={steps} />
+            <SegmentComparison
+              steps={steps}
+              segments={segmentFunnels(stepRows, compareBy)}
+              dimension={compareBy}
+              withVariant={variants}
+              hrefFor={(d) =>
+                href(basePath, { ...rangeParams, site: siteId, vergleich: d === "device" ? null : d })
+              }
+            />
+          </>
+        )}
 
-      {steps.length > 0 && (
-        <>
-          <StepFunnel steps={steps} />
-          <SegmentComparison
-            steps={steps}
-            segments={segmentFunnels(stepRows, compareBy)}
-            dimension={compareBy}
-            withVariant={variants}
-            hrefFor={(d) =>
-              href(basePath, { ...rangeParams, site: siteId, vergleich: d === "device" ? null : d })
-            }
-          />
-        </>
-      )}
-
-      {range.days.length > 1 && (
-        <Card title="Verlauf" description="Pro Tag im gewählten Zeitraum.">
-          <div className="grid grid-cols-1 gap-x-10 gap-y-8 lg:grid-cols-2">
-            <section className="space-y-5">
-              <h3 className="text-sm font-medium">Besucher</h3>
-              <TrendChart
-                points={points.map((p) => ({ label: formatDay(p.day), value: p.visits }))}
-                unit="Besucher"
-              />
-            </section>
-            <section className="space-y-5">
-              <h3 className="text-sm font-medium">
-                {withBooking ? "Gebuchte Termine" : "Abgeschickte Formulare"}
-              </h3>
-              <TrendChart
-                points={points.map((p) => ({
-                  label: formatDay(p.day),
-                  value: withBooking ? p.bookings : p.formSubmits,
-                }))}
-                unit={goalLabel}
-              />
-            </section>
-            <details className="text-sm lg:col-span-2">
-              <summary className="text-muted cursor-pointer select-none">Zahlen als Tabelle</summary>
-              <table className="mt-2 w-full max-w-md text-sm">
-                <thead className="text-muted text-left text-xs">
-                  <tr>
-                    <th className="py-1 font-medium">Tag</th>
-                    <th className="py-1 text-right font-medium">Besucher</th>
-                    <th className="py-1 text-right font-medium">Formulare</th>
-                    {withBooking && <th className="py-1 text-right font-medium">Buchungen</th>}
-                  </tr>
-                </thead>
-                <tbody>
-                  {[...points].reverse().map((p) => (
-                    <tr key={p.day} className="border-line border-t">
-                      <td className="py-1">{formatDayLong(p.day)}</td>
-                      <td className="py-1 text-right tabular-nums">{formatInt(p.visits)}</td>
-                      <td className="py-1 text-right tabular-nums">{formatInt(p.formSubmits)}</td>
-                      {withBooking && (
-                        <td className="py-1 text-right tabular-nums">{formatInt(p.bookings)}</td>
-                      )}
+        {range.days.length > 1 && (
+          <Card title="Verlauf" description="Pro Tag im gewählten Zeitraum.">
+            <div className="grid grid-cols-1 gap-x-10 gap-y-8 lg:grid-cols-2">
+              <section className="space-y-5">
+                <h3 className="text-sm font-medium">Besucher</h3>
+                <TrendChart
+                  points={points.map((p) => ({ label: formatDay(p.day), value: p.visits }))}
+                  unit="Besucher"
+                />
+              </section>
+              <section className="space-y-5">
+                <h3 className="text-sm font-medium">
+                  {withBooking ? "Gebuchte Termine" : "Abgeschickte Formulare"}
+                </h3>
+                <TrendChart
+                  points={points.map((p) => ({
+                    label: formatDay(p.day),
+                    value: withBooking ? p.bookings : p.formSubmits,
+                  }))}
+                  unit={goalLabel}
+                />
+              </section>
+              <details className="text-sm lg:col-span-2">
+                <summary className="text-muted hover:text-ink w-fit text-xs transition-colors select-none">
+                  Zahlen als Tabelle
+                </summary>
+                <table className="mt-2 w-full max-w-md text-sm">
+                  <thead className="text-muted text-left text-xs">
+                    <tr>
+                      <th className="py-1 font-medium">Tag</th>
+                      <th className="py-1 text-right font-medium">Besucher</th>
+                      <th className="py-1 text-right font-medium">Formulare</th>
+                      {withBooking && <th className="py-1 text-right font-medium">Buchungen</th>}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </details>
+                  </thead>
+                  <tbody>
+                    {[...points].reverse().map((p) => (
+                      <tr key={p.day} className="border-line border-t">
+                        <td className="py-1">{formatDayLong(p.day)}</td>
+                        <td className="py-1 text-right tabular-nums">{formatInt(p.visits)}</td>
+                        <td className="py-1 text-right tabular-nums">{formatInt(p.formSubmits)}</td>
+                        {withBooking && (
+                          <td className="py-1 text-right tabular-nums">{formatInt(p.bookings)}</td>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </details>
+            </div>
+          </Card>
+        )}
+
+        <Card
+          title="Aufschlüsselung"
+          description={`Conversion = ${goalLabel} je Besucher. Quelle ist utm_source oder, falls keine angegeben ist, die verweisende Seite.`}
+        >
+          <div className="space-y-5">
+            <BreakdownTable title="Quelle" rows={breakdown(rows, "source")} withBooking={withBooking} />
+            <BreakdownTable title="Gerät" rows={breakdown(rows, "device")} withBooking={withBooking} />
+            {variants && (
+              <BreakdownTable
+                title="A/B-Variante (utm_content)"
+                rows={breakdown(rows, "variant")}
+                withBooking={withBooking}
+              />
+            )}
           </div>
         </Card>
-      )}
-
-      <Card
-        title="Aufschlüsselung"
-        description={`Conversion = ${goalLabel} je Besucher. Quelle ist utm_source oder, falls keine angegeben ist, die verweisende Seite.`}
-      >
-        <div className="space-y-5">
-          <BreakdownTable title="Quelle" rows={breakdown(rows, "source")} withBooking={withBooking} />
-          <BreakdownTable title="Gerät" rows={breakdown(rows, "device")} withBooking={withBooking} />
-          {variants && (
-            <BreakdownTable
-              title="A/B-Variante (utm_content)"
-              rows={breakdown(rows, "variant")}
-              withBooking={withBooking}
-            />
-          )}
-        </div>
-      </Card>
-    </div>
+      </PendingContent>
+    </PendingRegion>
   );
 }
 

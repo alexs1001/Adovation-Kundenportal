@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Icon } from "@/components/icons";
 import { HeroFigures, PipelineHero } from "@/components/pipeline-hero";
-import { Avatar, Card, EmptyState, PageHeader, primaryButton, surface } from "@/components/ui";
+import { Avatar, Card, EmptyState, Page, PageHeader, primaryButton, surface } from "@/components/ui";
 import { listPortalUsers } from "@/lib/admin-queries";
 import { requireAdmin } from "@/lib/auth";
 import { formatCurrency, formatPercent } from "@/lib/format";
@@ -37,7 +37,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
   const mail = mailConfigOrNull();
 
   return (
-    <div className="space-y-6">
+    <Page>
       <PageHeader
         title="Kunden"
         subtitle="Alle Kunden mit ihren Leads und Aufträgen auf einen Blick."
@@ -184,14 +184,14 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
               <TestMailForm email={session.email} />
             </div>
           ) : (
-            <p className="bg-warn-soft text-warn rounded-2xl px-4 py-3 text-sm">
+            <p className="bg-warn-soft text-warn rounded-xl px-4 py-3 text-sm">
               Noch nicht eingerichtet: Neue Leads werden gespeichert, aber niemand bekommt eine E-Mail. Es
               fehlen die Einstellungen <code>RESEND_API_KEY</code> und <code>ADMIN_BCC_EMAIL</code> in Vercel.
             </p>
           )}
         </Card>
       </div>
-    </div>
+    </Page>
   );
 }
 

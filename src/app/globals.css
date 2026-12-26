@@ -1,66 +1,142 @@
 @import "tailwindcss";
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+/* Sidebar reduced to its icons; set on <html> before the first paint (lib/theme.ts). */
+@custom-variant rail (&:where([data-sidebar="rail"], [data-sidebar="rail"] *));
 
 /*
  * Design tokens. Components only use these names, never raw palette colors, so
  * both themes and a future rebrand need changes in this file only.
- * The sidebar and the hero panel ("panel-*") stay dark in both themes.
+ *
+ * Layers from back to front: canvas (navigation), background (the page sheet),
+ * surface (cards, tables, controls), pop (menus, dialogs). Neutrals are a warm gray.
+ * Magenta is a signal, not decoration: something is waiting, selected, or the data
+ * series in question. The main action of a page is ink, so the signal stays rare.
  */
 :root {
   color-scheme: light;
-  --background: #f3f3f5;
+  --canvas: #f3f2f0;
+  --background: #fcfcfb;
   --surface: #ffffff;
-  --subtle: #f6f6f8;
-  --line: #e5e5ea;
-  --line-strong: #cfcfd6;
-  --ink: #18181b;
-  --muted: #65656d;
+  --subtle: #f6f5f3;
+  --line: #e9e7e4;
+  --line-strong: #d6d3cf;
+  --ink: #1c1b19;
+  --muted: #67645f;
   --accent: #e6007e;
   --accent-strong: #c4006b;
   --accent-text: #c4006b;
   --accent-soft: #fdebf4;
   --ok: #0a7a4b;
-  --ok-soft: #e5f5ed;
-  --warn: #8f5400;
-  --warn-soft: #fdf1dc;
-  --bad: #c22525;
-  --bad-soft: #fdecec;
-  --info: #1f5fbf;
-  --info-soft: #e8f0fc;
-  --panel: #121214;
-  --panel-raised: #1e1e22;
-  --panel-line: #2c2c32;
-  --panel-muted: #a3a3ad;
-  --shadow-card: 0 1px 2px rgb(24 24 27 / 0.04), 0 8px 24px -16px rgb(24 24 27 / 0.12);
+  --ok-soft: #e6f4ec;
+  --warn: #8a5200;
+  --warn-soft: #fbf0dc;
+  --bad: #c02626;
+  --bad-soft: #fcebea;
+  --info: #2a5db0;
+  --info-soft: #e9f0fa;
+  --action: #1c1b19;
+  --action-strong: #383632;
+  --on-action: #ffffff;
+  --compare: #a8a49e;
+  --panel: #1c1b19;
+  --panel-raised: #2b2926;
+  --panel-line: #3a3834;
+  --panel-muted: #b0aca5;
+  --hover: rgb(28 27 25 / 0.045);
+  --press: rgb(28 27 25 / 0.08);
+  --shadow-card: 0 1px 2px rgb(28 27 25 / 0.03), 0 4px 12px -8px rgb(28 27 25 / 0.06);
+  --shadow-control: 0 1px 1px rgb(28 27 25 / 0.04), 0 1px 3px rgb(28 27 25 / 0.04);
+  --shadow-pop:
+    0 0 0 1px rgb(28 27 25 / 0.07), 0 2px 6px rgb(28 27 25 / 0.05), 0 12px 24px -8px rgb(28 27 25 / 0.14),
+    0 32px 56px -24px rgb(28 27 25 / 0.18);
+  --scrim: rgb(28 27 25 / 0.32);
+  --shimmer: rgb(255 255 255 / 0.75);
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --background: #0c0c0e;
-  --surface: #151518;
-  --subtle: #1d1d21;
-  --line: #28282e;
-  --line-strong: #3d3d45;
-  --ink: #f4f4f6;
-  --muted: #a0a0aa;
+  --canvas: #0e0d0c;
+  --background: #151413;
+  --surface: #1b1a18;
+  --subtle: #232120;
+  --line: #2b2927;
+  --line-strong: #423f3b;
+  --ink: #f4f2ef;
+  --muted: #a5a19a;
   --accent-strong: #ff1f97;
   --accent-text: #ff70b8;
-  --accent-soft: #34101f;
+  --accent-soft: #37121f;
   --ok: #4fd097;
-  --ok-soft: #10291e;
+  --ok-soft: #12291e;
   --warn: #f0b355;
-  --warn-soft: #2d2110;
-  --bad: #ff7b7b;
-  --bad-soft: #321517;
-  --info: #7db0ff;
-  --info-soft: #142238;
-  --panel: #151518;
-  --panel-raised: #212126;
-  --shadow-card: none;
+  --warn-soft: #2e2211;
+  --bad: #ff7f7a;
+  --bad-soft: #351717;
+  --info: #86b3fb;
+  --info-soft: #172438;
+  --action: #f4f2ef;
+  --action-strong: #ffffff;
+  --on-action: #1c1b19;
+  --compare: #75716a;
+  --panel: #2b2926;
+  --panel-raised: #393632;
+  --panel-line: #4a4742;
+  --hover: rgb(255 255 255 / 0.05);
+  --press: rgb(255 255 255 / 0.09);
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.2);
+  --shadow-control: 0 1px 2px rgb(0 0 0 / 0.25);
+  --shadow-pop:
+    0 0 0 1px rgb(255 255 255 / 0.09), 0 12px 28px -8px rgb(0 0 0 / 0.6), 0 32px 56px -20px rgb(0 0 0 / 0.6);
+  --scrim: rgb(0 0 0 / 0.55);
+  --shimmer: rgb(255 255 255 / 0.06);
+}
+
+/*
+ * Motion tokens. "out" for things that appear or follow the pointer, "spring"
+ * (stiffness 420, damping 34) for things that move from one place to another.
+ */
+:root {
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.5, 0, 0.9, 0.4);
+  --ease-spring: linear(
+    0,
+    0.073,
+    0.229,
+    0.407,
+    0.571,
+    0.707,
+    0.812,
+    0.888,
+    0.94,
+    0.973,
+    0.993,
+    1.003,
+    1.008,
+    1.009,
+    1.009,
+    1.007,
+    1.006,
+    1.004,
+    1.003,
+    1.002,
+    1
+  );
+  --t-micro: 140ms;
+  --t-menu: 190ms;
+  --t-page: 240ms;
+  --t-modal: 280ms;
+  --t-move: 380ms;
+  --t-entrance: 440ms;
+
+  --sidebar: 15.5rem;
+}
+[data-sidebar="rail"] {
+  --sidebar: 4rem;
 }
 
 @theme inline {
+  --color-canvas: var(--canvas);
   --color-background: var(--background);
   --color-surface: var(--surface);
   --color-subtle: var(--subtle);
@@ -80,14 +156,37 @@
   --color-bad-soft: var(--bad-soft);
   --color-info: var(--info);
   --color-info-soft: var(--info-soft);
+  --color-action: var(--action);
+  --color-action-strong: var(--action-strong);
+  --color-on-action: var(--on-action);
+  --color-compare: var(--compare);
   --color-panel: var(--panel);
   --color-panel-raised: var(--panel-raised);
   --color-panel-line: var(--panel-line);
   --color-panel-muted: var(--panel-muted);
+  --color-hover: var(--hover);
+  --color-press: var(--press);
+  --color-scrim: var(--scrim);
   --shadow-card: var(--shadow-card);
+  --shadow-control: var(--shadow-control);
+  --shadow-pop: var(--shadow-pop);
   --font-sans: var(--font-geist-sans), system-ui, -apple-system, "Segoe UI", sans-serif;
-  --animate-grow-x: grow-x 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
-  --animate-grow-y: grow-y 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 10px;
+  --radius-2xl: 12px;
+  --radius-3xl: 16px;
+  --default-transition-duration: 150ms;
+  --default-transition-timing-function: var(--ease-out);
+  --ease-out: var(--ease-out);
+  --ease-spring: var(--ease-spring);
+  --animate-grow-x: grow-x 0.7s var(--ease-out) both;
+  --animate-grow-y: grow-y 0.6s var(--ease-out) both;
+  --animate-rise: rise var(--t-entrance) var(--ease-out) both;
+  --animate-digit: digit 0.5s var(--ease-out) both;
+  --animate-fade: fade var(--t-page) var(--ease-out) both;
+  --animate-reveal: reveal 0.9s var(--ease-out) both;
+  --animate-pop: pop 0.32s var(--ease-spring) both;
 
   @keyframes grow-x {
     from {
@@ -99,12 +198,47 @@
       transform: scaleY(0);
     }
   }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+  @keyframes digit {
+    from {
+      opacity: 0;
+      transform: translateY(45%);
+    }
+  }
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes reveal {
+    from {
+      clip-path: inset(-20px 100% -20px -20px);
+    }
+    to {
+      clip-path: inset(-20px -20px -20px -20px);
+    }
+  }
+  @keyframes pop {
+    from {
+      transform: scale(0.6);
+    }
+  }
+}
+
+html {
+  interpolate-size: allow-keywords;
 }
 
 body {
   background: var(--background);
   color: var(--ink);
   font-family: var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
 }
 
 ::selection {
@@ -112,21 +246,341 @@ body {
   color: #fff;
 }
 
-:where(a, button, summary, [tabindex]):focus-visible {
+:where(a, button, summary, select, [tabindex]):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
+:where(button, summary, select, label:has(input[type="checkbox"])):not(:disabled) {
+  cursor: pointer;
+}
+
 ::placeholder {
   color: var(--muted);
-  opacity: 0.8;
+  opacity: 0.85;
+}
+
+/* ---------------------------------------------------------------- Controls */
+
+/* Checkbox drawn as a switch; stays a native checkbox for forms and screen readers. */
+.switch {
+  appearance: none;
+  position: relative;
+  flex-shrink: 0;
+  width: 2.125rem;
+  height: 1.25rem;
+  border-radius: 999px;
+  background: var(--line-strong);
+  transition: background-color var(--t-micro) var(--ease-out);
+}
+.switch::before {
+  content: "";
+  position: absolute;
+  inset-block: 2px;
+  left: 2px;
+  width: 1rem;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+  transition:
+    transform var(--t-move) var(--ease-spring),
+    width var(--t-micro) var(--ease-out);
+}
+.switch:checked {
+  background: var(--accent);
+}
+.switch:checked::before {
+  transform: translateX(0.875rem);
+}
+.switch:not(:disabled):active::before {
+  width: 1.1875rem;
+}
+.switch:checked:not(:disabled):active::before {
+  transform: translateX(0.6875rem);
+}
+.switch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.switch:disabled {
+  opacity: 0.55;
+}
+@media (forced-colors: active) {
+  .switch {
+    appearance: auto;
+  }
+}
+
+/* Selects: own chevron everywhere, own menu where the browser lets us style it. */
+.select {
+  appearance: none;
+  padding-right: 2.25rem;
+  text-overflow: ellipsis;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23898580' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 8 4 4 4-4'/%3E%3C/svg%3E");
+  background-position: right 0.625rem center;
+  background-size: 1.125rem;
+  background-repeat: no-repeat;
+}
+@supports (appearance: base-select) {
+  @media (hover: hover) {
+    .select,
+    .select::picker(select) {
+      appearance: base-select;
+    }
+    .select::picker-icon {
+      display: none;
+    }
+    .select::picker(select) {
+      margin-block: 6px;
+      padding: 4px;
+      border: 0;
+      border-radius: 10px;
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: var(--shadow-pop);
+      opacity: 0;
+      transform: translateY(-4px) scale(0.98);
+      transform-origin: top;
+      transition:
+        opacity var(--t-micro) var(--ease-out),
+        transform var(--t-menu) var(--ease-out),
+        overlay var(--t-menu) allow-discrete,
+        display var(--t-menu) allow-discrete;
+    }
+    .select:open::picker(select) {
+      opacity: 1;
+      transform: none;
+    }
+    @starting-style {
+      .select:open::picker(select) {
+        opacity: 0;
+        transform: translateY(-4px) scale(0.98);
+      }
+    }
+    .select option {
+      min-height: 2.125rem;
+      padding: 0.375rem 0.625rem;
+      border-radius: 6px;
+      font-size: 0.875rem;
+      transition: background-color var(--t-micro);
+    }
+    .select option:is(:hover, :focus-visible) {
+      background: var(--hover);
+      outline: none;
+    }
+    .select option:checked {
+      font-weight: 500;
+    }
+    .select option::checkmark {
+      order: 1;
+      margin-left: auto;
+      color: var(--accent-text);
+      content: "✓";
+    }
+  }
+}
+
+/* Own chevron instead of the browser's triangle. */
+summary {
+  list-style: none;
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+summary::before {
+  content: "";
+  display: inline-block;
+  width: 0.375rem;
+  height: 0.375rem;
+  margin: 0 0.5rem 0.1em 0.125rem;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  vertical-align: middle;
+  transform: rotate(-45deg);
+  transition: transform var(--t-menu) var(--ease-out);
+}
+details[open] > summary::before {
+  transform: translateY(-1px) rotate(45deg);
+}
+
+/* Disclosures open and close with their content instead of jumping. */
+details::details-content {
+  block-size: 0;
+  opacity: 0;
+  overflow: clip;
+  overflow-clip-margin: 6px; /* room for focus rings */
+  transition:
+    block-size var(--t-modal) var(--ease-out),
+    opacity var(--t-menu) var(--ease-out),
+    content-visibility var(--t-modal) allow-discrete;
+}
+details[open]::details-content {
+  block-size: auto;
+  opacity: 1;
+}
+
+/* ---------------------------------------------------------------- Overlays */
+
+/*
+ * Dialogs (components/modal.tsx) and popovers (components/popover.tsx) live in the
+ * browser's top layer. They enter and leave with the same motion; on phones they
+ * are sheets that come up from the bottom edge, within reach of the thumb.
+ */
+.modal,
+.popover {
+  opacity: 0;
+  transition:
+    opacity var(--t-micro) var(--ease-out),
+    transform var(--t-modal) var(--ease-spring),
+    overlay var(--t-modal) allow-discrete,
+    display var(--t-modal) allow-discrete;
+}
+.modal::backdrop,
+.popover::backdrop {
+  background: transparent;
+  transition:
+    background-color var(--t-modal) var(--ease-out),
+    backdrop-filter var(--t-modal) var(--ease-out),
+    overlay var(--t-modal) allow-discrete,
+    display var(--t-modal) allow-discrete;
+}
+.modal {
+  transform: translateY(8px) scale(0.97);
+}
+.popover {
+  transform: translateY(-4px) scale(0.98);
+  transform-origin: var(--origin, top left);
+  transition-duration: var(--t-micro), var(--t-menu), var(--t-menu), var(--t-menu);
+}
+.modal[open],
+.popover:popover-open {
+  opacity: 1;
+  transform: none;
+}
+.modal[open]::backdrop {
+  background: var(--scrim);
+  backdrop-filter: blur(3px);
+}
+@starting-style {
+  .modal[open] {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+  .popover:popover-open {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  .modal[open]::backdrop,
+  .popover:popover-open::backdrop {
+    background: transparent;
+    backdrop-filter: none;
+  }
+}
+@media (width < 40rem) {
+  .popover:popover-open::backdrop {
+    background: var(--scrim);
+    backdrop-filter: blur(3px);
+  }
+  .sheet {
+    opacity: 1;
+    transform: translateY(100%);
+    transition-timing-function: var(--ease-out);
+    transition-duration: var(--t-modal);
+  }
+  .sheet:is([open], :popover-open) {
+    transform: translateY(var(--drag, 0));
+  }
+  .sheet[data-dragging] {
+    transition: none;
+  }
+  @starting-style {
+    .sheet:is([open], :popover-open) {
+      opacity: 1;
+      transform: translateY(100%);
+    }
+  }
+}
+html:has(.modal[open]) {
+  overflow: hidden;
+  padding-right: var(--scrollbar, 0);
+}
+
+/* ----------------------------------------------------------------- Loading */
+
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--press);
+}
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, var(--shimmer), transparent);
+  transform: translateX(-100%);
+  animation: shimmer 1.6s ease-in-out infinite;
+}
+@keyframes shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* -------------------------------------------------------- Page transitions */
+
+/* Clicks during a transition reach the new page. */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-old(.page-out) {
+  animation: fade 90ms ease-out reverse both;
+}
+::view-transition-new(.page-in) {
+  animation:
+    fade var(--t-page) var(--ease-out) both,
+    page-in var(--t-page) var(--ease-out) both;
+}
+@keyframes page-in {
+  from {
+    transform: translateY(6px);
+  }
+}
+/* Key figures rise into place once per visit, see animated-value.tsx. */
+[data-entered] .animate-digit {
+  animation: none;
+}
+/* Bars that float above the page stay put and on top of the moving content. */
+::view-transition-group(app-topbar),
+::view-transition-group(app-tabbar) {
+  animation: none;
+  z-index: 10;
+}
+::view-transition-old(app-topbar),
+::view-transition-old(app-tabbar) {
+  display: none;
+}
+::view-transition-new(app-topbar),
+::view-transition-new(app-tabbar) {
+  animation: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,
-  ::after {
+  ::after,
+  ::backdrop,
+  ::details-content {
     animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
   }
 }

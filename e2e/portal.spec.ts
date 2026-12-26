@@ -45,6 +45,7 @@ test("lead API: rejects bad keys, validates, accepts and deduplicates", async ({
 
 test("redirects logged-out visitors to the login page", async ({ page }) => {
   for (const path of [
+    "/dashboard",
     "/leads",
     "/admin",
     "/admin/clients/new",
@@ -78,8 +79,30 @@ test("pages send security headers", async ({ request }) => {
 
 test("client A sees and works on own leads only", async ({ page }) => {
   await login(page, SEED.clientA);
-  await expect(page).toHaveURL(/\/leads$/);
-  await expect(page.getByRole("heading", { name: "Leads" })).toBeVisible();
+  // The dashboard is the start page and only knows own leads.
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Thomas");
+  const attention = page.locator("section", { has: page.getByRole("heading", { name: "Handlungsbedarf" }) });
+  await expect(attention.getByRole("link", { name: leadName, exact: true })).toBeVisible();
+  await expect(page.getByText("Sabine Dach")).toHaveCount(0);
+
+  // Changing the period keeps the page and updates the address.
+  await page.getByRole("button", { name: /^Zeitraum:/ }).click();
+  await page.getByRole("button", { name: "Letzte 7 Tage" }).click();
+  await expect(page).toHaveURL(/\/dashboard\?.*7/);
+
+  // Global search finds own leads only.
+  await page.keyboard.press("Control+k");
+  const search = page.getByRole("combobox", { name: /Leads, Seiten und Aktionen/ });
+  await search.fill("Sabine");
+  await expect(page.getByText(/Nichts gefunden/)).toBeVisible();
+  await search.fill(leadName);
+  await expect(page.getByRole("option", { name: new RegExp(leadName) })).toBeVisible();
+  await search.press("Enter");
+  await expect(page).toHaveURL(/\/leads\/[0-9a-f-]{36}$/);
+
+  await page.goto("/leads");
+  await expect(page.getByRole("heading", { name: "Leads", exact: true })).toBeVisible();
 
   // Own new lead is listed, client B's lead and test leads are not.
   await expect(page.getByText(leadName)).toBeVisible();
@@ -131,6 +154,7 @@ test("client A sees and works on own leads only", async ({ page }) => {
 
   const phone = page.viewportSize()!;
   await page.setViewportSize({ width: 1440, height: 900 });
+  await card("Max Muster").hover(); // waits until the wide layout has settled
   const from = (await card("Max Muster").boundingBox())!;
   const to = (await column("Auftrag").boundingBox())!;
   await page.mouse.move(from.x + 20, from.y + 8);
@@ -154,7 +178,7 @@ test("client A sees and works on own leads only", async ({ page }) => {
   // Admin pages are not reachable.
   for (const path of ["/admin", "/admin/clients/new", `/admin/clients/${SEED.clientBId}`]) {
     await page.goto(path);
-    await expect(page).toHaveURL(/\/leads$/);
+    await expect(page).toHaveURL(/\/dashboard$/);
   }
 });
 
