@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { attentionReason } from "./attention";
 import { dashboardMetrics, firstResponses, type DashboardRows } from "./metrics";
 import { parseDashboardRange } from "./range";
-import { weekSummary } from "./summary";
+import { waitingText, weekSummary } from "./summary";
+import { comparisonText, mainMetrics } from "./view";
 
 const NOW = new Date("2026-12-26T10:30:00Z"); // 11:30 in Berlin
 
@@ -169,4 +170,42 @@ describe("weekSummary", () => {
     [0, 0, "In den letzten 7 Tagen ist keine neue Anfrage eingegangen."],
     [0, 1, "In den letzten 7 Tagen ist keine neue Anfrage eingegangen, in den 7 Tagen davor war es eine."],
   ])("%i after %i", (week, before, text) => expect(weekSummary(week, before)).toBe(text));
+});
+
+describe("waitingText", () => {
+  it.each([
+    [2, 1, "2 neue Leads warten auf Ihren Anruf."],
+    [1, 0, "Ein neuer Lead wartet auf Ihren Anruf."],
+    [0, 1, "Keine neuen Leads. Bei einem Lead lohnt es sich nachzuhaken."],
+    [0, 0, "Gerade wartet niemand auf Ihren Anruf."],
+  ])("%i new, %i without news", (newCount, staleCount, text) =>
+    expect(waitingText({ newCount, staleCount })).toBe(text),
+  );
+});
+
+describe("the three main figures", () => {
+  const rows: DashboardRows = {
+    leads: [
+      { createdAt: "2026-12-26T08:00:00Z", status: "new" },
+      { createdAt: "2026-12-25T08:00:00Z", status: "new" },
+    ],
+    orders: [{ closedAt: "2026-12-25T09:00:00Z", value: 1200 }],
+    responses: [],
+    visits: null,
+  };
+  const range = parseDashboardRange({ period: "heute" }, NOW);
+  const main = mainMetrics(dashboardMetrics(rows, range, NOW));
+
+  it("are leads, orders and their value", () => {
+    expect(main.map((m) => m.key)).toEqual(["leads", "orders", "value"]);
+  });
+
+  it("are compared in words", () => {
+    expect(main.map((m) => comparisonText(m, "heute").replace(/\u00a0/g, " "))).toEqual([
+      "genauso viel wie gestern um diese Zeit",
+      "1 weniger als gestern um diese Zeit",
+      "1.200 € weniger als gestern um diese Zeit",
+    ]);
+    expect(comparisonText({ ...main[0]!, current: 9 }, "30")).toBe("8 mehr als in den 30 Tagen davor");
+  });
 });

@@ -245,7 +245,7 @@ Stil: ruhige, hochwertige Software (seit 2026-12-26, Abschnitt 13 „Kundenporta
 
 ### Kunden-Ansicht
 
-- **Dashboard** (`/dashboard`, Startseite nach dem Login für Kunden; Admins starten auf `/admin`): Begrüßung, Kennzahlen mit Vergleich, Verlauf, Handlungsbedarf, neueste Leads, letzte Aktivität.
+- **Dashboard** (`/dashboard`, Startseite nach dem Login für Kunden; Admins starten auf `/admin`): wer wartet, drei Zahlen, neueste Leads bzw. letzte Aktivität; alles Weitere aufklappbar (Abschnitt 13 „Ruhigeres Dashboard“).
 - **Login:** E-Mail und Passwort oder E-Mail-Magic-Link. Beim ersten Login per Link wird angeboten, ein Passwort festzulegen (überspringbar). Der Link bleibt der Weg bei vergessenem Passwort. Passwort unter „Mein Zugang“ änderbar.
 - **Lead-Liste:** neueste zuerst, Filter nach Status und Zeitraum, Suche nach Name/Telefon/PLZ. Neue Leads deutlich markiert.
 - **Lead-Detail:** alle Angaben, Telefonnummer und E-Mail als Tipp-Links (`tel:`, `mailto:`), Statuswechsel mit einem Tipp, Notizen, Verlauf. Bei Status „Auftrag" Auftragswert eintragen.
@@ -619,7 +619,7 @@ src/lib/next-path.ts                 Ziel nach dem Login (`?next=`), nur eigene 
 
 **Entscheidungen**
 
-- Dashboard zeigt nur echte Daten des Nutzers: neue Leads, Conversion-Rate (nur mit Kampagnen oder Website, sonst Kontaktquote), erste Reaktion (kürzer ist besser), Aufträge, Auftragswert. Werbekosten, Klicks und ROAS fehlen bewusst, weil es keine Anbindung an Google Ads gibt.
+- Dashboard zeigt nur echte Daten des Nutzers: neue Leads, Anfragequote (nur mit Kampagnen oder Website, sonst Kontaktquote), erste Reaktion (kürzer ist besser), Aufträge, Auftragswert. Werbekosten, Klicks und ROAS fehlen bewusst, weil es keine Anbindung an Google Ads gibt.
 - Handlungsbedarf (`src/lib/dashboard/attention.ts`): neue und überfällige Leads zuerst, dann Leads ohne Bewegung, dann Aufträge ohne Auftragswert. Eine spätere Wiedervorlage (PR 16) gehört hier hinein.
 - `/` geht für Kunden auf `/dashboard`, für Admins auf `/admin` (`homeHref()`); „kein Zugriff“-Weiterleitungen gehen auf `/dashboard`. Direkte Links überleben den Login: `?next=` bzw. beim Magic Link ein httpOnly-Cookie, beides durch `safeNextPath()` geprüft.
 - Der Name in der Begrüßung steht in `user_metadata.display_name` („Mein Zugang“), sonst `profiles.full_name`. Er steuert keine Rechte.
@@ -686,3 +686,11 @@ Cursor bilden das Logo und bauen dann die echte Startseite zusammen (`/dashboard
 - Was mitspielt, trägt `data-intro="paint|wipe|drag"` (Listenpunkte darin erscheinen einzeln), das Logo `data-intro-logo`. `PageHeader`, `Card` und `PipelineHero` haben es schon; neue Teile der Startseiten brauchen es, sonst stehen sie von Anfang an da.
 - Was sich von selbst über die Seite legt (Rundgang, Nachrichten), wartet mit `useOpening()` auf das Ende.
 - E2E: `skipOpening()` in `e2e/helpers.ts` schaltet sie ab, `login()` macht das schon.
+
+### Ruhigeres Dashboard (2026-12-26)
+
+Alex: Bauunternehmer sind meist nicht technisch, es standen zu viele Zahlen da. Keine Funktion entfernt, keine Migration.
+
+- Reihenfolge: Begrüßung mit einem Satz, wer wartet (`waitingText`), Handlungsbedarf mit beschrifteten Knöpfen, „Ihre Zahlen“ mit genau drei Zahlen (`mainMetrics`: Leads, Aufträge, Auftragswert) und Vergleich in Worten statt Prozent (`comparisonText`), dann eine Karte mit „Neueste Leads | Letzte Aktivität“ (`recent-tabs.tsx`).
+- Prozentwerte, Trends, Anfragequote, erste Reaktion, Diagramm, Wochensatz und Schnellzugriff stehen in „Alle Zahlen und Verlauf“, anfangs zugeklappt. Neue Kennzahlen gehören dorthin, nicht nach oben.
+- Lead-Liste am Handy: PLZ und Eingang in einer Zeile, die Herkunft steht am Computer und im Lead. Kampagnen zeigen Anfragen, Aufträge und Auftragswert groß, Besucher und Quote als Zeile darunter. Die Auswertung rundet oben auf ganze Euro.

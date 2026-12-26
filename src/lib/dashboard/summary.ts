@@ -1,4 +1,17 @@
-/** The one sentence below the greeting. */
+/** The line below the greeting: who is waiting, not how the figures are. */
+export function waitingText({ newCount, staleCount }: { newCount: number; staleCount: number }): string {
+  if (newCount > 0)
+    return newCount === 1
+      ? "Ein neuer Lead wartet auf Ihren Anruf."
+      : `${newCount} neue Leads warten auf Ihren Anruf.`;
+  if (staleCount > 0)
+    return staleCount === 1
+      ? "Keine neuen Leads. Bei einem Lead lohnt es sich nachzuhaken."
+      : `Keine neuen Leads. Bei ${staleCount} Leads lohnt es sich nachzuhaken.`;
+  return "Gerade wartet niemand auf Ihren Anruf.";
+}
+
+/** The last week in one sentence, above all figures. */
 export function weekSummary(week: number, weekBefore: number): string {
   if (week === 0) {
     return weekBefore === 0

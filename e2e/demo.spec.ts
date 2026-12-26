@@ -124,6 +124,26 @@ test("shows filled pages everywhere, but saves nothing", async ({ page }) => {
   await expect(page.getByText("Darf nicht gespeichert werden")).toHaveCount(0);
 });
 
+test("the dashboard starts calm and keeps everything one tap away", async ({ page }) => {
+  await openDemo(page);
+  await lookAround(page);
+  const main = page.getByRole("main");
+  await expect(main.getByText("Erste Reaktion")).toBeHidden();
+  await main.getByText("Alle Zahlen und Verlauf").click();
+  await expect(main.getByText("Erste Reaktion")).toBeVisible();
+  await expect(main.getByRole("region", { name: "Verlauf" })).toBeVisible();
+  await expect(main.getByRole("link", { name: "Leads als CSV" })).toBeVisible();
+
+  await main.getByRole("button", { name: "Letzte Aktivität" }).click();
+  await expect(main.getByText("ist als neuer Lead eingegangen").first()).toBeVisible();
+
+  // Another period keeps the figures open.
+  await main.getByRole("button", { name: /^Zeitraum:/ }).click();
+  await page.getByRole("button", { name: "Letzte 7 Tage" }).click();
+  await expect(main.getByText(/in den 7 Tagen davor/).first()).toBeVisible();
+  await expect(main.getByText("Erste Reaktion")).toBeVisible();
+});
+
 test("leads neither to the administration nor to real data", async ({ page }) => {
   await openDemo(page);
   await lookAround(page);

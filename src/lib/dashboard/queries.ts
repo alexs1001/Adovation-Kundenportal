@@ -228,7 +228,7 @@ export async function loadAttention(clientId: string | null, clientNames: Map<st
 
 export type Attention = Awaited<ReturnType<typeof loadAttention>>;
 
-export async function loadLatestLeads(clientId: string | null, limit = 7) {
+export async function loadLatestLeads(clientId: string | null, limit = 5) {
   const supabase = await createClient();
   const query = supabase
     .from("leads")
@@ -255,7 +255,7 @@ export interface Activity {
 }
 
 /** What happened last, newest first: arrivals, status changes, notes and reminders. */
-export async function loadActivity(clientId: string | null, limit = 6): Promise<Activity[]> {
+export async function loadActivity(clientId: string | null, limit = 5): Promise<Activity[]> {
   const supabase = await createClient();
   const eventQuery = supabase
     .from("lead_events")

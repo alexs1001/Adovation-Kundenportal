@@ -8,7 +8,7 @@ export const METRIC_LABELS: Record<MetricKey, string> = {
   orders: "Aufträge",
   value: "Auftragswert",
   visits: "Besucher",
-  conversion: "Conversion-Rate",
+  conversion: "Anfragequote",
 };
 
 export const METRIC_HINTS: Record<MetricKey, string> = {
