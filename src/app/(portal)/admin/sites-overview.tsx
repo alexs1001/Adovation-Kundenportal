@@ -32,7 +32,7 @@ function Trend({
   );
 }
 
-/** Admin start page: how every tracked landing page of every client is doing (last 7 days). */
+/** Admin start page: how every landing page and website of every client is doing (last 7 days). */
 export async function SitesOverview() {
   const range = parsePerfRange({ period: "7" });
   const [sites, current, previous] = await Promise.all([
@@ -42,6 +42,8 @@ export async function SitesOverview() {
   ]);
   const now = new Date();
   const rows = sites
+    // Nothing has to arrive any more from a campaign that has ended.
+    .filter((site) => !site.campaigns?.ended_at)
     .map((site) => {
       const cur = current.get(site.id);
       const prev = previous.get(site.id);
@@ -67,7 +69,7 @@ export async function SitesOverview() {
       title="Angebundene Seiten"
       description={
         rows.length === 0
-          ? "Seiten, die Besuche ans Portal melden. Einrichten beim Kunden unter „Seiten-Tracking“."
+          ? "Seiten, die Besuche ans Portal melden. Einrichten beim Kunden unter „Kampagnen“ oder „Website“."
           : `Letzte 7 Tage im Vergleich zu den 7 Tagen davor.${
               problems > 0
                 ? ` ${problems === 1 ? "Eine Seite braucht" : `${problems} Seiten brauchen`} Aufmerksamkeit.`
@@ -86,18 +88,23 @@ export async function SitesOverview() {
                 <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
                   <div className="min-w-0">
                     <Link
-                      href={`/admin/clients/${site.client_id}/performance?site=${site.id}&period=7`}
-                      aria-label={`Page-Performance: ${site.clients?.name ?? "Unbekannter Kunde"}, ${site.label || site.site_id}`}
+                      href={
+                        // Not connected yet or silent: to the setup, otherwise to the figures.
+                        health.kind !== "ok"
+                          ? `/admin/clients/${site.client_id}/sites/${site.id}`
+                          : `/admin/clients/${site.client_id}/${
+                              site.campaign_id ? `campaigns/${site.campaign_id}` : "website"
+                            }?site=${site.id}&period=7`
+                      }
+                      aria-label={`${site.clients?.name ?? "Unbekannter Kunde"}, ${site.label || site.site_id}`}
                       className="text-sm font-medium after:absolute after:inset-0"
                     >
                       {site.clients?.name ?? "Unbekannter Kunde"}
                     </Link>
                     <p className="text-muted truncate text-xs">
-                      {site.label || site.site_id}
+                      {site.kind === "website" ? "Website" : `Kampagne „${site.campaigns?.name ?? ""}“`}
+                      {` · ${site.label || site.site_id}`}
                       {site.domains.length > 0 && ` · ${site.domains[0]}`}
-                      {site.clients &&
-                        !site.clients.show_performance &&
-                        " · für den Kunden nicht freigeschaltet"}
                     </p>
                   </div>
                   <Pill tone={HEALTH_TONE[health.kind]}>{healthLabel(health)}</Pill>

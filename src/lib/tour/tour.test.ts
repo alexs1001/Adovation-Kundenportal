@@ -9,7 +9,7 @@ describe("tourSteps", () => {
     const steps = ids(false, ["/leads"]);
     expect(steps[0]).toBe("welcome");
     expect(steps.at(-1)).toBe("account");
-    for (const id of ["clients", "new-client", "today", "reports", "performance"]) {
+    for (const id of ["clients", "new-client", "today", "reports", "campaigns", "website"]) {
       expect(steps).not.toContain(id);
     }
   });
@@ -23,8 +23,8 @@ describe("tourSteps", () => {
   });
 
   it("adds the sections that are switched on", () => {
-    const steps = ids(false, ["/heute", "/leads", "/reports", "/performance"]);
-    expect(steps).toEqual(expect.arrayContaining(["today", "reports", "performance"]));
+    const steps = ids(false, ["/heute", "/leads", "/reports", "/campaigns", "/website"]);
+    expect(steps).toEqual(expect.arrayContaining(["today", "reports", "campaigns", "website"]));
   });
 
   it("shows admins how to manage clients", () => {

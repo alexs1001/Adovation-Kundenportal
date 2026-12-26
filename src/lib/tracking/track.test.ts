@@ -23,8 +23,18 @@ function makeDeps(salt = "salt-day-1") {
   const hits = new Map<string, number>();
   const deps: TrackDeps = {
     async findSite(siteId) {
-      if (siteId === "elastic-abc123") return { id: "site-uuid-1", domains: ["www.elastic.example"] };
-      if (siteId === "nodomain-abc123") return { id: "site-uuid-2", domains: [] };
+      if (siteId === "elastic-abc123") {
+        return {
+          id: "site-uuid-1",
+          domains: ["www.elastic.example"],
+          landingPages: [
+            { id: "lp-keller", siteId: "lp-1", path: "/keller", domains: ["elastic.example"] },
+            { id: "lp-schimmel", siteId: "lp-2", path: "/keller/schimmel", domains: ["elastic.example"] },
+            { id: "lp-other", siteId: "lp-3", path: "/dach", domains: ["other.example"] },
+          ],
+        };
+      }
+      if (siteId === "nodomain-abc123") return { id: "site-uuid-2", domains: [], landingPages: [] };
       return null;
     },
     async isKnownHost(host) {
@@ -103,6 +113,24 @@ describe("POST /api/track", () => {
     });
     expect(e.visitor_hash).toBe(visitorHash("203.0.113.7", BROWSER_UA, "salt-day-1", "elastic-abc123"));
     expect(JSON.stringify(e)).not.toContain("203.0.113.7");
+  });
+
+  it("counts a landing page below the website's address only for its campaign", async () => {
+    const { deps, events } = makeDeps();
+    for (const path of ["/keller", "/keller/danke", "/keller/schimmel/", "/kellerbar", "/dach", "/"]) {
+      await handleTrack(track({ ...valid, path }), deps);
+    }
+    expect(events.map((e) => e.site_id)).toEqual([
+      "lp-keller",
+      "lp-keller",
+      "lp-schimmel",
+      "site-uuid-1",
+      "site-uuid-1",
+      "site-uuid-1",
+    ]);
+    // Same visitor, but not to be linked across the two areas.
+    expect(events[0]!.visitor_hash).not.toBe(events[3]!.visitor_hash);
+    expect(events[0]!.visitor_hash).toBe(events[1]!.visitor_hash);
   });
 
   it("accepts application/json and the bare domain for a www. entry", async () => {

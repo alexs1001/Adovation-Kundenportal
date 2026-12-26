@@ -9,6 +9,7 @@ import { LeadFilters } from "./lead-filters";
 import { ViewSwitch } from "./view-switch";
 import { requireSession } from "@/lib/auth";
 import { formatRelative, telHref } from "@/lib/format";
+import { leadOrigin } from "@/lib/leads/origin";
 import {
   getLeadStats,
   leadProblem,
@@ -126,7 +127,11 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
                               <span className="text-muted ml-2 text-xs font-normal">(Test)</span>
                             )}
                           </Link>
-                          <p className="text-muted truncate text-[13px]">{lead.postal_code || "Ohne PLZ"}</p>
+                          <p className="text-muted truncate text-[13px]">
+                            {[lead.postal_code || "Ohne PLZ", leadOrigin(lead)?.name]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </p>
                         </div>
                       </div>
                       <p className="text-muted md:text-ink truncate text-[13px] max-md:order-3 max-md:col-start-1 md:text-sm">

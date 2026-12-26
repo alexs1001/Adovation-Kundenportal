@@ -23,6 +23,8 @@ export interface IngestClient {
 
 export interface NewLead {
   client_id: string;
+  /** Landing page or website the key belongs to; null for keys without one. */
+  site_id: string | null;
   name: string | null;
   phone: string | null;
   email: string | null;
@@ -48,7 +50,9 @@ export interface StoredLead extends NewLead {
 
 export interface IngestDeps {
   /** Active, non-revoked key for an active client, or null. */
-  findClientByKeyHash(hash: string): Promise<{ keyId: string; client: IngestClient } | null>;
+  findClientByKeyHash(
+    hash: string,
+  ): Promise<{ keyId: string; siteId: string | null; client: IngestClient } | null>;
   touchApiKey(keyId: string): Promise<void>;
   findLeadIdByExternalId(clientId: string, externalId: string): Promise<string | null>;
   /** Returns null if (client_id, external_id) already exists. */
@@ -94,7 +98,7 @@ export async function handleLeadSubmission(request: Request, deps: IngestDeps): 
   if (!match) {
     return json(401, { error: "unauthorized" });
   }
-  const { client, keyId } = match;
+  const { client, keyId, siteId } = match;
 
   if (
     !(await deps.hitRateLimit(`key:${keyId}`, RATE_LIMITS.perKey.limit, RATE_LIMITS.perKey.windowSeconds))
@@ -165,6 +169,7 @@ export async function handleLeadSubmission(request: Request, deps: IngestDeps): 
 
   const lead: NewLead = {
     client_id: client.id,
+    site_id: siteId,
     name: payload.name ?? null,
     phone: payload.phone ?? null,
     email: payload.email ?? null,

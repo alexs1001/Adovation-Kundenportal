@@ -12,7 +12,18 @@ function load({
   search = "?utm_source=google&utm_content=variante-b&gclid=x",
 }: { dataLayer?: unknown[]; beacon?: boolean; search?: string } = {}) {
   const sent: { url: string; body: Record<string, unknown>; via: string }[] = [];
-  const window: Record<string, unknown> = { innerWidth: 1280 };
+  const location = { pathname: "/", search };
+  const listeners: Record<string, () => void> = {};
+  const history = {
+    pushState(_state: unknown, _title: string, path: string) {
+      location.pathname = path;
+    },
+  };
+  const window: Record<string, unknown> = {
+    innerWidth: 1280,
+    history,
+    addEventListener: (type: string, fn: () => void) => (listeners[type] = fn),
+  };
   if (dataLayer) window.dataLayer = dataLayer;
   const navigator = {
     userAgent: "Mozilla/5.0 (Windows NT 10.0) Chrome/140",
@@ -33,7 +44,7 @@ function load({
       referrer: "https://www.google.com/search?q=elastic",
     },
     navigator,
-    location: { pathname: "/", search },
+    location,
     URL,
     URLSearchParams,
     JSON,
@@ -44,7 +55,7 @@ function load({
     },
   };
   runInNewContext(readFileSync(SNIPPET, "utf8"), context);
-  return { sent, window };
+  return { sent, window, history, location, listeners };
 }
 
 describe("tracking snippet t.js", () => {
@@ -84,6 +95,19 @@ describe("tracking snippet t.js", () => {
     ]);
     // The original push still works.
     expect(dl).toHaveLength(7);
+  });
+
+  it("counts pages opened without a reload, but not mere changes of the query", () => {
+    const { sent, history, location, listeners } = load();
+    history.pushState({}, "", "/leistungen");
+    history.pushState({}, "", "/leistungen");
+    location.pathname = "/";
+    listeners.popstate!();
+    expect(sent.map((s) => [s.body.event, s.body.path])).toEqual([
+      ["page_view", "/"],
+      ["page_view", "/leistungen"],
+      ["page_view", "/"],
+    ]);
   });
 
   it("falls back to fetch keepalive without sendBeacon", () => {

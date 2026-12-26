@@ -6,29 +6,49 @@ const hrefs = (access: Parameters<typeof navGroups>[0]) =>
 
 describe("navGroups", () => {
   it("starts with the dashboard and leaves out sections that are switched off", () => {
-    expect(hrefs({ admin: false, reports: false, performance: false })).toEqual([
+    expect(hrefs({ admin: false, reports: false, campaigns: false, website: false })).toEqual([
       "/dashboard",
       "/leads",
       "/leads/board",
+      "/messages",
     ]);
-    expect(hrefs({ admin: false, reports: true, performance: true })).toEqual([
+    expect(hrefs({ admin: false, reports: true, campaigns: true, website: true })).toEqual([
       "/dashboard",
       "/leads",
       "/leads/board",
+      "/campaigns",
+      "/website",
       "/reports",
-      "/performance",
+      "/messages",
     ]);
   });
 
+  it("shows campaigns and website only if booked", () => {
+    const only = hrefs({ admin: false, reports: true, campaigns: false, website: true });
+    expect(only).toContain("/website");
+    expect(only).not.toContain("/campaigns");
+  });
+
+  it("never has more than four entries in the tab bar", () => {
+    for (const admin of [true, false]) {
+      const items = navGroups({ admin, reports: true, campaigns: true, website: true }).flatMap(
+        (g) => g.items,
+      );
+      expect(items.filter((i) => !i.secondary)).toHaveLength(4);
+    }
+  });
+
   it("gives only admins the client management", () => {
-    expect(hrefs({ admin: true, reports: true, performance: true })).toContain("/admin");
-    expect(hrefs({ admin: true, reports: true, performance: true })).not.toContain("/performance");
-    expect(hrefs({ admin: false, reports: true, performance: true })).not.toContain("/admin");
+    expect(hrefs({ admin: true, reports: true, campaigns: true, website: true })).toContain("/admin");
+    expect(hrefs({ admin: true, reports: true, campaigns: true, website: true })).not.toContain("/campaigns");
+    expect(hrefs({ admin: false, reports: true, campaigns: true, website: true })).not.toContain("/admin");
   });
 });
 
 describe("activeHref", () => {
-  const items = navGroups({ admin: true, reports: true, performance: true }).flatMap((g) => g.items);
+  const items = navGroups({ admin: true, reports: true, campaigns: true, website: true }).flatMap(
+    (g) => g.items,
+  );
   it("picks the most specific entry", () => {
     expect(activeHref("/leads", items)).toBe("/leads");
     expect(activeHref("/leads/123", items)).toBe("/leads");

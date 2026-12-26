@@ -119,9 +119,13 @@ Leads als Karten unter `/leads/board` (Umschalter „Liste | Board“): Karten v
 
 Neue Zugänge werden beim ersten Anmelden einmal durch das Portal geführt; „Rundgang starten“ (im Konto-Menü, am Handy unter „Mehr“) wiederholt das. Schritte und Texte: `src/lib/tour/steps.ts`. Details in `CLAUDE.md`, Abschnitt „Rundgang“.
 
-## Page-Performance
+## Kampagnen und Website
 
-Reiter beim Kunden, der misst, wie gut seine Landingpages konvertieren (Ersatz für die Perspective-Statistiken). Snippet `public/t.js`, Endpunkt `POST /api/track`. Anleitung zum Anbinden einer Kundenseite: [`docs/page-performance.md`](docs/page-performance.md). Der Seed enthält 60 Tage Beispieldaten für „Abdichtung Muster GmbH“.
+Zwei getrennte Bereiche je Kunde: **Kampagnen** (mit eigenem Namen, darin Landingpages: Besucher, Anfragen, Absprung je Schritt, Aufträge) und **Website** (Besucher, beliebte Seiten, Herkunft). Snippet `public/t.js`, Endpunkt `POST /api/track`. Anbinden, Zählweise und Endpunkt: [`docs/page-performance.md`](docs/page-performance.md). Der Seed enthält 60 Tage Beispieldaten für „Abdichtung Muster GmbH“.
+
+## Nachrichten an Kunden
+
+Admins schreiben unter **Nachrichten** allen oder einzelnen Kunden. Die Nachricht öffnet sich groß auf dem Dashboard des Kunden, bis er „Verstanden“ antippt; unter „Nachrichten“ bleibt sie nachlesbar. Details in `CLAUDE.md`, Abschnitt „Kampagnen, Website, Nachrichten“.
 
 ## Sicherheit
 

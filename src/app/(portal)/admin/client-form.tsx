@@ -15,7 +15,8 @@ interface Props {
     field_config: FieldDefinition[];
     active: boolean;
     show_reports: boolean;
-    show_performance: boolean;
+    show_campaigns: boolean;
+    show_website: boolean;
   };
   submitLabel: string;
 }
@@ -128,8 +129,8 @@ export function ClientForm({ action, initial, submitLabel }: Props) {
       </Card>
 
       <Card
-        title="Was der Kunde sieht"
-        description="Welche Bereiche die Zugänge des Kunden im Portal öffnen können. Sie selbst sehen als Admin immer alles."
+        title="Was der Kunde gebucht hat"
+        description="Nur diese Bereiche erscheinen im Menü des Kunden. Sie selbst sehen als Admin immer alles."
       >
         <div className="space-y-2">
           <label className="bg-subtle flex items-start gap-3 rounded-xl p-4">
@@ -142,16 +143,22 @@ export function ClientForm({ action, initial, submitLabel }: Props) {
           {(
             [
               [
+                "show_campaigns",
+                "Kampagnen",
+                "Landingpages für Werbekampagnen mit Besuchern, Anfragen und Aufträgen je Kampagne.",
+                initial?.show_campaigns ?? false,
+              ],
+              [
+                "show_website",
+                "Website",
+                "Besucher der eigenen Website, beliebte Seiten und woher die Besucher kommen.",
+                initial?.show_website ?? false,
+              ],
+              [
                 "show_reports",
                 "Auswertung",
                 "Kennzahlen zu den eigenen Leads: Kontaktquote, Termine, Aufträge, Auftragswert.",
                 initial?.show_reports ?? true,
-              ],
-              [
-                "show_performance",
-                "Page-Performance",
-                "Wie gut die Landingpages konvertieren: Besucher, Funnel, Quellen. Erst einschalten, wenn die Messung läuft.",
-                initial?.show_performance ?? false,
               ],
             ] as const
           ).map(([name, label, hint, checked]) => (
