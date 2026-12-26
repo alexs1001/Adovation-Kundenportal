@@ -25,6 +25,8 @@ import { drawCursor, drawMark, drawSelection, type Colors } from "./draw";
 const WAIT_MS = 2500;
 /** A stutter slows the opening down instead of skipping part of it. */
 const MAX_FRAME_MS = 40;
+/** The finished logo stands alone for a moment before it bursts. */
+const HOLD_MS = 440;
 const LOGO_MS = 760;
 const LIGHT_MS = 900;
 
@@ -142,7 +144,7 @@ export function DemoIntro({ onDone }: { onDone: () => void }) {
       const delta = last ? Math.min(MAX_FRAME_MS, now - last) : 0;
       last = now;
       clock += delta;
-      if (!stage && clock >= GATHER_MS + 260 && (!loading() || clock > GATHER_MS + WAIT_MS)) {
+      if (!stage && clock >= GATHER_MS + HOLD_MS && (!loading() || clock > GATHER_MS + WAIT_MS)) {
         stage = setStage(homes, view);
         burst = clock;
         cover.current!.style.background = "transparent";
@@ -159,12 +161,20 @@ export function DemoIntro({ onDone }: { onDone: () => void }) {
     };
 
     const drawSwarm = () => {
-      const solid = easeOut(progress(clock, { start: GATHER_MS - 260, end: GATHER_MS + 160 }));
+      const solid = easeInOut(progress(clock, { start: GATHER_MS - 280, end: GATHER_MS - 60 }));
+      const swarm = 1 - easeInOut(progress(clock, { start: GATHER_MS - 200, end: GATHER_MS }));
       const breath = 1 + Math.sin(clock / 260) * 0.012 * solid;
+      ctx.fillStyle = DARK;
+      ctx.fillRect(0, 0, view.width, view.height);
       drawGlow(ctx, view, 0.35 + solid * 0.65);
       homes.forEach((home, i) => {
         const p = swarmPosition(home, i, clock, view);
-        drawCursor(ctx, p, { fill: home.accent ? colors.accent : LIGHT, edge: DARK, scale: 0.9 });
+        drawCursor(ctx, p, {
+          fill: home.accent ? colors.accent : LIGHT,
+          edge: DARK,
+          scale: 0.9,
+          alpha: swarm,
+        });
       });
       drawMark(ctx, grow(mark, breath), { left: LIGHT, right: colors.accent, alpha: solid });
     };
@@ -183,6 +193,9 @@ export function DemoIntro({ onDone }: { onDone: () => void }) {
         ctx.arc(cx, cy, radius, 0, Math.PI * 2, true);
         ctx.fillStyle = DARK;
         ctx.fill();
+        ctx.globalCompositeOperation = "source-atop"; // the glow fades on the dark part only
+        drawGlow(ctx, view, 1 - clamp01(light * 4));
+        ctx.globalCompositeOperation = "source-over";
         ctx.beginPath();
         ctx.arc(cx, cy, radius, 0, Math.PI * 2);
         ctx.strokeStyle = colors.accent;
@@ -190,16 +203,6 @@ export function DemoIntro({ onDone }: { onDone: () => void }) {
         ctx.lineWidth = 2 + 10 * (1 - light);
         ctx.stroke();
         ctx.restore();
-      }
-
-      if (t < LOGO_MS) {
-        const p = easeInOut(clamp01(t / LOGO_MS));
-        const at = logo ? between(mark, logo, p) : grow(mark, 1 + p * 0.4);
-        drawMark(ctx, at, {
-          left: ink({ x: at.x + at.width / 2, y: at.y + at.height / 2 }),
-          right: colors.accent,
-          alpha: logo ? 1 : 1 - p,
-        });
       }
 
       pieces.forEach((piece, i) => {
@@ -232,10 +235,22 @@ export function DemoIntro({ onDone }: { onDone: () => void }) {
         }
         const pressed = c.clicks.some((k) => t > k - 90 && t < k + 90);
         drawCursor(ctx, at, {
+          // Comes out of the logo, never lies on top of it.
+          alpha: clamp01((Math.hypot(at.x - c.home.x, at.y - c.home.y) - size * 0.2) / (size * 0.35)),
           fill: c.accent ? colors.accent : ink(at),
           edge: ink(at) === colors.ink ? colors.surface : DARK,
           scale: (c.label ? 1.2 : 1) * (pressed ? 0.8 : 1),
           label: t > 200 && t < plan.gather ? c.label : null,
+        });
+      }
+
+      if (t < LOGO_MS) {
+        const p = easeInOut(clamp01(t / LOGO_MS));
+        const at = logo ? between(mark, logo, p) : grow(mark, 1 + p * 0.4);
+        drawMark(ctx, at, {
+          left: ink({ x: at.x + at.width / 2, y: at.y + at.height / 2 }),
+          right: colors.accent,
+          alpha: logo ? 1 : 1 - p,
         });
       }
 
@@ -367,8 +382,6 @@ function drawGlow(ctx: CanvasRenderingContext2D, view: { width: number; height: 
   const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.min(420, view.width * 0.75));
   glow.addColorStop(0, `rgb(230 0 126 / ${0.2 * alpha})`);
   glow.addColorStop(1, "rgb(230 0 126 / 0)");
-  ctx.fillStyle = DARK;
-  ctx.fillRect(0, 0, view.width, view.height);
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, view.width, view.height);
 }

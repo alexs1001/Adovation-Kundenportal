@@ -13,10 +13,18 @@ let arrow: Path2D | null = null;
 export function drawCursor(
   ctx: CanvasRenderingContext2D,
   { x, y }: Point,
-  { fill, edge, scale, label }: { fill: string; edge: string; scale: number; label?: string | null },
+  {
+    fill,
+    edge,
+    scale,
+    alpha,
+    label,
+  }: { fill: string; edge: string; scale: number; alpha: number; label?: string | null },
 ) {
+  if (alpha <= 0) return;
   arrow ??= new Path2D(ARROW);
   ctx.save();
+  ctx.globalAlpha = alpha;
   ctx.translate(x, y);
   ctx.scale(scale, scale);
   ctx.lineJoin = "round";
