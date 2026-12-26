@@ -693,4 +693,4 @@ Alex: Bauunternehmer sind meist nicht technisch, es standen zu viele Zahlen da. 
 
 - Reihenfolge: Begrüßung mit einem Satz, wer wartet (`waitingText`), Handlungsbedarf mit beschrifteten Knöpfen, „Ihre Zahlen“ mit genau drei Zahlen (`mainMetrics`: Leads, Aufträge, Auftragswert) und Vergleich in Worten statt Prozent (`comparisonText`), dann eine Karte mit „Neueste Leads | Letzte Aktivität“ (`recent-tabs.tsx`).
 - Prozentwerte, Trends, Anfragequote, erste Reaktion, Diagramm, Wochensatz und Schnellzugriff stehen in „Alle Zahlen und Verlauf“, anfangs zugeklappt. Neue Kennzahlen gehören dorthin, nicht nach oben.
-- Lead-Liste am Handy: PLZ und Eingang in einer Zeile, die Herkunft steht am Computer und im Lead. Kampagnen zeigen Anfragen, Aufträge und Auftragswert groß, Besucher und Quote als Zeile darunter. Die Auswertung rundet oben auf ganze Euro.
+- Lead-Liste am Handy: PLZ und Eingang in einer Zeile, die Herkunft steht am Computer und im Lead (Admins sehen sie auch am Handy). Kampagnen zeigen Anfragen, Aufträge und Auftragswert groß, Besucher und Quote als Zeile darunter. Die Auswertung rundet oben auf ganze Euro.

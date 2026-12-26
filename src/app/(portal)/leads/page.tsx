@@ -130,8 +130,11 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
                           </Link>
                           <p className="text-muted truncate text-[13px]">
                             {lead.postal_code || "Ohne PLZ"}
-                            <span className="md:hidden"> · {formatRelative(lead.created_at)}</span>
-                            {origin && <span className="max-md:hidden"> · {origin.name}</span>}
+                            {/* On phones clients find the origin on the lead; the team compares it here. */}
+                            {origin && <span className={admin ? "" : "max-md:hidden"}> · {origin.name}</span>}
+                            {!admin && (
+                              <span className="md:hidden"> · {formatRelative(lead.created_at)}</span>
+                            )}
                           </p>
                         </div>
                       </div>
@@ -141,6 +144,7 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
                       {admin && (
                         <p className="text-muted truncate text-[13px] max-md:order-5 max-md:col-span-2 max-md:col-start-1">
                           {clientNames.get(lead.client_id)}
+                          <span className="md:hidden"> · {formatRelative(lead.created_at)}</span>
                         </p>
                       )}
                       <div className="max-md:order-2 max-md:justify-self-end">
