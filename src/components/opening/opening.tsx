@@ -19,6 +19,7 @@ import {
   type Plan,
   type Rect,
 } from "@/lib/opening/plan";
+import { holdScroll } from "@/lib/hold-scroll";
 import { firstOpening } from "@/lib/opening/session";
 import { drawCursor, drawMark, drawSelection, type Colors } from "./draw";
 
@@ -101,18 +102,20 @@ export function Opening({ onDone }: { onDone: () => void }) {
     if (!ctx) return done.current();
 
     const root = document.documentElement;
-    const { overflow, paddingRight } = root.style;
-    root.style.paddingRight = `${window.innerWidth - root.clientWidth}px`;
-    root.style.overflow = "hidden";
-    // Parts waiting beside the screen would otherwise widen the page on phones.
-    document.body.style.overflow = "clip";
+    const release = holdScroll(cover.current!);
+    // Parts waiting beside the screen would otherwise widen the page on phones. Set on the
+    // frame of the portal, not on <body>, where it would lock scrolling.
+    const frameEl = document.getElementById("inhalt")?.parentElement;
+    if (frameEl) frameEl.style.overflow = "clip";
     window.scrollTo(0, 0);
     cover.current!.style.animation = "none"; // running, so the safety net in globals.css is not needed
 
-    const view = { width: window.innerWidth, height: window.innerHeight };
+    const windowWidth = window.innerWidth;
+    const view = { width: root.clientWidth, height: window.innerHeight };
     const ratio = Math.min(2, window.devicePixelRatio || 1);
     el.width = view.width * ratio;
     el.height = view.height * ratio;
+    el.style.width = `${view.width}px`; // also when a scrollbar appears later
     const css = getComputedStyle(root);
     const colors: Colors = {
       ink: css.getPropertyValue("--ink"),
@@ -276,7 +279,7 @@ export function Opening({ onDone }: { onDone: () => void }) {
 
     // Turning the phone moves everything: end the show instead of building in the wrong places.
     const onResize = () => {
-      if (window.innerWidth !== view.width) finish();
+      if (window.innerWidth !== windowWidth) finish();
     };
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && finish();
     window.addEventListener("resize", onResize);
@@ -288,9 +291,8 @@ export function Opening({ onDone }: { onDone: () => void }) {
       window.removeEventListener("keydown", onKey);
       stage?.animations.forEach((a) => a.cancel());
       stage?.pieces.forEach((p) => p.charts.forEach((a) => a.play()));
-      root.style.overflow = overflow;
-      document.body.style.overflow = "";
-      root.style.paddingRight = paddingRight;
+      release();
+      if (frameEl) frameEl.style.overflow = "";
     };
   }, []);
 

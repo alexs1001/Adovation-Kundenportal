@@ -15,6 +15,7 @@ import {
 import { Icon } from "@/components/icons";
 import { useOpening } from "@/components/opening/provider";
 import { primaryButton, secondaryButton } from "@/components/ui";
+import { holdScroll } from "@/lib/hold-scroll";
 import { placeBubble, scrollNeeded, type Placement } from "@/lib/tour/position";
 import { EXAMPLE_LEAD_PATH, type TourStep } from "@/lib/tour/steps";
 import { markTourSeen } from "./actions";
@@ -29,10 +30,13 @@ const TourContext = createContext<() => void>(() => {});
 /** Holds the guided tour above all portal pages, so it survives moving between them. */
 export function TourProvider({
   steps,
+  home,
   autoStart,
   children,
 }: {
   steps: TourStep[];
+  /** Where the tour ends. Not "/": its redirect would show an empty page in between. */
+  home: string;
   autoStart: boolean;
   children: ReactNode;
 }) {
@@ -55,7 +59,7 @@ export function TourProvider({
     markTourSeen()
       .catch(() => {})
       // Only now does the dashboard know that messages may open.
-      .then(() => finished && router.push("/"));
+      .then(() => finished && router.push(home));
   };
 
   return (
@@ -106,14 +110,9 @@ function Tour({ steps, onClose }: { steps: TourStep[]; onClose: (finished: boole
   useLayoutEffect(() => {
     const el = dialog.current!;
     el.showModal();
-    const root = document.documentElement;
-    const { overflow, paddingRight } = root.style;
-    // Keeps the place of the scrollbar, so the page does not jump sideways.
-    root.style.paddingRight = `${window.innerWidth - root.clientWidth}px`;
-    root.style.overflow = "hidden";
+    const release = holdScroll(el);
     return () => {
-      root.style.overflow = overflow;
-      root.style.paddingRight = paddingRight;
+      release();
       el.close();
     };
   }, []);

@@ -624,6 +624,7 @@ src/lib/next-path.ts                 Ziel nach dem Login (`?next=`), nur eigene 
 - `/` geht für Kunden auf `/dashboard`, für Admins auf `/admin` (`homeHref()`); „kein Zugriff“-Weiterleitungen gehen auf `/dashboard`. Direkte Links überleben den Login: `?next=` bzw. beim Magic Link ein httpOnly-Cookie, beides durch `safeNextPath()` geprüft.
 - Der Name in der Begrüßung steht in `user_metadata.display_name` („Mein Zugang“), sonst `profiles.full_name`. Er steuert keine Rechte.
 - Eingeklappte Seitenleiste und dunkler Modus werden pro Gerät gespeichert.
+- Scrollen nie über `overflow` an `<html>` oder `<body>` sperren (Tester hingen nach dem Rundgang fest): Was sich über die Seite legt, hält sie mit `holdScroll()` (`src/lib/hold-scroll.ts`) nur selbst an.
 - Der Adminbereich hat nur das neue Aussehen, seine Funktionen sind unverändert.
 
 ### Kampagnen, Website, Nachrichten (2026-12-26)
