@@ -83,7 +83,7 @@ export default async function PortalLayout({ children }: LayoutProps<"/">) {
           <header
             data-tour-header
             style={{ viewTransitionName: "app-topbar" }}
-            className="bg-background/85 lg:border-line lg:border-b-line/70 sticky top-0 z-20 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center justify-between gap-4 px-4 pt-[env(safe-area-inset-top)] backdrop-blur-xl backdrop-saturate-150 transition-[margin] duration-(--t-modal) ease-out sm:px-6 lg:mt-2 lg:mr-2 lg:ml-(--sidebar) lg:h-12 lg:rounded-t-2xl lg:border lg:pr-2 lg:pl-3"
+            className="bg-background/94 lg:border-line lg:border-b-line/70 sticky top-0 z-20 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center justify-between gap-4 px-4 pt-[env(safe-area-inset-top)] backdrop-blur-xl backdrop-saturate-150 transition-[margin] duration-(--t-modal) ease-out sm:px-6 lg:mt-2 lg:mr-2 lg:ml-(--sidebar) lg:h-12 lg:rounded-t-2xl lg:border lg:pr-2 lg:pl-3"
           >
             <Link href="/" aria-label="Startseite" className="lg:hidden">
               <Logo />

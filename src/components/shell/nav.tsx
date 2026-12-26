@@ -105,13 +105,14 @@ export function TabBar({
   return (
     <div
       data-tab-bar
-      style={{ viewTransitionName: "app-tabbar" }}
       className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex justify-center px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden"
     >
       <nav
         aria-label="Hauptmenü"
         data-tour="nav"
-        className="bg-surface/92 shadow-pop pointer-events-auto w-full max-w-md rounded-[20px] p-1.5 backdrop-blur-xl backdrop-saturate-150"
+        // On the blurred element itself: on a parent it would cut the blur off from the page.
+        style={{ viewTransitionName: "app-tabbar" }}
+        className="bg-surface/94 shadow-pop pointer-events-auto w-full max-w-md rounded-[20px] p-1.5 backdrop-blur-xl backdrop-saturate-150"
       >
         <Glider className="flex" indicator="rounded-[14px] bg-press">
           {tabs.map((item) => {

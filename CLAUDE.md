@@ -42,7 +42,7 @@ Die CI (`.github/workflows/ci.yml`) führt Lint, Format-Check, Typecheck, Unit- 
 - **RLS-Tests** (`supabase/tests/db.ts`) laufen direkt über `pg` in einer Transaktion, die immer zurückgerollt wird, und wechseln wie PostgREST per JWT-Claims auf `authenticated`/`anon`. Fixtures legt jeder Test selbst an.
 - **Umgebungsvariablen** nur über `src/lib/env.ts` (zod) lesen: `publicEnv()` bzw. `parseServerEnv(process.env, [...])` mit den tatsächlich benötigten Schlüsseln, damit fehlende optionale Dienste (Resend, `MAIL_LINK_SECRET`) nur die betroffene Funktion abschalten.
 - **Next.js 16 mit `cacheComponents`:** Seiten mit Nutzerdaten brauchen `export const instant = false` oder `await connection()`. `notFound()` liefert wegen Streaming HTTP 200. Vor Next-APIs die Doku in `node_modules/next/dist/docs/` lesen (siehe AGENTS.md).
-- **UI-Bausteine** in `src/components/ui.tsx` (`PageHeader`, `Card`, `StatStrip`, `Pill`, Button-/Input-Klassen) wiederverwenden, Farben nur über die Tokens aus `src/app/globals.css` (nie `zinc-*`, `bg-white` usw., sonst bricht der dunkle Modus). Details in Abschnitt 13 „Oberfläche als Software“, Begriffe unter „Oberfläche überarbeitet“.
+- **UI-Bausteine** in `src/components/ui.tsx` (`PageHeader`, `Card`, `StatStrip`, `Pill`, Button-/Input-Klassen) wiederverwenden, Farben nur über die Tokens aus `src/app/globals.css` (nie `zinc-*`, `bg-white` usw., sonst bricht der dunkle Modus). Details in Abschnitt 13 „Kundenportal 2.0“, Begriffe unter „Oberfläche überarbeitet“.
 
 ---
 
@@ -241,10 +241,11 @@ Test-Leads (Name erkennbar als Test, z. B. "Test") bekommen `is_test=true`, werd
 
 ## 6. Portal-Oberfläche
 
-Stil: professionelle Software (seit 2026-12-22, Abschnitt 13 „Oberfläche als Software“): dunkle Navigation, helle Arbeitsfläche, Magenta als einzige Akzentfarbe, dunkler Modus umschaltbar. Mobile zuerst, denn Handwerker schauen am Handy nach. Produktlogo ist LeadWon mit der Zeile „by Adovation“ (`src/components/logo.tsx`). Das offizielle Adovation-Logo liegt unverändert in `public/` und wird nicht nachgebaut.
+Stil: ruhige, hochwertige Software (seit 2026-12-26, Abschnitt 13 „Kundenportal 2.0“): warme Grautöne, helle Navigation, Magenta nur als Signal, dunkler Modus umschaltbar. Mobile zuerst, denn Handwerker schauen am Handy nach. Produktlogo ist LeadWon mit der Zeile „by Adovation“ (`src/components/logo.tsx`). Das offizielle Adovation-Logo liegt unverändert in `public/` und wird nicht nachgebaut.
 
 ### Kunden-Ansicht
 
+- **Dashboard** (`/dashboard`, Startseite nach dem Login für Kunden und Admins): Begrüßung, Kennzahlen mit Vergleich, Verlauf, Handlungsbedarf, neueste Leads, letzte Aktivität.
 - **Login:** E-Mail und Passwort oder E-Mail-Magic-Link. Beim ersten Login per Link wird angeboten, ein Passwort festzulegen (überspringbar). Der Link bleibt der Weg bei vergessenem Passwort. Passwort unter „Mein Zugang“ änderbar.
 - **Lead-Liste:** neueste zuerst, Filter nach Status und Zeitraum, Suche nach Name/Telefon/PLZ. Neue Leads deutlich markiert.
 - **Lead-Detail:** alle Angaben, Telefonnummer und E-Mail als Tipp-Links (`tel:`, `mailto:`), Statuswechsel mit einem Tipp, Notizen, Verlauf. Bei Status „Auftrag" Auftragswert eintragen.
@@ -554,6 +555,8 @@ src/app/(portal)/admin/sites-overview.tsx     „Angebundene Seiten“ auf der A
 
 ### Oberfläche als Software (2026-12-22)
 
+In Aussehen, Rahmen und Farbregeln durch „Kundenportal 2.0“ ersetzt; Produktname und Logo gelten weiter.
+
 Ziel von Alex: Das Portal soll wie ein eigenständiges, hochwertiges Softwareprodukt wirken, dabei leicht verständlich bleiben. Keine neuen Funktionen, keine Schemaänderung.
 
 - **Rahmen** (`src/app/(portal)/layout.tsx`): am Computer dunkle Seitenleiste mit Zahl der neuen Leads, am Handy dunkler Kopf mit Konto-Menü (`account-menu.tsx`) und Tab-Leiste unten. Seiten ohne Login nutzen `src/components/public-shell.tsx`.
@@ -581,7 +584,43 @@ Geführtes Tutorial für neue Zugänge: Hervorhebung mit Pfeil, „Weiter“, �
 
 - Schritte und Texte in `src/lib/tour/steps.ts` (getrennt für Admin und Kunde, nur Bereiche, die im Menü des Nutzers stehen; `/heute` ist schon vorgesehen). Position von Sprechblase und Ausschnitt in `position.ts` (reine Logik, getestet), Anzeige in `src/components/tour/tour.tsx` (modaler `<dialog>`, liegt im Portal-Layout und überlebt Seitenwechsel).
 - Hervorgehoben wird das sichtbare Element mit `data-tour="…"`. Wer so ein Element entfernt oder umbaut, muss den Schritt anpassen; `e2e/password.spec.ts` läuft den ganzen Kunden-Rundgang ab. Fehlt ein Ziel, erscheint der Schritt nach 6 Sekunden ohne Hervorhebung.
-- Startet von selbst auf der Startseite (`/leads`, `/admin`, `/heute`), solange `tour_seen` in den `user_metadata` fehlt, also einmal pro Zugang und erst nach der Passwort-Frage. Gesetzt wird der Wert bei „Fertig“ oder „Überspringen“. Er steuert nur die Oberfläche, keine Rechte.
-- Erneut starten: „Rundgang starten“ in der Seitenleiste, am Handy das Fragezeichen oben im Kopf.
+- Startet von selbst auf der Startseite (`/dashboard`), solange `tour_seen` in den `user_metadata` fehlt, also einmal pro Zugang und erst nach der Passwort-Frage. Gesetzt wird der Wert bei „Fertig“ oder „Überspringen“. Er steuert nur die Oberfläche, keine Rechte.
+- Erneut starten: „Rundgang starten“ im Konto-Menü der Seitenleiste, am Handy unter „Mehr“.
 - `/leads/beispiel` zeigt einen erfundenen Lead ohne Funktion (`inert`), damit der Rundgang auch ohne echte Leads erklärt, wie man einen Lead bearbeitet.
 - E2E: Nach dem ersten Login liegt der Rundgang über der Seite, `login()` in `e2e/helpers.ts` überspringt ihn.
+
+### Kundenportal 2.0 (2026-12-26)
+
+Komplettes Redesign mit Dashboard als Startseite. Keine Migration, keine neue Abhängigkeit, APIs, Auth und RLS unverändert.
+
+**Struktur**
+
+```
+src/app/globals.css                  Farb-, Schatten- und Bewegungs-Tokens, Dialog/Popover/Sheet, View Transitions
+src/app/(portal)/dashboard           Startseite; jede Karte lädt für sich (Suspense)
+src/lib/dashboard/                   Zeiträume, Kennzahlen, Handlungsbedarf, Zusammenfassung (reine Logik, getestet), Abfragen
+src/components/shell/                Seitenleiste, Tab-Leiste, Konto-Menü, Befehlspalette, Brotkrumen-Kopf
+src/lib/nav.ts                       Menü an einer Stelle, für Seitenleiste, Tab-Leiste, Palette und Rundgang
+src/app/(portal)/search/route.ts     Lead-Suche der Palette (als eingeloggter Nutzer, RLS greift)
+src/components/{modal,popover,toast,glider,pending,range-picker,line-chart,sparkline,animated-value}.tsx  Bausteine
+src/lib/next-path.ts                 Ziel nach dem Login (`?next=`), nur eigene Pfade
+```
+
+**Regeln**
+
+- Magenta (`accent`) ist ein Signal: aktiver Menüpunkt, neuer Lead, Datenreihe, der eine Knopf, der wartet (`signalButton`). Normale Hauptknöpfe sind dunkel (`primaryButton`). Dunkle Flächen (`panel`) nur für Tooltips und Toasts.
+- Ebenen: Canvas (Navigation) → Hintergrundblatt → `surface` → schwebend (`shadow-pop`). Kachelgruppen mit `tileGrid`, nicht jede Zahl als eigene Karte.
+- Bewegung nur über die Tokens (`--t-*`, `--ease-*`), nur `transform`/`opacity`, `prefers-reduced-motion` schaltet alles ab. Kennzahlen laufen nur beim ersten Laden ein (`data-entered`), danach zählen sie vom alten zum neuen Wert.
+- Filter und Zeiträume navigieren über `usePendingNavigation()` (`pending.tsx`): der alte Inhalt bleibt gedimmt stehen, kein Skeleton-Blitzen. Skeletons haben die Größe des späteren Inhalts.
+- Status-Änderungen sind optimistisch, danach Toast mit „Rückgängig“.
+- Dashboard-Raster mit Container-Queries (`@4xl:`), weil die Seitenleiste einklappbar ist. `@container` nie um Elemente mit `position: fixed` legen.
+- `viewTransitionName` auf dasselbe Element wie `backdrop-blur` setzen.
+
+**Entscheidungen**
+
+- Dashboard zeigt nur echte Daten des Nutzers: neue Leads, Conversion-Rate (nur mit Page-Performance, sonst Kontaktquote), erste Reaktion (kürzer ist besser), Aufträge, Auftragswert. Werbekosten, Klicks und ROAS fehlen bewusst, weil es keine Anbindung an Google Ads gibt.
+- Handlungsbedarf (`src/lib/dashboard/attention.ts`): neue und überfällige Leads zuerst, dann Leads ohne Bewegung, dann Aufträge ohne Auftragswert. Eine spätere Wiedervorlage (PR 16) gehört hier hinein.
+- `/` und alle „kein Zugriff“-Weiterleitungen gehen auf `/dashboard`. Direkte Links überleben den Login: `?next=` bzw. beim Magic Link ein httpOnly-Cookie, beides durch `safeNextPath()` geprüft.
+- Der Name in der Begrüßung steht in `user_metadata.display_name` („Mein Zugang“), sonst `profiles.full_name`. Er steuert keine Rechte.
+- Eingeklappte Seitenleiste und dunkler Modus werden pro Gerät gespeichert.
+- Der Adminbereich hat nur das neue Aussehen, seine Funktionen sind unverändert.

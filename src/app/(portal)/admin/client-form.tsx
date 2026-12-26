@@ -132,13 +132,13 @@ export function ClientForm({ action, initial, submitLabel }: Props) {
         description="Welche Bereiche die Zugänge des Kunden im Portal öffnen können. Sie selbst sehen als Admin immer alles."
       >
         <div className="space-y-2">
-          <div className="bg-subtle flex items-start gap-3 rounded-xl p-4 opacity-70">
-            <input type="checkbox" checked disabled readOnly className="switch mt-0.5" />
+          <label className="bg-subtle flex items-start gap-3 rounded-xl p-4">
+            <input type="checkbox" checked disabled readOnly className="switch mt-0.5 opacity-50" />
             <span>
               <span className="block text-sm font-medium">Leads</span>
               <span className="text-muted block text-xs leading-5">Immer sichtbar.</span>
             </span>
-          </div>
+          </label>
           {(
             [
               [

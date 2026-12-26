@@ -85,7 +85,10 @@ export function StepFunnel({ steps }: { steps: FunnelStep[] }) {
                     </div>
                   </>
                 ) : (
-                  <div>Ziel erreicht</div>
+                  <div>
+                    <dt className="sr-only">Ergebnis: </dt>
+                    <dd className="inline">Ziel erreicht</dd>
+                  </div>
                 )}
                 {s.avgSeconds !== null && (
                   <div>

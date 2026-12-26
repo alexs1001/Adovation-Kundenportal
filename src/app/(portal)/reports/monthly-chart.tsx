@@ -25,6 +25,7 @@ export function MonthlyChart({ months }: { months: MonthRow[] }) {
               <li key={m.month} className="flex h-full flex-1">
                 <div
                   tabIndex={0}
+                  role="img"
                   className="group relative flex h-full flex-1 items-end justify-center rounded-sm"
                   aria-label={`${formatMonthLong(m.month)}: ${m.leads} Leads, ${m.won} Aufträge, ${formatCurrency(m.wonValue)}`}
                 >

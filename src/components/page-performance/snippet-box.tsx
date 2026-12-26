@@ -6,7 +6,10 @@ export function SnippetBox({ appUrl, siteId }: { appUrl: string; siteId: string 
   const snippet = snippetFor(appUrl, siteId);
   return (
     <div className="bg-subtle flex flex-col gap-2 rounded-xl p-3 sm:flex-row sm:items-center">
-      <code className="text-ink block min-w-0 flex-1 overflow-x-auto font-mono text-xs leading-5 whitespace-pre">
+      <code
+        tabIndex={0}
+        className="text-ink block min-w-0 flex-1 overflow-x-auto font-mono text-xs leading-5 whitespace-pre"
+      >
         {snippet}
       </code>
       <CopyButton text={snippet} />

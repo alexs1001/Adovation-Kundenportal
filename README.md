@@ -8,6 +8,7 @@ Stack: Next.js (App Router, TypeScript strict, Tailwind) · Supabase (Postgres, 
 
 - **Phase 0 (Grundlage):** Next.js-Gerüst, Supabase-Migrationen, RLS-Policies, Seed-Daten, RLS-Tests, CI.
 - **Phase 1 (MVP):** Login per Magic Link oder Passwort, Lead-API `POST /api/leads`, Benachrichtigungsmail, Kunden- und Admin-Ansicht, Landingpage-Snippet, Anleitungen. Offen ist nur das Deployment, das Alex' Konten braucht: [`docs/produktion.md`](./docs/produktion.md).
+- **Kundenportal 2.0:** Dashboard als Startseite, neue Navigation mit Suche über Strg+K bzw. ⌘K, neues Design und Bewegungssystem. Regeln in `CLAUDE.md`, Abschnitt „Kundenportal 2.0“.
 - **Oberfläche überarbeitet:** verständlichere Texte, klarere Gliederung, Filter wirken sofort. Vorher/Nachher: [`docs/screenshots/ui-ueberarbeitung/`](./docs/screenshots/ui-ueberarbeitung/).
 - **Kunden löschen:** Admins können auf der Kundenseite ganz unten einen Kunden mit allen Leads, Zugängen und Landingpage-Verbindungen endgültig löschen (Bestätigung mit der internen Kennung).
 
@@ -116,7 +117,7 @@ Leads als Karten unter `/leads/board` (Umschalter „Liste | Board“): Karten v
 
 ## Rundgang
 
-Neue Zugänge werden beim ersten Anmelden einmal durch das Portal geführt; „Rundgang starten“ (am Handy das Fragezeichen oben) wiederholt das. Schritte und Texte: `src/lib/tour/steps.ts`. Details in `CLAUDE.md`, Abschnitt „Rundgang“.
+Neue Zugänge werden beim ersten Anmelden einmal durch das Portal geführt; „Rundgang starten“ (im Konto-Menü, am Handy unter „Mehr“) wiederholt das. Schritte und Texte: `src/lib/tour/steps.ts`. Details in `CLAUDE.md`, Abschnitt „Rundgang“.
 
 ## Page-Performance
 

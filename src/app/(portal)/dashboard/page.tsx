@@ -38,7 +38,7 @@ import { leadProblem, listClients } from "@/lib/leads/queries";
 import { berlinToday } from "@/lib/tracking/range";
 import { AttentionList } from "./attention-list";
 import { MetricChart } from "./metric-chart";
-import { ChartSkeleton, ListSkeleton, OverviewSkeleton } from "./skeletons";
+import { ChartSkeleton, AttentionSkeleton, ListSkeleton, OverviewSkeleton } from "./skeletons";
 
 export const metadata = { title: pageTitle("Dashboard") };
 
@@ -115,7 +115,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
         {/* On phones the leads that wait come first; on wide screens they stand next to the chart. */}
         <div className="grid grid-cols-1 gap-4 @4xl:grid-cols-3 @4xl:gap-5">
           <div data-tour="dashboard-attention" className="min-w-0 @4xl:col-start-3 @4xl:row-start-2">
-            <Suspense fallback={<ListSkeleton />}>
+            <Suspense fallback={<AttentionSkeleton />}>
               <AttentionCard {...scope} />
             </Suspense>
           </div>

@@ -25,9 +25,14 @@ export function ChartSkeleton() {
   );
 }
 
-export function ListSkeleton({ rows = 5 }: { rows?: number }) {
+/** As tall as "Handlungsbedarf" with a full list. */
+export function AttentionSkeleton() {
+  return <ListSkeleton className="@max-4xl:min-h-[26rem]" />;
+}
+
+export function ListSkeleton({ rows = 5, className = "" }: { rows?: number; className?: string }) {
   return (
-    <div aria-hidden className={`${surface} h-full p-5 sm:p-6`}>
+    <div aria-hidden className={`${surface} h-full p-5 sm:p-6 ${className}`}>
       <div className="skeleton h-4 w-32" />
       <div className="mt-6 space-y-5">
         {Array.from({ length: rows }, (_, i) => (
