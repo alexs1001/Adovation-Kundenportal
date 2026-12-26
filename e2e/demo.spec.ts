@@ -6,8 +6,59 @@ import { openAccountMenu, SEED } from "./helpers";
 async function openDemo(page: Page) {
   await page.goto("/demo");
   await expect(page).toHaveURL(/\/dashboard$/);
+  await page.getByRole("button", { name: "Animation überspringen" }).click();
   await expect(page.getByRole("dialog")).toContainText("Willkommen bei LeadWon");
 }
+
+test("opens with cursors that build the dashboard, then the tour starts", async ({ page }) => {
+  await page.goto("/demo");
+  const opening = page.locator("[data-opening-cover]");
+  await expect(opening).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toContainText("Willkommen bei LeadWon", { timeout: 25_000 });
+  await expect(opening).toHaveCount(0);
+  // Nothing of the animation stays behind on the page.
+  expect(
+    await page.evaluate(
+      () =>
+        [...document.querySelectorAll("[data-intro], [data-intro] li")].filter((el) => {
+          const { opacity, clipPath, transform } = getComputedStyle(el);
+          return opacity !== "1" || clipPath !== "none" || transform !== "none";
+        }).length,
+    ),
+  ).toBe(0);
+});
+
+test("the opening plays once per tab, also after the demo link was left", async ({ page, context }) => {
+  await openDemo(page);
+  await lookAround(page);
+  const opening = page.locator("[data-opening-cover]");
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Handlungsbedarf" })).toBeVisible();
+  await expect(opening).toHaveCount(0);
+
+  const tab = await context.newPage();
+  await tab.goto("/dashboard");
+  await tab.getByRole("button", { name: "Animation überspringen" }).click();
+  await expect(tab.locator("[data-opening-cover]")).toHaveCount(0);
+
+  // Entered through a link to another page: no opening later on.
+  const direct = await context.newPage();
+  await direct.goto("/leads");
+  await direct
+    .getByRole("navigation", { name: "Hauptmenü" })
+    .getByRole("link", { name: "Dashboard" })
+    .click();
+  await expect(direct.getByRole("heading", { name: "Handlungsbedarf" })).toBeVisible();
+  await expect(direct.locator("[data-opening-cover]")).toHaveCount(0);
+});
+
+test("starts with the tour right away for visitors who want less motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/demo");
+  await expect(page.getByRole("dialog")).toContainText("Willkommen bei LeadWon");
+  await expect(page.locator("[data-opening-cover]")).toHaveCount(0);
+});
 
 /** Skips the tour and confirms the message that opens after it. */
 async function lookAround(page: Page) {

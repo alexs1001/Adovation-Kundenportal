@@ -41,14 +41,18 @@ export function PageHeader({
         </>
       )}
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
-        <div className="min-w-0">
+        <div data-intro="wipe" className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <h1 className={h1Class}>{title}</h1>
             {badge}
           </div>
           {subtitle && <p className="text-muted mt-1 text-sm leading-6">{subtitle}</p>}
         </div>
-        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+        {actions && (
+          <div data-intro="drag" className="flex flex-wrap items-center gap-2">
+            {actions}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -69,7 +73,7 @@ export function Card({
   children: ReactNode;
 }) {
   return (
-    <section className={`${surface} p-5 sm:p-6`}>
+    <section data-intro="paint" className={`${surface} p-5 sm:p-6`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <h2 className="text-[15px] leading-6 font-semibold tracking-[-0.01em]">{title}</h2>

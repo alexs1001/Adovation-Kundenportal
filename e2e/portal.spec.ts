@@ -327,6 +327,12 @@ test("a message opens big on the client's dashboard until it is confirmed", asyn
   const page = await context.newPage();
   await page.goto("/dashboard");
   const dialog = page.getByRole("dialog", { name: messageTitle });
+
+  // A new tab starts with the opening; the message waits for its end.
+  const skip = page.getByRole("button", { name: "Animation überspringen" });
+  await expect(skip).toBeVisible();
+  await expect(dialog).toBeHidden();
+  await skip.click();
   await expect(dialog.getByText("Wir sind ab dem 7. Januar wieder da.")).toBeVisible();
 
   // Closing it without confirming only hides it for now.

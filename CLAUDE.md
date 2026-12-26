@@ -703,3 +703,13 @@ src/lib/demo/rest.ts      Beantwortet die Anfragen des Supabase-Clients aus dem 
 - Rundgang, gelesene Ankündigungen und gelesene Chat-Kanäle merkt sich das Cookie des Besuchers. Jeder Aufruf von `/demo` beginnt von vorn.
 - Login, Mail-Links und Links zu echten Leads beenden die Demo von selbst. „Demo beenden“ meldet einen daneben angemeldeten Nutzer nicht ab.
 - Alle Demo-IDs beginnen mit `de300000-`. Telefonnummern stammen aus den Bereichen, die die Bundesnetzagentur für Film und Beispiele freihält, E-Mail-Adressen von example.com.
+
+### Start-Animation (2026-12-26)
+
+Cursor bilden das Logo und bauen dann die echte Startseite zusammen (`/dashboard`, für Admins `/admin`). Keine Migration, keine neue Abhängigkeit.
+
+- **Wann:** einmal pro Browser-Tab (`sessionStorage`, `src/lib/opening/session.ts`), nicht beim Neuladen und nicht beim Zurückkommen in einen offenen Tab. Wer den Tab über einen anderen Link öffnet (z. B. zu einem Lead aus einer Mail), landet direkt dort und sieht sie auch später nicht. `/demo` setzt den Merker zurück und spielt sie immer ab. Überspringbar, entfällt bei `prefers-reduced-motion`.
+- **Aufbau:** Ablauf als reine Zeitfunktion in `src/lib/opening/plan.ts`, Zeichnung in `src/components/opening/`. Die Seite wird nur über pausierte Web Animations bewegt, nie verändert.
+- Was mitspielt, trägt `data-intro="paint|wipe|drag"` (Listenpunkte darin erscheinen einzeln), das Logo `data-intro-logo`. `PageHeader`, `Card` und `PipelineHero` haben es schon; neue Teile der Startseiten brauchen es, sonst stehen sie von Anfang an da.
+- Was sich von selbst über die Seite legt (Rundgang, Nachrichten), wartet mit `useOpening()` auf das Ende.
+- E2E: `skipOpening()` in `e2e/helpers.ts` schaltet sie ab, `login()` macht das schon.

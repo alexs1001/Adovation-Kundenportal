@@ -42,6 +42,7 @@ async function magicLinkFor(request: APIRequestContext, email: string, after: nu
 
 /** Logs in by e-mail link and lands on the first portal page. */
 export async function loginWithLink(page: Page, email: string) {
+  await skipOpening(page);
   const started = Date.now();
   await page.goto("/login");
   await page.getByLabel("E-Mail-Adresse").fill(email);
@@ -51,6 +52,11 @@ export async function loginWithLink(page: Page, email: string) {
   // The link points at the configured site URL; follow it on the app under test.
   const url = new URL(link);
   await page.goto(url.pathname + url.search);
+}
+
+/** Starts as if this tab had shown the portal before, without the opening animation. */
+export async function skipOpening(page: Page) {
+  await page.addInitScript(() => sessionStorage.setItem("opened", "1"));
 }
 
 /** Closes the guided tour that starts by itself for accounts that have not seen it. */

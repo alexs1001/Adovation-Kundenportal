@@ -1,6 +1,7 @@
 import { connection } from "next/server";
 import { BRAND } from "@/lib/brand";
 import { DEMO_COOKIE, demoCookieOptions, NEW_DEMO, serializeDemoState } from "@/lib/demo/mode";
+import { OPENED_KEY } from "@/lib/opening/session";
 import { publicEnv } from "@/lib/env";
 
 /**
@@ -21,6 +22,7 @@ export async function GET() {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
+<script>try{sessionStorage.removeItem("${OPENED_KEY}")}catch{}</script>
 <meta http-equiv="refresh" content="0;url=/dashboard">
 <title>${title}</title>
 <meta name="description" content="${description}">
@@ -32,7 +34,7 @@ export async function GET() {
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f3f2f0;font:16px system-ui,sans-serif}a{color:#6b6762}</style>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0e0d0c;font:16px system-ui,sans-serif}a{color:#6b6762}</style>
 </head>
 <body><a href="/dashboard">Demo wird geöffnet …</a></body>
 </html>`;

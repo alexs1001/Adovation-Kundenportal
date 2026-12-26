@@ -13,6 +13,7 @@ import {
   type ReactNode,
 } from "react";
 import { Icon } from "@/components/icons";
+import { useOpening } from "@/components/opening/provider";
 import { primaryButton, secondaryButton } from "@/components/ui";
 import { placeBubble, scrollNeeded, type Placement } from "@/lib/tour/position";
 import { EXAMPLE_LEAD_PATH, type TourStep } from "@/lib/tour/steps";
@@ -39,10 +40,11 @@ export function TourProvider({
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [offered, setOffered] = useState(false);
+  const opening = useOpening();
 
   const start = useCallback(() => setOpen(true), []);
 
-  if (autoStart && !offered && AUTO_START_PATHS.includes(pathname)) {
+  if (autoStart && !opening && !offered && AUTO_START_PATHS.includes(pathname)) {
     setOffered(true);
     setOpen(true);
   }

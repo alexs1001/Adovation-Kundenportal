@@ -31,6 +31,7 @@ import {
   previousText,
   tileMetrics,
 } from "@/lib/dashboard/view";
+import type { PieceKind } from "@/lib/opening/plan";
 import { firstName, greeting } from "@/lib/display-name";
 import { formatRelative } from "@/lib/format";
 import { isLeadStatus, STATUS_LABELS } from "@/lib/leads/constants";
@@ -101,7 +102,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
       )}
       <PendingRegion className="@container space-y-6 lg:space-y-7">
         <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
-          <div className="min-w-0">
+          <div data-intro="wipe" className="min-w-0">
             <p className="text-muted text-[13px] leading-5">
               {[longDate.format(now), organisation].filter(Boolean).join(" · ")}
             </p>
@@ -132,7 +133,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
             data-tour="dashboard-numbers"
             className="min-w-0 @max-4xl:mt-3 @4xl:col-span-3 @4xl:row-start-1"
           >
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div data-intro="wipe" className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-[15px] font-semibold tracking-[-0.01em]">Überblick</h2>
               <div className="flex min-w-0 flex-wrap items-center gap-2">
                 {admin && clients.length > 0 && (
@@ -222,6 +223,7 @@ function QuickActions({ session, clientId }: { session: Session; clientId: strin
   return (
     <nav
       aria-label="Schnellzugriff"
+      data-intro="drag"
       className="-mx-4 flex max-w-[100vw] [scrollbar-width:none] gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:px-0"
     >
       {actions.map(({ href, label, icon, download }) =>
@@ -276,7 +278,7 @@ async function Tiles(props: Scope & { range: DashboardRange }) {
   };
 
   return (
-    <ul className={`${tileGrid} @4xl:grid-cols-5`}>
+    <ul data-intro="paint" className={`${tileGrid} @4xl:grid-cols-5`}>
       {tileMetrics(data).map((m) => {
         const delta = deltaView(m);
         return (
@@ -320,7 +322,7 @@ async function ChartCard(props: Scope & { range: DashboardRange }) {
   const data = await metricsFor(props);
   const previous = range.period === "heute" ? "Gestern" : spanText(range.previous);
   return (
-    <section aria-label="Verlauf" className={`${surface} h-full p-5 sm:p-6`}>
+    <section aria-label="Verlauf" data-intro="paint" className={`${surface} h-full p-5 sm:p-6`}>
       <MetricChart
         metrics={chartMetrics(data)}
         labels={range.buckets.map((b) => b.label)}
@@ -336,15 +338,18 @@ function ListCard({
   title,
   count,
   link,
+  intro = "paint",
   children,
 }: {
   title: string;
   count?: number;
   link?: { href: string; label: string };
+  /** How the card arrives in the opening of the demo. */
+  intro?: PieceKind;
   children: ReactNode;
 }) {
   return (
-    <section className={`${surface} flex h-full flex-col p-5 sm:p-6`}>
+    <section data-intro={intro} className={`${surface} flex h-full flex-col p-5 sm:p-6`}>
       <div className="mb-2 flex items-center justify-between gap-3">
         <h2 className="flex items-center gap-2 text-[15px] leading-6 font-semibold tracking-[-0.01em]">
           {title}
@@ -386,6 +391,7 @@ async function AttentionCard(scope: Scope) {
   return (
     <ListCard
       title="Handlungsbedarf"
+      intro="drag"
       count={total}
       link={
         newCount > 0 ? { href: `/leads?status=new${client && `&${client}`}`, label: "Alle neuen" } : undefined
