@@ -38,7 +38,7 @@ export function SidebarNav({ groups, counter }: { groups: NavGroup[]; counter: R
     groups.flatMap((g) => g.items),
   );
   return (
-    <nav aria-label="Hauptmenü" data-tour="nav">
+    <nav aria-label="Hauptmenü" data-tour="nav" data-intro="paint">
       <Glider
         className="space-y-5"
         indicator="rounded-lg bg-surface shadow-control ring-1 ring-black/5 dark:bg-subtle dark:ring-white/6"
@@ -111,6 +111,7 @@ export function TabBar({
       <nav
         aria-label="Hauptmenü"
         data-tour="nav"
+        data-intro="drag"
         // On the blurred element itself: on a parent it would cut the blur off from the page.
         style={{ viewTransitionName: "app-tabbar" }}
         className="bg-surface/94 shadow-pop pointer-events-auto w-full max-w-md rounded-[20px] p-1.5 backdrop-blur-xl backdrop-saturate-150"

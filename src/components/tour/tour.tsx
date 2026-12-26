@@ -12,6 +12,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
+import { DemoIntro } from "@/components/demo-intro/demo-intro";
 import { Icon } from "@/components/icons";
 import { primaryButton, secondaryButton } from "@/components/ui";
 import { placeBubble, scrollNeeded, type Placement } from "@/lib/tour/position";
@@ -29,20 +30,26 @@ const TourContext = createContext<() => void>(() => {});
 export function TourProvider({
   steps,
   autoStart,
+  opening = false,
   children,
 }: {
   steps: TourStep[];
   autoStart: boolean;
+  /** Demo only: the dashboard is put together by cursors before the tour starts. */
+  opening?: boolean;
   children: ReactNode;
 }) {
   const router = useRouter();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [offered, setOffered] = useState(false);
+  // Decided once: it belongs to opening the link, not to coming back to the dashboard later.
+  const [playing, setPlaying] = useState(opening && autoStart && pathname === "/dashboard");
+  const endOpening = useCallback(() => setPlaying(false), []);
 
   const start = useCallback(() => setOpen(true), []);
 
-  if (autoStart && !offered && AUTO_START_PATHS.includes(pathname)) {
+  if (autoStart && !playing && !offered && AUTO_START_PATHS.includes(pathname)) {
     setOffered(true);
     setOpen(true);
   }
@@ -59,6 +66,7 @@ export function TourProvider({
   return (
     <TourContext value={start}>
       {children}
+      {playing && <DemoIntro onDone={endOpening} />}
       {open && <Tour steps={steps} onClose={close} />}
     </TourContext>
   );

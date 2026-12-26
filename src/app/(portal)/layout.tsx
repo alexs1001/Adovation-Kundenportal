@@ -57,6 +57,7 @@ export default async function PortalLayout({ children }: LayoutProps<"/">) {
     <TourProvider
       steps={tourSteps({ admin, demo: session.demo, nav: groups.flatMap((g) => g.items.map((i) => i.href)) })}
       autoStart={!session.tourSeen}
+      opening={session.demo}
     >
       <ToastProvider>
         <div className="lg:bg-canvas flex min-h-full flex-1 flex-col">
@@ -71,13 +72,14 @@ export default async function PortalLayout({ children }: LayoutProps<"/">) {
             <Link
               href="/"
               aria-label="Startseite"
+              data-intro-logo
               className="relative mb-7 flex h-8 items-center overflow-hidden rounded-md px-1.5"
             >
               <Logo className="rail:opacity-0 transition-opacity duration-150" />
               <LogoMark className="rail:opacity-100 absolute left-1.5 h-7 w-auto opacity-0 transition-opacity duration-150" />
             </Link>
             <SidebarNav groups={groups} counter={counter} />
-            <div className="mt-auto pt-4">
+            <div data-intro="drag" className="mt-auto pt-4">
               <SidebarAccount identity={identity} />
             </div>
           </aside>
@@ -87,21 +89,21 @@ export default async function PortalLayout({ children }: LayoutProps<"/">) {
             style={{ viewTransitionName: "app-topbar" }}
             className="bg-background/94 lg:border-line lg:border-b-line/70 sticky top-0 z-20 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center justify-between gap-4 px-4 pt-[env(safe-area-inset-top)] backdrop-blur-xl backdrop-saturate-150 transition-[margin] duration-(--t-modal) ease-out sm:px-6 lg:mt-2 lg:mr-2 lg:ml-(--sidebar) lg:h-12 lg:rounded-t-2xl lg:border lg:pr-2 lg:pl-3"
           >
-            <Link href="/" aria-label="Startseite" className="lg:hidden">
+            <Link href="/" aria-label="Startseite" data-intro-logo className="lg:hidden">
               <Logo />
             </Link>
-            <div className="flex items-center gap-2 lg:hidden">
+            <div data-intro="drag" className="flex items-center gap-2 lg:hidden">
               {session.demo && <DemoBadge />}
               <MobileSearchButton>
                 <Icon name="search" />
               </MobileSearchButton>
             </div>
-            <div className="hidden min-w-0 items-center gap-2.5 lg:flex">
+            <div data-intro="wipe" className="hidden min-w-0 items-center gap-2.5 lg:flex">
               <SidebarToggle className="text-muted hover:bg-hover hover:text-ink flex size-8 items-center justify-center rounded-lg transition-colors" />
               <span aria-hidden className="bg-line-strong h-4 w-px" />
               <Breadcrumbs groups={groups} />
             </div>
-            <div className="hidden items-center gap-3 lg:flex">
+            <div data-intro="drag" className="hidden items-center gap-3 lg:flex">
               {session.demo && <DemoBadge />}
               <SearchTrigger />
             </div>
