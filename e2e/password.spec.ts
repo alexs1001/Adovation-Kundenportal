@@ -4,6 +4,7 @@ import { loginWithLink, openAccountMenu, SEED, skipTour } from "./helpers";
 const PASSWORD = "Keller blau Sonne 7";
 
 test("first link login offers a password, which then works for the next login", async ({ page }) => {
+  test.setTimeout(60_000); // walks through every step of the guided tour
   await loginWithLink(page, SEED.clientA2);
 
   // First login by link: the portal asks for a password.

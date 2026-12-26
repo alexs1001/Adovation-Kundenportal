@@ -103,12 +103,13 @@ function Tour({ steps, onClose }: { steps: TourStep[]; onClose: (finished: boole
     const el = dialog.current!;
     el.showModal();
     const root = document.documentElement;
-    const { overflow, scrollbarGutter } = root.style;
-    if (window.innerWidth > root.clientWidth) root.style.scrollbarGutter = "stable";
+    const { overflow, paddingRight } = root.style;
+    // Keeps the place of the scrollbar, so the page does not jump sideways.
+    root.style.paddingRight = `${window.innerWidth - root.clientWidth}px`;
     root.style.overflow = "hidden";
     return () => {
       root.style.overflow = overflow;
-      root.style.scrollbarGutter = scrollbarGutter;
+      root.style.paddingRight = paddingRight;
       el.close();
     };
   }, []);

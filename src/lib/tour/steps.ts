@@ -13,8 +13,7 @@ export interface TourStep {
 /** Lead with made-up data, so the tour works before the first real lead has arrived. */
 export const EXAMPLE_LEAD_PATH = "/leads/beispiel";
 
-/** One element can stand for several steps: data-tour="account tour-button". */
-const mark = (name: string) => `[data-tour~="${name}"]`;
+const mark = (name: string) => `[data-tour="${name}"]`;
 const navLink = (href: string) => `${mark("nav")} a[href="${href}"]`;
 
 /**
@@ -27,20 +26,13 @@ export function tourSteps({ admin, nav }: { admin: boolean; nav: string[] }): To
     {
       id: "welcome",
       title: `Willkommen bei ${BRAND.name}`,
-      text: "Wir zeigen Ihnen in etwa einer Minute, wo Sie was finden. Mit „Weiter“ geht es zum nächsten Schritt.",
+      text: "Wir zeigen Ihnen in etwa zwei Minuten, wo Sie was finden. Mit „Weiter“ geht es zum nächsten Schritt.",
     },
     {
       id: "nav",
       target: mark("nav"),
       title: "Ihr Menü",
       text: "Hier wechseln Sie zwischen den Bereichen. Die Zahl in Magenta zeigt, wie viele Leads auf Sie warten.",
-    },
-    !admin && {
-      id: "dashboard",
-      path: "/dashboard",
-      target: mark("dashboard-attention"),
-      title: "Ihr Dashboard",
-      text: "Hier starten Sie. Ganz oben steht, wer auf Ihren Anruf wartet, darunter Ihre wichtigsten Zahlen und was zuletzt passiert ist.",
     },
     admin && {
       id: "clients",
@@ -55,6 +47,28 @@ export function tourSteps({ admin, nav }: { admin: boolean; nav: string[] }): To
       target: mark("new-client"),
       title: "Neuen Kunden anlegen",
       text: "Hier legen Sie einen Kunden an. Danach laden Sie dessen Mitarbeiter ein und verbinden die Landingpage.",
+    },
+    {
+      id: "attention",
+      path: "/dashboard",
+      target: mark("dashboard-attention"),
+      title: "Wer wartet auf Sie?",
+      text: "Auf dem Dashboard steht unter „Handlungsbedarf“, bei wem Sie sich melden sollten. Der Hörer ruft an, der Haken setzt einen neuen Lead auf „Kontaktiert“.",
+    },
+    {
+      id: "numbers",
+      path: "/dashboard",
+      target: mark("dashboard-numbers"),
+      title: "Ihre Zahlen",
+      text: admin
+        ? "Die wichtigsten Zahlen im Vergleich zum Zeitraum davor. Oben wählen Sie den Kunden und den Zeitraum. Ein Tipp auf eine Zahl zeigt mehr dazu."
+        : "Die wichtigsten Zahlen im Vergleich zum Zeitraum davor. Den Zeitraum wählen Sie oben rechts. Ein Tipp auf eine Zahl zeigt mehr dazu.",
+    },
+    {
+      id: "search",
+      target: mark("search"),
+      title: "Alles schnell finden",
+      text: "Von jeder Seite aus suchen Sie hier nach Name, Telefonnummer oder Postleitzahl oder springen direkt zu einem Bereich.",
     },
     has("/heute") && {
       id: "today",
@@ -122,14 +136,8 @@ export function tourSteps({ admin, nav }: { admin: boolean; nav: string[] }): To
     {
       id: "account",
       target: mark("account"),
-      title: "Ihr Zugang",
-      text: "Hier ändern Sie Ihren Namen und Ihr Passwort, schalten auf die dunkle Ansicht um und melden sich ab.",
-    },
-    {
-      id: "restart",
-      target: mark("tour-button"),
       title: "Das war’s schon",
-      text: "Hinter diesem Knopf finden Sie auch „Rundgang starten“, falls Sie alles noch einmal sehen möchten.",
+      text: "Hier finden Sie Ihren Zugang mit Name und Passwort, die dunkle Ansicht und „Abmelden“. Auch diesen Rundgang starten Sie hier jederzeit neu.",
     },
   ];
   return steps.filter((s): s is TourStep => s !== false);

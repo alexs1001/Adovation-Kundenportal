@@ -32,6 +32,7 @@ export function SearchTrigger() {
       type="button"
       onClick={openCommandPalette}
       aria-keyshortcuts="Meta+K Control+K"
+      data-tour="search"
       className="border-line-strong bg-surface text-muted shadow-control hover:border-muted/50 flex h-8 w-60 items-center gap-2 rounded-lg border pr-1.5 pl-2.5 text-[13px] transition-colors"
     >
       <Icon name="search" className="size-4" />

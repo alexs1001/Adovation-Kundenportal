@@ -245,7 +245,7 @@ Stil: ruhige, hochwertige Software (seit 2026-12-26, Abschnitt 13 „Kundenporta
 
 ### Kunden-Ansicht
 
-- **Dashboard** (`/dashboard`, Startseite nach dem Login für Kunden und Admins): Begrüßung, Kennzahlen mit Vergleich, Verlauf, Handlungsbedarf, neueste Leads, letzte Aktivität.
+- **Dashboard** (`/dashboard`, Startseite nach dem Login für Kunden; Admins starten auf `/admin`): Begrüßung, Kennzahlen mit Vergleich, Verlauf, Handlungsbedarf, neueste Leads, letzte Aktivität.
 - **Login:** E-Mail und Passwort oder E-Mail-Magic-Link. Beim ersten Login per Link wird angeboten, ein Passwort festzulegen (überspringbar). Der Link bleibt der Weg bei vergessenem Passwort. Passwort unter „Mein Zugang“ änderbar.
 - **Lead-Liste:** neueste zuerst, Filter nach Status und Zeitraum, Suche nach Name/Telefon/PLZ. Neue Leads deutlich markiert.
 - **Lead-Detail:** alle Angaben, Telefonnummer und E-Mail als Tipp-Links (`tel:`, `mailto:`), Statuswechsel mit einem Tipp, Notizen, Verlauf. Bei Status „Auftrag" Auftragswert eintragen.
@@ -583,8 +583,9 @@ Zweite Ansicht der Leads unter `/leads/board`, Umschalter „Liste | Board“ (`
 Geführtes Tutorial für neue Zugänge: Hervorhebung mit Pfeil, „Weiter“, „Zurück“, „Überspringen“. Keine Migration, keine neue Abhängigkeit.
 
 - Schritte und Texte in `src/lib/tour/steps.ts` (getrennt für Admin und Kunde, nur Bereiche, die im Menü des Nutzers stehen; `/heute` ist schon vorgesehen). Position von Sprechblase und Ausschnitt in `position.ts` (reine Logik, getestet), Anzeige in `src/components/tour/tour.tsx` (modaler `<dialog>`, liegt im Portal-Layout und überlebt Seitenwechsel).
+- Seit Kundenportal 2.0: Handlungsbedarf, Zahlen und Suche sind eigene Schritte; der letzte Schritt zeigt das Konto-Menü, in dem der Rundgang neu startet.
 - Hervorgehoben wird das sichtbare Element mit `data-tour="…"`. Wer so ein Element entfernt oder umbaut, muss den Schritt anpassen; `e2e/password.spec.ts` läuft den ganzen Kunden-Rundgang ab. Fehlt ein Ziel, erscheint der Schritt nach 6 Sekunden ohne Hervorhebung.
-- Startet von selbst auf der Startseite (`/dashboard`), solange `tour_seen` in den `user_metadata` fehlt, also einmal pro Zugang und erst nach der Passwort-Frage. Gesetzt wird der Wert bei „Fertig“ oder „Überspringen“. Er steuert nur die Oberfläche, keine Rechte.
+- Startet von selbst auf der Startseite (`/dashboard`, Admins `/admin`), solange `tour_seen` in den `user_metadata` fehlt, also einmal pro Zugang und erst nach der Passwort-Frage. Gesetzt wird der Wert bei „Fertig“ oder „Überspringen“. Er steuert nur die Oberfläche, keine Rechte.
 - Erneut starten: „Rundgang starten“ im Konto-Menü der Seitenleiste, am Handy unter „Mehr“.
 - `/leads/beispiel` zeigt einen erfundenen Lead ohne Funktion (`inert`), damit der Rundgang auch ohne echte Leads erklärt, wie man einen Lead bearbeitet.
 - E2E: Nach dem ersten Login liegt der Rundgang über der Seite, `login()` in `e2e/helpers.ts` überspringt ihn.
@@ -620,7 +621,7 @@ src/lib/next-path.ts                 Ziel nach dem Login (`?next=`), nur eigene 
 
 - Dashboard zeigt nur echte Daten des Nutzers: neue Leads, Conversion-Rate (nur mit Page-Performance, sonst Kontaktquote), erste Reaktion (kürzer ist besser), Aufträge, Auftragswert. Werbekosten, Klicks und ROAS fehlen bewusst, weil es keine Anbindung an Google Ads gibt.
 - Handlungsbedarf (`src/lib/dashboard/attention.ts`): neue und überfällige Leads zuerst, dann Leads ohne Bewegung, dann Aufträge ohne Auftragswert. Eine spätere Wiedervorlage (PR 16) gehört hier hinein.
-- `/` und alle „kein Zugriff“-Weiterleitungen gehen auf `/dashboard`. Direkte Links überleben den Login: `?next=` bzw. beim Magic Link ein httpOnly-Cookie, beides durch `safeNextPath()` geprüft.
+- `/` geht für Kunden auf `/dashboard`, für Admins auf `/admin` (`homeHref()`); „kein Zugriff“-Weiterleitungen gehen auf `/dashboard`. Direkte Links überleben den Login: `?next=` bzw. beim Magic Link ein httpOnly-Cookie, beides durch `safeNextPath()` geprüft.
 - Der Name in der Begrüßung steht in `user_metadata.display_name` („Mein Zugang“), sonst `profiles.full_name`. Er steuert keine Rechte.
 - Eingeklappte Seitenleiste und dunkler Modus werden pro Gerät gespeichert.
 - Der Adminbereich hat nur das neue Aussehen, seine Funktionen sind unverändert.

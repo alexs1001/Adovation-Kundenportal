@@ -71,7 +71,7 @@ export function SidebarAccount({ identity }: { identity: Identity }) {
       label="Konto"
       side="top"
       className="sm:w-64"
-      triggerTour="account tour-button"
+      triggerTour="account"
       triggerClass="group relative flex w-full items-center gap-2.5 rounded-lg p-1.5 text-left transition-colors hover:bg-hover data-[open=true]:bg-press"
       trigger={
         <>
@@ -117,7 +117,7 @@ export function MoreTab({ identity, groups }: { identity: Identity; groups: NavG
         type="button"
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
-        data-tour="account tour-button"
+        data-tour="account"
         className="text-muted relative z-10 flex h-[50px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[14px] text-[11px] leading-none font-medium transition-[color,transform] active:scale-95"
       >
         <Icon name="more" className="size-[21px]" />

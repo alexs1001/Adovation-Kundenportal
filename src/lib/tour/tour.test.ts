@@ -8,9 +8,17 @@ describe("tourSteps", () => {
   it("leads clients only through sections they have", () => {
     const steps = ids(false, ["/leads"]);
     expect(steps[0]).toBe("welcome");
-    expect(steps.at(-1)).toBe("restart");
+    expect(steps.at(-1)).toBe("account");
     for (const id of ["clients", "new-client", "today", "reports", "performance"]) {
       expect(steps).not.toContain(id);
+    }
+  });
+
+  it("explains the dashboard and the search to everyone", () => {
+    for (const admin of [true, false]) {
+      expect(ids(admin, ["/dashboard", "/leads"])).toEqual(
+        expect.arrayContaining(["attention", "numbers", "search"]),
+      );
     }
   });
 
