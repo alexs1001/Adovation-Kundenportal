@@ -585,26 +585,33 @@ html:has(.modal[open]) {
   }
 }
 
-/* Opening of the demo: dark from the first paint, so the finished page does not flash. If the
-   script never runs, the cover lifts by itself. */
-.demo-intro {
-  view-transition-name: demo-intro;
+/* Opening of the portal (components/opening): in a new tab dark from the first paint, see
+   lib/opening/session.ts. If the page's scripts never run, the cover lifts by itself. */
+[data-opening] body {
   background: #0e0d0c;
-  animation: demo-intro-lift 0s 15s forwards;
 }
-@keyframes demo-intro-lift {
+.opening {
+  display: none;
+  view-transition-name: opening;
+  background: #0e0d0c;
+  animation: opening-lift 0s 15s forwards;
+}
+[data-opening] .opening {
+  display: block;
+}
+@keyframes opening-lift {
   to {
     visibility: hidden;
   }
 }
 /* While the page streams in behind it, its parts move in layers of their own: stay above them. */
-::view-transition-group(demo-intro) {
+::view-transition-group(opening) {
   animation: none;
   z-index: 100;
 }
-::view-transition-old(demo-intro) {
+::view-transition-old(opening) {
   display: none;
 }
-::view-transition-new(demo-intro) {
+::view-transition-new(opening) {
   animation: none;
 }

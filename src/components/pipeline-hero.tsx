@@ -28,6 +28,7 @@ export function PipelineHero({
   return (
     <section
       aria-label={eyebrow}
+      data-intro="paint"
       className={`${surface} grid gap-x-14 gap-y-7 p-5 sm:p-7 lg:grid-cols-[1fr_1.25fr]`}
     >
       <div className="flex flex-col">

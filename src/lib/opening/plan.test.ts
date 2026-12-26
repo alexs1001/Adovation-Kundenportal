@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cursorPosition, GATHER_MS, markPoints, planIntro, swarmPosition, type Piece } from "./intro";
+import { cursorPosition, GATHER_MS, markPoints, planOpening, swarmPosition, type Piece } from "./plan";
 
 const rect = (x: number, y: number, width: number, height: number) => ({ x, y, width, height });
 const pieces: Piece[] = [
@@ -36,8 +36,8 @@ describe("swarmPosition", () => {
   });
 });
 
-describe.each(Object.entries(screens))("planIntro on a %s", (_, view) => {
-  const plan = planIntro(pieces, homes, view);
+describe.each(Object.entries(screens))("planOpening on a %s", (_, view) => {
+  const plan = planOpening(pieces, homes, view);
 
   it("builds every piece and every row before the cursors leave", () => {
     plan.pieces.forEach((p, i) => {

@@ -1,4 +1,4 @@
-import { MARK, type Point, type Rect } from "@/lib/demo/intro";
+import { MARK, type Point, type Rect } from "@/lib/opening/plan";
 
 export interface Colors {
   ink: string;

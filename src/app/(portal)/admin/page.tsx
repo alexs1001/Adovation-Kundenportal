@@ -79,7 +79,12 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
           Legen Sie oben über „Neuer Kunde“ den ersten Kunden an.
         </EmptyState>
       ) : (
-        <section aria-label="Kundenliste" data-tour="client-list" className={`${surface} overflow-hidden`}>
+        <section
+          aria-label="Kundenliste"
+          data-tour="client-list"
+          data-intro="drag"
+          className={`${surface} overflow-hidden`}
+        >
           <div
             className={`${COLUMNS} text-muted border-line hidden border-b px-6 py-3 text-xs font-medium lg:grid`}
           >

@@ -31,7 +31,7 @@ import {
   previousText,
   tileMetrics,
 } from "@/lib/dashboard/view";
-import type { PieceKind } from "@/lib/demo/intro";
+import type { PieceKind } from "@/lib/opening/plan";
 import { firstName, greeting } from "@/lib/display-name";
 import { formatRelative } from "@/lib/format";
 import { isLeadStatus, STATUS_LABELS } from "@/lib/leads/constants";

@@ -1,6 +1,7 @@
 import { connection } from "next/server";
 import { BRAND } from "@/lib/brand";
 import { DEMO_COOKIE, demoCookieOptions, NEW_DEMO, serializeDemoState } from "@/lib/demo/mode";
+import { OPENED_KEY } from "@/lib/opening/session";
 import { publicEnv } from "@/lib/env";
 
 /**
@@ -21,6 +22,7 @@ export async function GET() {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
+<script>try{sessionStorage.removeItem("${OPENED_KEY}")}catch{}</script>
 <meta http-equiv="refresh" content="0;url=/dashboard">
 <title>${title}</title>
 <meta name="description" content="${description}">
