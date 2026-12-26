@@ -6,12 +6,15 @@ import { useToast } from "@/components/toast";
 import { FormError, inputClass, primaryButton, secondaryButton } from "@/components/ui";
 import type { LeadStatus } from "@/lib/database.types";
 import { STATUS_LABELS } from "@/lib/leads/constants";
-import { addLeadNote, setLeadStatus } from "../actions";
+import { addLeadNote, setLeadStatus, type ActionState } from "../actions";
 
 /** The way from lead to order, shown as steps; the other two end it. */
 const STEPS: LeadStatus[] = ["new", "contacted", "appointment", "won"];
 const EXITS: LeadStatus[] = ["lost", "invalid"];
-const NO_CONNECTION = { ok: false, error: "Keine Verbindung. Bitte versuchen Sie es noch einmal." };
+const NO_CONNECTION: ActionState = {
+  ok: false,
+  error: "Keine Verbindung. Bitte versuchen Sie es noch einmal.",
+};
 
 export function StatusControls({
   leadId,
@@ -41,6 +44,10 @@ export function StatusControls({
       const result = await setLeadStatus({}, form).catch(() => NO_CONNECTION);
       if (result.error) {
         setError(result.error);
+        return;
+      }
+      if (result.notice) {
+        toast({ text: result.notice });
         return;
       }
       setEditsValue(false);
@@ -164,6 +171,10 @@ export function NoteForm({ leadId }: { leadId: string }) {
           const result = await addLeadNote({}, data).catch(() => NO_CONNECTION);
           if (result.error) {
             setError(result.error);
+            return;
+          }
+          if (result.notice) {
+            toast({ text: result.notice });
             return;
           }
           form.current?.reset();

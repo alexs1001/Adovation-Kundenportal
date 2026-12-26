@@ -4,6 +4,7 @@ import { z } from "zod";
 import { requireAdmin, requireSession } from "@/lib/auth";
 import { BODY_MAX, CHANNEL_NAME_MAX, CHAT_EMOJIS } from "@/lib/chat/chat";
 import { removeChatFiles } from "@/lib/chat/files";
+import { DEMO_NOTICE } from "@/lib/demo/mode";
 import { createClient } from "@/lib/supabase/server";
 
 export type ChatActionResult = { ok: true; id?: string } | { ok: false; error: string };
@@ -14,7 +15,7 @@ const failed = (event: string, code: string | undefined, error: string): ChatAct
 };
 
 export async function editMessageAction(id: string, body: string): Promise<ChatActionResult> {
-  await requireSession();
+  if ((await requireSession()).demo) return { ok: false, error: DEMO_NOTICE };
   const parsed = z.object({ id: z.uuid(), body: z.string().trim().max(BODY_MAX) }).safeParse({ id, body });
   if (!parsed.success) return { ok: false, error: `Höchstens ${BODY_MAX} Zeichen pro Nachricht.` };
   const supabase = await createClient();
@@ -26,7 +27,7 @@ export async function editMessageAction(id: string, body: string): Promise<ChatA
 }
 
 export async function deleteMessageAction(id: string): Promise<ChatActionResult> {
-  await requireSession();
+  if ((await requireSession()).demo) return { ok: false, error: DEMO_NOTICE };
   const messageId = z.uuid().parse(id);
   const supabase = await createClient();
   const { data: message } = await supabase
@@ -46,7 +47,7 @@ export async function deleteMessageAction(id: string): Promise<ChatActionResult>
 }
 
 export async function reactAction(id: string, emoji: string): Promise<ChatActionResult> {
-  await requireSession();
+  if ((await requireSession()).demo) return { ok: false, error: DEMO_NOTICE };
   const parsed = z.object({ id: z.uuid(), emoji: z.enum(CHAT_EMOJIS) }).parse({ id, emoji });
   const supabase = await createClient();
   const { error } = await supabase.rpc("chat_react", { p_message_id: parsed.id, p_emoji: parsed.emoji });

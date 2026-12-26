@@ -684,3 +684,22 @@ src/components/shell/chat-badge.tsx           Zahl der ungelesenen Nachrichten i
 - E-Mail: 30 Sekunden nach dem Senden an alle auf der anderen Seite, die noch nicht gelesen haben (`chat_claim_notifications`), jeweils einzeln an die Login-Adresse. Danach erst wieder, wenn sie gelesen haben, höchstens einmal am Tag. Läuft über `after()`, also ohne Garantie, falls der Server in den 30 Sekunden beendet wird.
 - Ein offener Chat füllt am Handy den ganzen Bildschirm, die Tab-Leiste ist dort ausgeblendet (`page-frame.tsx`). Die Liste ist mit `flex-col-reverse` gebaut: Scrollposition 0 ist das Ende.
 - Offen: Aufbewahrungsfrist der Chats (wie bei Leads, Abschnitt 11).
+
+### Demo zum Verschicken (2026-12-26)
+
+`/demo` öffnet ohne Login die Kunden-Ansicht mit erfundenen Daten, beginnt mit dem Rundgang und speichert nichts. Keine Migration, keine Umgebungsvariable, kein Demo-Kunde in der Datenbank.
+
+```
+src/app/demo/route.ts     Einstieg: setzt das Cookie, liefert Titel und Bild für die Link-Vorschau (public/demo-preview.jpg)
+src/lib/demo/mode.ts      Cookie `leadwon_demo` (4 Stunden), Weiche für den Proxy
+src/lib/demo/data.ts      Erfundene Daten, relativ zu jetzt und sonst immer gleich
+src/lib/demo/functions.ts Die lesenden Postgres-Funktionen, nachgerechnet aus diesen Daten
+src/lib/demo/rest.ts      Beantwortet die Anfragen des Supabase-Clients aus dem Speicher statt über das Netz
+```
+
+- **Trennung:** Mit dem Cookie liefert `createClient()` einen Client ohne Adresse und Schlüssel des echten Projekts. Er lehnt jeden Schreibzugriff ab. Das Cookie gibt also keinen Zugriff, es tauscht nur die Datenquelle. Demo-Nutzer haben die Rolle `client`; der Service-Role-Client darf in Code, den Kunden erreichen, auch deshalb nicht vorkommen.
+- **Neue Funktion einbauen:** Neue Tabellen in `data.ts` (und Verknüpfungen in `RELATIONS`) ergänzen, neue lesende RPCs in `functions.ts`. Fehlt etwas, wirft die Abfrage einen Fehler und die Seite zeigt ihn in der Demo; `e2e/demo.spec.ts` ruft alle Bereiche auf. Neue Server Actions für Kunden prüfen `session.demo` und antworten mit `DEMO_NOTICE`.
+- Der Chat in der Demo hat keine Dateien, weil die im Storage liegen. Senden, Bearbeiten und Reagieren antworten mit `DEMO_NOTICE`.
+- Rundgang, gelesene Ankündigungen und gelesene Chat-Kanäle merkt sich das Cookie des Besuchers. Jeder Aufruf von `/demo` beginnt von vorn.
+- Login, Mail-Links und Links zu echten Leads beenden die Demo von selbst. „Demo beenden“ meldet einen daneben angemeldeten Nutzer nicht ab.
+- Alle Demo-IDs beginnen mit `de300000-`. Telefonnummern stammen aus den Bereichen, die die Bundesnetzagentur für Film und Beispiele freihält, E-Mail-Adressen von example.com.

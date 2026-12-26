@@ -49,9 +49,11 @@ export function TourProvider({
 
   const close = (finished: boolean) => {
     setOpen(false);
-    if (finished) router.push("/");
-    else if (pathname === EXAMPLE_LEAD_PATH) router.push("/leads");
-    markTourSeen().catch(() => {});
+    if (!finished && pathname === EXAMPLE_LEAD_PATH) router.push("/leads");
+    markTourSeen()
+      .catch(() => {})
+      // Only now does the dashboard know that messages may open.
+      .then(() => finished && router.push("/"));
   };
 
   return (

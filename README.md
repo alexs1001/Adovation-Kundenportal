@@ -14,6 +14,10 @@ Stack: Next.js (App Router, TypeScript strict, Tailwind) · Supabase (Postgres, 
 
 Weitere Doku: [Neuen Kunden anbinden](./docs/onboarding-neuer-kunde.md) · [Landingpage-Snippet](./docs/landingpage-snippet/README.md)
 
+## Demo zum Verschicken
+
+`/demo` (live: `https://portal.adovation.de/demo`) zeigt das Portal aus Kundensicht mit erfundenen Daten, ohne Login und ohne Verbindung zur Datenbank. Gespeichert wird nichts. Aufbau und Regeln: `CLAUDE.md`, Abschnitt „Demo zum Verschicken“.
+
 ## Voraussetzungen
 
 - Node.js 22 oder neuer

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireAdmin, requireSession } from "@/lib/auth";
+import { DEMO_NOTICE } from "@/lib/demo/mode";
 import { parseDecimal } from "@/lib/format";
 import { LEAD_STATUSES } from "@/lib/leads/constants";
 import { createClient } from "@/lib/supabase/server";
@@ -11,6 +12,8 @@ import { createClient } from "@/lib/supabase/server";
 export interface ActionState {
   error?: string;
   ok?: boolean;
+  /** Nothing went wrong, but nothing was saved either (demo). */
+  notice?: string;
 }
 
 const uuid = z.uuid();
@@ -34,7 +37,7 @@ const statusSchema = z.object({
 });
 
 export async function setLeadStatus(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  await requireSession();
+  const session = await requireSession();
   const parsed = statusSchema.safeParse({
     leadId: formData.get("leadId"),
     status: formData.get("status"),
@@ -42,6 +45,7 @@ export async function setLeadStatus(_prev: ActionState, formData: FormData): Pro
   });
   if (!parsed.success)
     return { error: "Bitte prüfen Sie Ihre Eingabe (Auftragswert als Zahl, z. B. 12500)." };
+  if (session.demo) return { notice: DEMO_NOTICE };
 
   const { leadId, status, dealValue } = parsed.data;
   const supabase = await createClient();
@@ -65,6 +69,7 @@ export async function addLeadNote(_prev: ActionState, formData: FormData): Promi
   const session = await requireSession();
   const parsed = noteSchema.safeParse({ leadId: formData.get("leadId"), note: formData.get("note") });
   if (!parsed.success) return { error: "Bitte geben Sie eine Notiz ein (höchstens 4000 Zeichen)." };
+  if (session.demo) return { notice: DEMO_NOTICE };
 
   const supabase = await createClient();
   const { error } = await supabase.from("lead_events").insert({

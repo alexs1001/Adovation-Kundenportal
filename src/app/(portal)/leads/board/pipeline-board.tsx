@@ -34,6 +34,7 @@ import {
 } from "@/lib/leads/board";
 import { isLeadStatus, LEAD_STATUSES, STATUS_LABELS } from "@/lib/leads/constants";
 import { filtersToHref, type FilterValues } from "@/lib/leads/filter-href";
+import type { ActionState } from "../actions";
 import { moveCard } from "./actions";
 
 const COLUMN_DOTS: Record<BoardColumnStatus, string> = {
@@ -91,12 +92,19 @@ export function PipelineBoard({ board: serverBoard, filters }: { board: Board; f
     setMovedId(lead.id);
     startTransition(async () => {
       applyMove({ lead, to, dealValue: parseDecimal(dealValue) });
-      const result = await moveCard({ leadId: lead.id, from: lead.status, to, dealValue }).catch(() => ({
-        error: "Keine Verbindung. Der Lead wurde nicht verschoben.",
-      }));
+      const result = await moveCard({ leadId: lead.id, from: lead.status, to, dealValue }).catch(
+        (): ActionState => ({
+          error: "Keine Verbindung. Der Lead wurde nicht verschoben.",
+        }),
+      );
       if (result.error) {
         toast({ text: result.error, error: true });
         router.refresh();
+        return;
+      }
+      if (result.notice) {
+        setMovedId(null);
+        toast({ text: result.notice });
         return;
       }
       toast({

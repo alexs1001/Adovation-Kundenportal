@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { ChatChannel, ChatMessage } from "@/lib/chat/chat";
 import { chatSession, NO_STORE } from "@/lib/chat/http";
 import { listChannels, listMessages } from "@/lib/chat/queries";
+import { updateDemoState } from "@/lib/demo/client";
 import { createClient } from "@/lib/supabase/server";
 
 const inputSchema = z.object({
@@ -26,7 +27,9 @@ export async function POST(request: NextRequest) {
   if (!parsed.success) return NextResponse.json({ error: "invalid" }, { status: 422, ...NO_STORE });
   const { channelId, version, readUntil } = parsed.data;
 
-  if (channelId && readUntil) {
+  if (channelId && readUntil && session.demo) {
+    await updateDemoState((s) => ({ ...s, readChannels: [...new Set([...s.readChannels, channelId])] }));
+  } else if (channelId && readUntil) {
     const supabase = await createClient();
     const { error } = await supabase.rpc("chat_mark_read", { p_channel_id: channelId, p_until: readUntil });
     if (error) console.error(JSON.stringify({ event: "chat_mark_read_failed", code: error.code ?? null }));

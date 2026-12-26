@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import type { Tables } from "@/lib/database.types";
+import { getDemoState } from "@/lib/demo/client";
 import { displayNameOf } from "@/lib/display-name";
 import { PASSWORD_SET_FLAG } from "@/lib/password";
 import { createClient } from "@/lib/supabase/server";
@@ -20,6 +21,8 @@ export interface Session {
   hasPassword: boolean;
   /** True once the user finished or skipped the guided tour. */
   tourSeen: boolean;
+  /** Visitor of the demo ("/demo"): made-up data, nothing can be saved. */
+  demo: boolean;
 }
 
 /** Logged-in user with profile, or null. Cached per request. */
@@ -58,6 +61,7 @@ export const getSession = cache(async (): Promise<Session | null> => {
     features,
     hasPassword: user.user_metadata?.[PASSWORD_SET_FLAG] === true,
     tourSeen: user.user_metadata?.[TOUR_SEEN_FLAG] === true,
+    demo: (await getDemoState()) !== null,
   };
 });
 

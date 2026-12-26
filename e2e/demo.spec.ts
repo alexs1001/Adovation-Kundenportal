@@ -1,0 +1,112 @@
+import { expect, test, type Page } from "@playwright/test";
+import { openAccountMenu, SEED } from "./helpers";
+
+/** The demo must work for anybody with the link, and lead nowhere else. */
+
+async function openDemo(page: Page) {
+  await page.goto("/demo");
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page.getByRole("dialog")).toContainText("Willkommen bei LeadWon");
+}
+
+/** Skips the tour and confirms the message that opens after it. */
+async function lookAround(page: Page) {
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Überspringen" }).click();
+  await dialog.getByRole("button", { name: "Verstanden" }).click();
+  await expect(dialog).toHaveCount(0);
+}
+
+test("the tour leads through every section and ends with a message", async ({ page }) => {
+  await openDemo(page);
+  const tour = page.getByRole("dialog");
+  await expect(tour).toContainText("gespeichert wird nichts");
+
+  const total = Number(/von (\d+)/.exec((await tour.textContent()) ?? "")![1]);
+  for (let step = 1; step < total; step++) {
+    await expect(tour).toContainText(`Schritt ${step} von ${total}`);
+    await tour.getByRole("button", { name: "Weiter" }).click();
+  }
+  await expect(tour).toContainText("Jetzt sind Sie dran");
+  await tour.getByRole("button", { name: "Fertig" }).click();
+
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(tour).toContainText("So erreichen wir Sie im Portal");
+  await tour.getByRole("button", { name: "Verstanden" }).click();
+  await expect(tour).toHaveCount(0);
+
+  // Seen is seen, until the link is opened again.
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Handlungsbedarf" })).toBeVisible();
+  await expect(tour).toHaveCount(0);
+  await openDemo(page);
+});
+
+test("shows filled pages everywhere, but saves nothing", async ({ page }) => {
+  await openDemo(page);
+  await lookAround(page);
+
+  for (const [path, text] of [
+    ["/campaigns", "Kellerabdichtung Rhein-Main"],
+    ["/website", "Beliebte Seiten"],
+    ["/reports", "Auftragswert aus"],
+    ["/messages", "Neu: Leads als Board"],
+    ["/leads/board", "Nichts geworden:"],
+  ] as const) {
+    await page.goto(path);
+    await expect(page.getByRole("main").getByText(text).first()).toBeVisible();
+  }
+
+  await page.goto("/chat");
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: /Allgemein/ })
+    .first()
+    .click();
+  await expect(page.getByText("Aufträge im Raum Darmstadt").first()).toBeVisible();
+  await page.getByRole("main").getByRole("textbox").fill("Nur ein Versuch");
+  await page.getByRole("button", { name: "Senden" }).click();
+  await expect(page.getByText("hier wird nichts gespeichert").first()).toBeVisible();
+
+  await page.goto("/leads?status=new");
+  await page.getByRole("main").locator('a[href^="/leads/de300000"]').first().click();
+  await expect(page.getByRole("heading", { name: "Wie ist der Stand?" })).toBeVisible();
+  await page.getByRole("button", { name: "Kontaktiert" }).click();
+  await expect(page.getByRole("status")).toContainText("hier wird nichts gespeichert");
+  await page.getByLabel("Neue Notiz").fill("Darf nicht gespeichert werden");
+  await page.getByRole("button", { name: "Notiz speichern" }).click();
+  await expect(page.getByRole("status")).toContainText("hier wird nichts gespeichert");
+  await page.reload();
+  await expect(page.getByRole("listitem").filter({ hasText: "Neu" }).first()).toHaveAttribute(
+    "aria-current",
+    "step",
+  );
+  await expect(page.getByText("Darf nicht gespeichert werden")).toHaveCount(0);
+});
+
+test("leads neither to the administration nor to real data", async ({ page }) => {
+  await openDemo(page);
+  await lookAround(page);
+
+  await page.goto("/admin");
+  await expect(page).toHaveURL(/\/dashboard$/);
+  const csv = await (await page.request.get("/leads/export?status=all")).text();
+  expect(csv).toContain("@example.com");
+  expect(csv).not.toContain("Max Muster");
+
+  // A link to a real lead asks for the login instead of showing the demo.
+  await page.goto(`/leads/${SEED.leadOfB}`);
+  await expect(page).toHaveURL(/\/login/);
+  await page.goto("/dashboard");
+  await expect(page).toHaveURL(/\/login/);
+});
+
+test("can be left", async ({ page }) => {
+  await openDemo(page);
+  await lookAround(page);
+  await openAccountMenu(page);
+  await page.getByRole("button", { name: "Demo beenden" }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await page.goto("/leads");
+  await expect(page).toHaveURL(/\/login/);
+});

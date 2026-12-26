@@ -10,6 +10,7 @@ import { SidebarNav, TabBar } from "@/components/shell/nav";
 import { PageFrame } from "@/components/shell/page-frame";
 import { SidebarToggle } from "@/components/shell/sidebar-toggle";
 import { Breadcrumbs } from "@/components/shell/top-bar";
+import { DemoBadge } from "@/components/demo-badge";
 import { ToastProvider } from "@/components/toast";
 import { TourProvider } from "@/components/tour/tour";
 import { requireSession } from "@/lib/auth";
@@ -47,6 +48,7 @@ export default async function PortalLayout({ children }: LayoutProps<"/">) {
     name: session.displayName ?? session.email ?? organisation,
     email: session.email,
     organisation,
+    demo: session.demo,
   };
   const counters = {
     leads: (
@@ -63,7 +65,7 @@ export default async function PortalLayout({ children }: LayoutProps<"/">) {
 
   return (
     <TourProvider
-      steps={tourSteps({ admin, nav: groups.flatMap((g) => g.items.map((i) => i.href)) })}
+      steps={tourSteps({ admin, demo: session.demo, nav: groups.flatMap((g) => g.items.map((i) => i.href)) })}
       autoStart={!session.tourSeen}
     >
       <ToastProvider>
@@ -98,15 +100,19 @@ export default async function PortalLayout({ children }: LayoutProps<"/">) {
             <Link href="/" aria-label="Startseite" className="lg:hidden">
               <Logo />
             </Link>
-            <MobileSearchButton>
-              <Icon name="search" />
-            </MobileSearchButton>
+            <div className="flex items-center gap-2 lg:hidden">
+              {session.demo && <DemoBadge />}
+              <MobileSearchButton>
+                <Icon name="search" />
+              </MobileSearchButton>
+            </div>
             <div className="hidden min-w-0 items-center gap-2.5 lg:flex">
               <SidebarToggle className="text-muted hover:bg-hover hover:text-ink flex size-8 items-center justify-center rounded-lg transition-colors" />
               <span aria-hidden className="bg-line-strong h-4 w-px" />
               <Breadcrumbs groups={groups} />
             </div>
-            <div className="hidden lg:block">
+            <div className="hidden items-center gap-3 lg:flex">
+              {session.demo && <DemoBadge />}
               <SearchTrigger />
             </div>
           </header>
