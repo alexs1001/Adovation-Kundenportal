@@ -18,6 +18,8 @@ export interface Identity {
   name: string;
   email: string | null;
   organisation: string;
+  /** In the demo there is nobody to sign out. */
+  demo?: boolean;
 }
 
 const row =
@@ -36,7 +38,7 @@ function Person({ identity }: { identity: Identity }) {
 }
 
 /** Password, theme, tour and sign-out; the same rows in the sidebar menu and in the sheet. */
-function AccountRows({ close }: { close: () => void }) {
+function AccountRows({ close, demo }: { close: () => void; demo?: boolean }) {
   const startTour = useStartTour();
   return (
     <>
@@ -57,7 +59,7 @@ function AccountRows({ close }: { close: () => void }) {
       <div className="bg-line mx-2.5 my-1 h-px" />
       <form action="/auth/signout" method="post">
         <button type="submit" className={row}>
-          <Icon name="logout" className="size-[18px]" /> Abmelden
+          <Icon name="logout" className="size-[18px]" /> {demo ? "Demo beenden" : "Abmelden"}
         </button>
       </form>
     </>
@@ -91,7 +93,7 @@ export function SidebarAccount({ identity }: { identity: Identity }) {
         <div className="p-1.5">
           <Person identity={identity} />
           <div className="bg-line mx-2.5 my-1 h-px" />
-          <AccountRows close={close} />
+          <AccountRows close={close} demo={identity.demo} />
         </div>
       )}
     </Popover>
@@ -149,7 +151,7 @@ export function MoreTab({ identity, groups }: { identity: Identity; groups: NavG
                 <Icon name={i.icon} className="size-[18px]" /> {i.label}
               </Link>
             ))}
-          <AccountRows close={close} />
+          <AccountRows close={close} demo={identity.demo} />
         </div>
       </Modal>
     </>

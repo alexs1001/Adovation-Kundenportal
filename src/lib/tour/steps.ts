@@ -20,13 +20,24 @@ const navLink = (href: string) => `${mark("nav")} a[href="${href}"]`;
  * Steps of the guided tour. `nav` holds the menu entries this user has, so nobody
  * is led to a section that is switched off for them.
  */
-export function tourSteps({ admin, nav }: { admin: boolean; nav: string[] }): TourStep[] {
+export function tourSteps({
+  admin,
+  nav,
+  demo = false,
+}: {
+  admin: boolean;
+  nav: string[];
+  /** Visitors of the demo first learn that they cannot break anything. */
+  demo?: boolean;
+}): TourStep[] {
   const has = (href: string) => nav.includes(href);
   const steps: (TourStep | false)[] = [
     {
       id: "welcome",
       title: `Willkommen bei ${BRAND.name}`,
-      text: "Wir zeigen Ihnen in etwa zwei Minuten, wo Sie was finden. Mit „Weiter“ geht es zum nächsten Schritt.",
+      text: demo
+        ? "So sieht das Portal für Sie als Kunde aus, hier mit erfundenen Daten. Sie können alles anklicken und ausprobieren, gespeichert wird nichts. Wir führen Sie einmal durch alle Bereiche."
+        : "Wir zeigen Ihnen in etwa zwei Minuten, wo Sie was finden. Mit „Weiter“ geht es zum nächsten Schritt.",
     },
     {
       id: "nav",
@@ -143,8 +154,10 @@ export function tourSteps({ admin, nav }: { admin: boolean; nav: string[] }): To
     {
       id: "account",
       target: mark("account"),
-      title: "Das war’s schon",
-      text: "Hier finden Sie Ihren Zugang mit Name und Passwort, die dunkle Ansicht und „Abmelden“. Auch diesen Rundgang starten Sie hier jederzeit neu.",
+      title: demo ? "Jetzt sind Sie dran" : "Das war’s schon",
+      text: demo
+        ? "Schauen Sie sich in Ruhe um. Hier starten Sie den Rundgang jederzeit neu, schalten die dunkle Ansicht ein oder beenden die Demo."
+        : "Hier finden Sie Ihren Zugang mit Name und Passwort, die dunkle Ansicht und „Abmelden“. Auch diesen Rundgang starten Sie hier jederzeit neu.",
     },
   ];
   return steps.filter((s): s is TourStep => s !== false);

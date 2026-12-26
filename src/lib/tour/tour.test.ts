@@ -14,6 +14,11 @@ describe("tourSteps", () => {
     }
   });
 
+  it("tells visitors of the demo that nothing is saved", () => {
+    const steps = tourSteps({ admin: false, demo: true, nav: ["/leads"] });
+    expect(steps[0]!.text).toContain("gespeichert wird nichts");
+  });
+
   it("explains the dashboard and the search to everyone", () => {
     for (const admin of [true, false]) {
       expect(ids(admin, ["/dashboard", "/leads"])).toEqual(
