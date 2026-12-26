@@ -584,3 +584,27 @@ html:has(.modal[open]) {
     animation-delay: 0ms !important;
   }
 }
+
+/* Opening of the demo: dark from the first paint, so the finished page does not flash. If the
+   script never runs, the cover lifts by itself. */
+.demo-intro {
+  view-transition-name: demo-intro;
+  background: #0e0d0c;
+  animation: demo-intro-lift 0s 15s forwards;
+}
+@keyframes demo-intro-lift {
+  to {
+    visibility: hidden;
+  }
+}
+/* While the page streams in behind it, its parts move in layers of their own: stay above them. */
+::view-transition-group(demo-intro) {
+  animation: none;
+  z-index: 100;
+}
+::view-transition-old(demo-intro) {
+  display: none;
+}
+::view-transition-new(demo-intro) {
+  animation: none;
+}

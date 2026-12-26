@@ -32,7 +32,7 @@ export async function GET() {
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f3f2f0;font:16px system-ui,sans-serif}a{color:#6b6762}</style>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0e0d0c;font:16px system-ui,sans-serif}a{color:#6b6762}</style>
 </head>
 <body><a href="/dashboard">Demo wird geöffnet …</a></body>
 </html>`;
