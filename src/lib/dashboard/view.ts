@@ -1,7 +1,7 @@
 import { formatMetric } from "@/lib/metrics";
 import { AREA_HINTS, CONVERSION_BOOKING_HINT, LOWER_IS_BETTER, METRIC_HINTS, METRIC_LABELS } from "./labels";
 import type { DashboardMetrics, Metric, MetricKey } from "./metrics";
-import type { DashboardRange } from "./range";
+import type { DashboardPeriod, DashboardRange } from "./range";
 
 const number = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 0 });
 const point = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 1 });
@@ -39,6 +39,27 @@ export function tileMetrics({ metrics }: DashboardMetrics): Metric[] {
   ];
   return keys.flatMap((k) => metrics[k] ?? []);
 }
+
+/** What a craftsman asks first: how many requests, how many orders, how much money. */
+export const mainMetrics = ({ metrics }: DashboardMetrics): Metric[] =>
+  (["leads", "orders", "value"] as const).flatMap((k) => metrics[k] ?? []);
+
+/** The comparison in words, e.g. "4 mehr als in den 30 Tagen davor". */
+export function comparisonText({ current, previous, kind }: Metric, period: DashboardPeriod): string {
+  const before = BEFORE[period];
+  const diff = (current ?? 0) - (previous ?? 0);
+  if (diff === 0) return `genauso viel wie ${before}`;
+  return `${formatMetric(Math.abs(diff), kind)} ${diff > 0 ? "mehr" : "weniger"} als ${before}`;
+}
+
+const BEFORE: Record<DashboardPeriod, string> = {
+  heute: "gestern um diese Zeit",
+  "7": "in den 7 Tagen davor",
+  "30": "in den 30 Tagen davor",
+  month: "im Zeitraum davor",
+  last_month: "im Monat davor",
+  custom: "im Zeitraum davor",
+};
 
 export function metricHint(key: MetricKey, { bookings, area }: Pick<DashboardMetrics, "bookings" | "area">) {
   const hint = key === "conversion" && bookings ? CONVERSION_BOOKING_HINT : METRIC_HINTS[key];

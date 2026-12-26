@@ -64,7 +64,7 @@ export function tourSteps({
       path: "/dashboard",
       target: mark("dashboard-attention"),
       title: "Wer wartet auf Sie?",
-      text: "Auf dem Dashboard steht unter „Handlungsbedarf“, bei wem Sie sich melden sollten. Der Hörer ruft an, der Haken setzt einen neuen Lead auf „Kontaktiert“.",
+      text: "Auf dem Dashboard steht unter „Handlungsbedarf“, bei wem Sie sich melden sollten. „Anrufen“ wählt die Nummer, der Haken setzt einen neuen Lead auf „Kontaktiert“.",
     },
     {
       id: "numbers",
@@ -72,8 +72,8 @@ export function tourSteps({
       target: mark("dashboard-numbers"),
       title: "Ihre Zahlen",
       text: admin
-        ? "Die wichtigsten Zahlen im Vergleich zum Zeitraum davor. Oben wählen Sie den Kunden und den Zeitraum. Ein Tipp auf eine Zahl zeigt mehr dazu."
-        : "Die wichtigsten Zahlen im Vergleich zum Zeitraum davor. Den Zeitraum wählen Sie oben rechts. Ein Tipp auf eine Zahl zeigt mehr dazu.",
+        ? "Leads, Aufträge und Auftragswert. Oben wählen Sie den Zeitraum und den Kunden. Mehr dazu steht weiter unten bei „Alle Zahlen und Verlauf“."
+        : "Leads, Aufträge und Auftragswert. Den Zeitraum wählen Sie oben rechts. Mehr dazu steht weiter unten bei „Alle Zahlen und Verlauf“.",
     },
     {
       id: "search",

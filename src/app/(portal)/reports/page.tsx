@@ -7,6 +7,7 @@ import { Card, Page, PageHeader } from "@/components/ui";
 import { requireSession } from "@/lib/auth";
 import { formatCurrency, formatPercent } from "@/lib/format";
 import { listClients } from "@/lib/leads/queries";
+import { formatMetric } from "@/lib/metrics";
 import { formatDuration } from "@/lib/reports/format";
 import { combineReports, EMPTY_REPORT, getMonthly, getReport, type ReportRow } from "@/lib/reports/queries";
 import { parseReportPeriod, REPORT_PERIODS, reportRange } from "@/lib/reports/range";
@@ -59,7 +60,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
           <div data-tour="report-summary">
             <PipelineHero
               eyebrow={`${scope} · ${periodLabel}`}
-              headline={formatCurrency(total.wonValue)}
+              headline={formatMetric(total.wonValue, "currency")}
               stages={[
                 { label: "Eingegangen", count: total.total },
                 { label: "Kontaktiert", count: total.contacted },
@@ -76,7 +77,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
                     },
                     {
                       label: "Wert je Auftrag",
-                      value: total.won > 0 ? formatCurrency(total.wonValue / total.won) : "–",
+                      value: total.won > 0 ? formatMetric(total.wonValue / total.won, "currency") : "–",
                     },
                   ]}
                 />
