@@ -142,19 +142,37 @@ insert into public.lead_events (lead_id, type, from_status, to_status, note, act
   ('20000000-0000-4000-a000-0000000000b2', 'status_change', 'new', 'contacted', null, '00000000-0000-4000-a000-0000000000b1', now() - interval '5 days');
 
 -- ---------------------------------------------------------------------------
--- Page performance: client A has a tracked landing page with 60 days of fake
--- visits and sees the tab, client B a site without domain and without data
--- (empty state) and does not see the tab (default).
+-- Campaigns and websites: client A has two campaigns (one ended), a landing page
+-- with 60 days of fake visits and a website; it sees both areas. Client B has a
+-- campaign whose landing page is not connected yet and sees neither (default).
 -- "localhost" lets a local test page send events (the admin form only accepts
 -- public domains).
 -- ---------------------------------------------------------------------------
-update public.clients set show_performance = true where id = '10000000-0000-4000-a000-00000000000a';
+update public.clients set show_campaigns = true, show_website = true
+where id = '10000000-0000-4000-a000-00000000000a';
 
-insert into public.tracking_sites (id, client_id, site_id, label, domains) values
+insert into public.campaigns (id, client_id, name, created_at, ended_at) values
+  ('40000000-0000-4000-a000-0000000000a1', '10000000-0000-4000-a000-00000000000a', 'Keller abdichten', now() - interval '60 days', null),
+  ('40000000-0000-4000-a000-0000000000a2', '10000000-0000-4000-a000-00000000000a', 'Schimmel im Herbst', now() - interval '90 days', now() - interval '8 days'),
+  ('40000000-0000-4000-a000-0000000000b1', '10000000-0000-4000-a000-00000000000b', 'Dachsanierung', now() - interval '45 days', null);
+
+insert into public.tracking_sites (id, client_id, site_id, label, domains, kind, campaign_id) values
   ('30000000-0000-4000-a000-0000000000a1', '10000000-0000-4000-a000-00000000000a',
-   'abdichtung-muster-seed01', 'Landingpage Keller (Seed)', array['abdichtung-muster.example', 'localhost']),
+   'abdichtung-muster-seed01', 'Landingpage Keller (Seed)', array['abdichtung-muster.example', 'localhost'],
+   'landing_page', '40000000-0000-4000-a000-0000000000a1'),
+  ('30000000-0000-4000-a000-0000000000a2', '10000000-0000-4000-a000-00000000000a',
+   'abdichtung-muster-seed02', 'Landingpage Schimmel (Seed)', array['schimmel.abdichtung-muster.example'],
+   'landing_page', '40000000-0000-4000-a000-0000000000a2'),
+  ('30000000-0000-4000-a000-0000000000a3', '10000000-0000-4000-a000-00000000000a',
+   'abdichtung-muster-seed03', 'Hauptseite (Seed)', array['www.abdichtung-muster-firma.example'], 'website', null),
   ('30000000-0000-4000-a000-0000000000b1', '10000000-0000-4000-a000-00000000000b',
-   'dachbau-beispiel-seed01', 'Landingpage Dach (Seed)', '{}');
+   'dachbau-beispiel-seed01', 'Landingpage Dach (Seed)', '{}', 'landing_page', '40000000-0000-4000-a000-0000000000b1');
+
+update public.api_keys set site_id = '30000000-0000-4000-a000-0000000000a1' where label = 'Landingpage Keller (Seed)';
+update public.leads set site_id = '30000000-0000-4000-a000-0000000000a1'
+where client_id = '10000000-0000-4000-a000-00000000000a' and landing_page like '%/keller';
+update public.leads set site_id = '30000000-0000-4000-a000-0000000000a2'
+where client_id = '10000000-0000-4000-a000-00000000000a' and landing_page like '%/schimmel';
 
 with visitors as (
   select d, i, abs(('x' || substr(md5(d || '-' || i), 1, 8))::bit(32)::int) as r
@@ -191,3 +209,21 @@ cross join lateral (values
   (7, 280, 'booking', 'Termin buchen', '/termin-buchen')
 ) as s(min_stage, offset_s, event, step, path)
 where v.stage >= s.min_stage and v.started_at <= now();
+
+-- Website of client A: visitors look at one to four pages.
+with visitors as (
+  select d, i, abs(('x' || substr(md5('web-' || d || '-' || i), 1, 8))::bit(32)::int) as r
+  from generate_series(0, 59) as d, generate_series(1, 12 + (d * 23) % 14) as i
+),
+views as (
+  select v.*, n, (array['/', '/leistungen', '/referenzen', '/kontakt', '/ueber-uns'])[1 + (case when n = 0 then (v.r / 7) % 3 / 2 else (v.r / (n * 11)) % 5 end)] as path
+  from visitors v cross join generate_series(0, 3) as n
+  where n <= v.r % 4
+)
+insert into public.page_events (site_id, created_at, event, step, path, referrer_host, device, visitor_hash)
+select '30000000-0000-4000-a000-0000000000a3',
+       date_trunc('day', now()) - make_interval(days => d) + make_interval(mins => 7 * 60 + r % 840, secs => n * 35),
+       'page_view', path, path, (array['google.com', 'google.com', 'bing.com', null, 'instagram.com'])[1 + (r / 100) % 5],
+       case when (r / 10000) % 5 < 2 then 'desktop' else 'mobile' end, md5('seed-web-' || d || '-' || i)
+from views
+where date_trunc('day', now()) - make_interval(days => d) + make_interval(mins => 7 * 60 + r % 840, secs => n * 35) <= now();
