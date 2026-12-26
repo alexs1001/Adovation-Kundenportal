@@ -13,7 +13,7 @@ export default async function NewClientPage() {
       <PageHeader
         back={{ href: "/admin", label: "Kunden" }}
         title="Neuer Kunde"
-        subtitle="Nach dem Anlegen können Sie die Landingpage verbinden und Zugänge für den Kunden einrichten."
+        subtitle="Nach dem Anlegen legen Sie Kampagnen an, binden Seiten an und laden den Kunden ein."
       />
       <ClientForm action={createClientAction} submitLabel="Kunde anlegen" />
     </Page>

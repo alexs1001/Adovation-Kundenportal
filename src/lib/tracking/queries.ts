@@ -1,29 +1,25 @@
 import "server-only";
-import type { Tables } from "@/lib/database.types";
+import type { SiteKind, Tables } from "@/lib/database.types";
 import { createClient } from "@/lib/supabase/server";
 import type { PerfRow } from "./performance";
 import type { StepRow } from "./steps";
 
 export type TrackingSite = Tables<"tracking_sites">;
 
-/** Tracked sites of a client. RLS: admins and the client's own users. */
-export async function listTrackingSites(clientId: string): Promise<TrackingSite[]> {
+/** Landing pages and websites of a client. RLS: admins and the client's own users. */
+export async function listTrackingSites(clientId: string, kind?: SiteKind): Promise<TrackingSite[]> {
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("tracking_sites")
-    .select("*")
-    .eq("client_id", clientId)
-    .order("created_at");
+  const query = supabase.from("tracking_sites").select("*").eq("client_id", clientId).order("created_at");
+  const { data, error } = await (kind ? query.eq("kind", kind) : query);
   if (error) throw error;
   return data;
 }
 
-/** Whether the client has ever received a tracking event (for the empty state). */
-export async function hasPageEvents(clientId: string, siteId: string | null): Promise<boolean> {
+/** Whether any of these sites has ever counted a visit. */
+export async function hasPageEvents(siteIds: string[]): Promise<boolean> {
+  if (siteIds.length === 0) return false;
   const supabase = await createClient();
-  let query = supabase.from("page_events").select("id").eq("client_id", clientId).limit(1);
-  if (siteId) query = query.eq("site_id", siteId);
-  const { data, error } = await query;
+  const { data, error } = await supabase.from("page_events").select("id").in("site_id", siteIds).limit(1);
   if (error) throw error;
   return data.length > 0;
 }
@@ -32,14 +28,14 @@ export async function getPerformance(
   clientId: string,
   from: string,
   to: string,
-  siteId: string | null,
+  siteIds: string[],
 ): Promise<PerfRow[]> {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("page_performance", {
     p_client_id: clientId,
     p_from: from,
     p_to: to,
-    p_site_id: siteId,
+    p_site_ids: siteIds,
   });
   if (error) throw error;
   return data.map((r) => ({
@@ -84,12 +80,55 @@ export async function getSiteSummaries(from: string, to: string): Promise<Map<st
   );
 }
 
+export interface SiteLeads {
+  leads: number;
+  contacted: number;
+  won: number;
+  wonValue: number;
+}
+
+/** Requests and orders per site for leads that arrived in [from, to). Without tests and spam. */
+export async function getSiteLeads(
+  clientId: string,
+  from: string,
+  to: string,
+): Promise<Map<string, SiteLeads>> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("site_lead_summary", {
+    p_client_id: clientId,
+    p_from: from,
+    p_to: to,
+  });
+  if (error) throw error;
+  return new Map(
+    data.map((r) => [
+      r.site_id,
+      {
+        leads: Number(r.leads),
+        contacted: Number(r.contacted),
+        won: Number(r.won),
+        wonValue: Number(r.won_value),
+      },
+    ]),
+  );
+}
+
+/** Visited pages of a website, most visitors first. */
+export async function getSitePages(siteIds: string[], from: string, to: string) {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("site_pages", { p_site_ids: siteIds, p_from: from, p_to: to });
+  if (error) throw error;
+  return data.map((r) => ({ path: r.path, visitors: Number(r.visitors), views: Number(r.views) }));
+}
+
 /** All tracked sites with their client (admins see all, RLS applies). */
 export async function listAllTrackingSites() {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("tracking_sites")
-    .select("id, client_id, site_id, label, domains, clients(name, active, show_performance)")
+    .select(
+      "id, client_id, site_id, label, domains, kind, campaign_id, clients(name), campaigns(name, ended_at)",
+    )
     .order("created_at");
   if (error) throw error;
   return data;
@@ -99,14 +138,14 @@ export async function getFunnelSteps(
   clientId: string,
   from: string,
   to: string,
-  siteId: string | null,
+  siteIds: string[],
 ): Promise<StepRow[]> {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("page_funnel_steps", {
     p_client_id: clientId,
     p_from: from,
     p_to: to,
-    p_site_id: siteId,
+    p_site_ids: siteIds,
   });
   if (error) throw error;
   return data.map((r) => ({

@@ -26,13 +26,16 @@ export interface ResponseRow {
   respondedAt: string;
 }
 
+/** Where the visits were counted. Campaigns and website are never mixed. */
+export type VisitArea = "campaigns" | "website";
+
 export interface DashboardRows {
   /** Without test leads, for both periods. */
   leads: LeadRow[];
   orders: OrderRow[];
   responses: ResponseRow[];
   /** Page visits per day; null if nothing is measured for this client. */
-  visits: { current: PerfRow[]; previous: PerfRow[] } | null;
+  visits: { area: VisitArea; current: PerfRow[]; previous: PerfRow[] } | null;
 }
 
 export type MetricKey = "leads" | "contacted" | "response" | "orders" | "value" | "visits" | "conversion";
@@ -54,6 +57,8 @@ export interface DashboardMetrics {
   metrics: Partial<Record<MetricKey, Metric>>;
   /** Page visits count booked appointments as conversion instead of sent forms. */
   bookings: boolean;
+  /** What visitors and conversion rate are about; null if nothing is measured. */
+  area: VisitArea | null;
 }
 
 const inSpan = (at: number, s: Pick<Span, "from" | "to">) =>
@@ -179,7 +184,7 @@ export function dashboardMetrics(rows: DashboardRows, range: DashboardRange, now
     metrics.conversion = metric("conversion", "percent", goal);
   }
 
-  return { metrics, bookings };
+  return { metrics, bookings, area: rows.visits?.area ?? null };
 }
 
 /** An instant that lies on this calendar day in Berlin, summer and winter. */

@@ -35,8 +35,10 @@ import { firstName, greeting } from "@/lib/display-name";
 import { formatRelative } from "@/lib/format";
 import { isLeadStatus, STATUS_LABELS } from "@/lib/leads/constants";
 import { leadProblem, listClients } from "@/lib/leads/queries";
+import { listUnreadMessages } from "@/lib/messages-queries";
 import { berlinToday } from "@/lib/tracking/range";
 import { AttentionList } from "./attention-list";
+import { MessagePopup } from "./message-popup";
 import { MetricChart } from "./metric-chart";
 import { ChartSkeleton, AttentionSkeleton, ListSkeleton, OverviewSkeleton } from "./skeletons";
 
@@ -91,6 +93,12 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
 
   return (
     <Page className="">
+      {/* Not over the guided tour, which a new account sees first. */}
+      {!admin && session.tourSeen && (
+        <Suspense fallback={null}>
+          <Messages session={session} />
+        </Suspense>
+      )}
       <PendingRegion className="@container space-y-6 lg:space-y-7">
         <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
           <div className="min-w-0">
@@ -181,6 +189,10 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
   );
 }
 
+async function Messages({ session }: { session: Session }) {
+  return <MessagePopup messages={await listUnreadMessages(session)} />;
+}
+
 async function Summary({ clientId, now }: { clientId: string | null; now: Date }) {
   const { week, before } = await loadWeek(clientId, now);
   return weekSummary(week, before);
@@ -229,17 +241,18 @@ function QuickActions({ session, clientId }: { session: Session; clientId: strin
 
 /** Tiles and chart use the same rows; the cache key is made of plain strings. */
 const loadMetrics = cache(
-  async (clientId: string | null, performance: boolean, query: string, nowMs: number) => {
+  async (clientId: string | null, campaigns: boolean, website: boolean, query: string, nowMs: number) => {
     const now = new Date(nowMs);
     const range = parseDashboardRange(Object.fromEntries(new URLSearchParams(query)), now);
-    const rows = await loadDashboardRows(clientId, range, { performance });
+    const rows = await loadDashboardRows(clientId, range, { campaigns, website });
     return dashboardMetrics(rows, range, now);
   },
 );
 const metricsFor = ({ clientId, session, now, range }: Scope & { range: DashboardRange }) =>
   loadMetrics(
     clientId,
-    session.features.performance,
+    session.features.campaigns,
+    session.features.website,
     `period=${range.period}&from=${range.firstDay}&to=${range.lastDay}`,
     now.getTime(),
   );
@@ -251,14 +264,15 @@ async function Tiles(props: Scope & { range: DashboardRange }) {
   const reports = session.features.reports
     ? `/reports${admin && clientId ? `?client=${clientId}` : ""}`
     : leadsHref(range, admin ? clientId : null);
+  const pages = `${admin && clientId ? `/admin/clients/${clientId}` : ""}/${data.area ?? "campaigns"}`;
   const links: Record<MetricKey, string> = {
     leads: leadsHref(range, admin ? clientId : null),
     contacted: reports,
     response: reports,
     orders: leadsHref(range, admin ? clientId : null, "won").replace(/&period=[^&]*/, ""),
     value: reports,
-    visits: "/performance",
-    conversion: admin && clientId ? `/admin/clients/${clientId}/performance` : "/performance",
+    visits: pages,
+    conversion: pages,
   };
 
   return (
@@ -277,7 +291,7 @@ async function Tiles(props: Scope & { range: DashboardRange }) {
               >
                 {METRIC_LABELS[m.key]}
               </Link>
-              <InfoTip label={METRIC_LABELS[m.key]}>{metricHint(m.key, data.bookings)}</InfoTip>
+              <InfoTip label={METRIC_LABELS[m.key]}>{metricHint(m.key, data)}</InfoTip>
             </div>
             <p className="mt-1 text-2xl leading-8 font-semibold tracking-[-0.03em]">
               <AnimatedValue value={m.current} kind={m.kind} />

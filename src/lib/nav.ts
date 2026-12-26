@@ -23,23 +23,40 @@ export interface NavGroup {
 /** Start page after login and behind the logo. */
 export const homeHref = (admin: boolean) => (admin ? "/admin" : "/dashboard");
 
-export function navGroups(access: { admin: boolean; reports: boolean; performance: boolean }): NavGroup[] {
+export interface NavAccess {
+  admin: boolean;
+  reports: boolean;
+  campaigns: boolean;
+  website: boolean;
+}
+
+export function navGroups(access: NavAccess): NavGroup[] {
   const analysis: NavItem[] = [];
+  // Admins find campaigns and website at the client they belong to.
+  if (!access.admin && access.campaigns) {
+    analysis.push({
+      href: "/campaigns",
+      label: "Kampagnen",
+      icon: "campaign",
+      keywords: "landingpage werbung anzeigen besucher conversion",
+    });
+  }
+  if (!access.admin && access.website) {
+    analysis.push({
+      href: "/website",
+      label: "Website",
+      icon: "website",
+      keywords: "homepage besucher seiten herkunft",
+    });
+  }
   if (access.reports) {
     analysis.push({
       href: "/reports",
       label: "Auswertung",
       icon: "reports",
+      // The tab bar holds five entries including "Mehr".
+      secondary: analysis.length > 1,
       keywords: "bericht statistik kennzahlen umsatz",
-    });
-  }
-  if (!access.admin && access.performance) {
-    analysis.push({
-      href: "/performance",
-      label: "Page-Performance",
-      short: "Seiten",
-      icon: "performance",
-      keywords: "landingpage besucher conversion funnel",
     });
   }
   const groups: NavGroup[] = [
@@ -67,7 +84,34 @@ export function navGroups(access: { admin: boolean; reports: boolean; performanc
   if (access.admin) {
     groups.push({
       label: "Verwaltung",
-      items: [{ href: "/admin", label: "Kunden", icon: "clients", keywords: "team zugänge verwaltung" }],
+      items: [
+        {
+          href: "/admin",
+          label: "Kunden",
+          icon: "clients",
+          keywords: "team zugänge verwaltung kampagnen website",
+        },
+        {
+          href: "/admin/messages",
+          label: "Nachrichten",
+          icon: "megaphone",
+          secondary: true,
+          keywords: "mitteilung kunden informieren",
+        },
+      ],
+    });
+  } else {
+    groups.push({
+      label: "Adovation",
+      items: [
+        {
+          href: "/messages",
+          label: "Nachrichten",
+          icon: "megaphone",
+          secondary: true,
+          keywords: "mitteilung team",
+        },
+      ],
     });
   }
   return groups.filter((g) => g.items.length > 0);

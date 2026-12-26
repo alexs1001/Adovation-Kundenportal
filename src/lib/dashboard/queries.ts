@@ -1,8 +1,9 @@
 import "server-only";
+import type { SiteKind } from "@/lib/database.types";
 import { formatRelative } from "@/lib/format";
 import { leadProblem } from "@/lib/leads/queries";
 import { createClient } from "@/lib/supabase/server";
-import { getPerformance, hasPageEvents } from "@/lib/tracking/queries";
+import { getPerformance, hasPageEvents, listTrackingSites } from "@/lib/tracking/queries";
 import { attentionReason, STALE_AFTER_DAYS, type AttentionLead } from "./attention";
 import { firstResponses, type DashboardRows } from "./metrics";
 import type { DashboardRange } from "./range";
@@ -30,7 +31,7 @@ async function allRows<T>(
 export async function loadDashboardRows(
   clientId: string | null,
   range: DashboardRange,
-  opts: { performance: boolean },
+  opts: { campaigns: boolean; website: boolean },
 ): Promise<DashboardRows> {
   const supabase = await createClient();
   const from = range.previous.from;
@@ -80,12 +81,23 @@ export async function loadDashboardRows(
   });
 
   const visits = async (): Promise<DashboardRows["visits"]> => {
-    if (!clientId || !opts.performance || !(await hasPageEvents(clientId, null))) return null;
-    const [current, previous] = await Promise.all([
-      getPerformance(clientId, range.from, range.to, null),
-      getPerformance(clientId, range.previous.from, range.previous.to, null),
-    ]);
-    return { current, previous };
+    if (!clientId || (!opts.campaigns && !opts.website)) return null;
+    const sites = await listTrackingSites(clientId);
+    const idsOf = (kind: SiteKind) => sites.filter((s) => s.kind === kind).map((s) => s.id);
+    // Campaigns and website are never added up. Campaigns come first: they are what is paid for.
+    const candidates = [
+      ...(opts.campaigns ? [{ area: "campaigns" as const, ids: idsOf("landing_page") }] : []),
+      ...(opts.website ? [{ area: "website" as const, ids: idsOf("website") }] : []),
+    ];
+    for (const { area, ids } of candidates) {
+      if (!(await hasPageEvents(ids))) continue;
+      const [current, previous] = await Promise.all([
+        getPerformance(clientId, range.from, range.to, ids),
+        getPerformance(clientId, range.previous.from, range.previous.to, ids),
+      ]);
+      return { area, current, previous };
+    }
+    return null;
   };
 
   const [leadRows, orderRows, responseRows, visitRows] = await Promise.all([

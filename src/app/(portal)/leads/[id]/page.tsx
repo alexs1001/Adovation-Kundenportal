@@ -17,6 +17,7 @@ import { requireSession } from "@/lib/auth";
 import { parseFieldConfig } from "@/lib/field-config";
 import { formatCurrency, formatDateTime, telHref } from "@/lib/format";
 import { isLeadStatus, STATUS_LABELS } from "@/lib/leads/constants";
+import { leadOrigin } from "@/lib/leads/origin";
 import { getLead } from "@/lib/leads/queries";
 import { deleteLead, toggleTestLead } from "../actions";
 import { NoteForm, StatusControls } from "./lead-actions";
@@ -71,13 +72,15 @@ export default async function LeadDetailPage({ params, searchParams }: PageProps
   const configured = fieldConfig.filter((f) => fields[f.key] !== undefined && fields[f.key] !== "");
   const extraKeys = Object.keys(fields).filter((k) => !fieldConfig.some((f) => f.key === k));
 
+  const source = leadOrigin(lead);
   // Clients see the plain-language part; tracking details are for Adovation.
   const origin: [string, string | null][] = [
-    ["Landingpage", lead.landing_page],
-    ["Kampagne", lead.campaign],
+    [source?.kind === "website" ? "Website" : "Kampagne", source?.name ?? null],
+    ["Seite", lead.landing_page],
     ["Suchbegriff bei Google", lead.utm_term],
     ...(admin
       ? ([
+          ["Kampagne laut Landingpage", lead.campaign !== source?.name ? lead.campaign : null],
           ["Quelle / Medium", [lead.utm_source, lead.utm_medium].filter(Boolean).join(" / ") || null],
           ["Anzeigen-Kampagne (UTM)", lead.utm_campaign],
           ["Anzeigen-Variante (UTM)", lead.utm_content],

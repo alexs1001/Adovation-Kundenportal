@@ -101,7 +101,8 @@ export function TabBar({
   const items = groups.flatMap((g) => g.items);
   const tabs = items.filter((i) => !i.secondary);
   // The board belongs to "Leads" here, it has no tab of its own.
-  const active = activeHref(pathname, tabs);
+  const entry = activeHref(pathname, items);
+  const active = entry === "/leads/board" ? "/leads" : entry;
   return (
     <div
       data-tab-bar

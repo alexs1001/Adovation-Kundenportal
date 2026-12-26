@@ -34,6 +34,23 @@ export function normalizeDomain(input: string): string | null {
   return HOSTNAME.test(host) ? host : null;
 }
 
+/**
+ * Address of a page as an admin pastes it: "https://www.example.de/keller/?gclid=1" gives
+ * the domain and the path "/keller". Null if there is no public domain in it.
+ */
+export function parsePageAddress(input: string): { domain: string; path: string } | null {
+  const domain = normalizeDomain(input);
+  if (!domain) return null;
+  const trimmed = input.trim();
+  const { pathname } = new URL(trimmed.includes("://") ? trimmed : `https://${trimmed}`);
+  const path = pathname.replace(/\/+$/, "") || "/";
+  return path.length <= 300 ? { domain, path } : null;
+}
+
+/** Address of a site for links and texts, without a domain null. */
+export const siteUrl = (site: { domains: readonly string[]; path: string }): string | null =>
+  site.domains[0] ? `https://${site.domains[0]}${site.path === "/" ? "" : site.path}` : null;
+
 /** Splits a list typed into a textarea (commas, spaces, line breaks). */
 export function parseDomainList(input: string): { domains: string[]; invalid: string[] } {
   const parts = input

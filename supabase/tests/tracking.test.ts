@@ -13,8 +13,8 @@ interface Sites {
 
 async function createSites(db: Db, f: Fixture): Promise<Sites> {
   const s = { siteA: randomUUID(), siteB: randomUUID() };
-  // Client A has the page performance tab switched on, client B not (default).
-  await db.query("update public.clients set show_performance = true where id = $1", [f.clientA]);
+  // Client A has booked websites, client B nothing (default). Both sites are websites.
+  await db.query("update public.clients set show_website = true where id = $1", [f.clientA]);
   const suffix = s.siteA.slice(0, 8);
   await db.query(
     `insert into public.tracking_sites (id, client_id, site_id, label, domains) values
@@ -155,38 +155,47 @@ describe("tracking tables and RLS", () => {
   });
 });
 
-describe("show_performance", () => {
-  it("hides sites and events from clients until an admin switches it on", async () => {
+describe("booked areas", () => {
+  it("shows clients the visits of booked areas only", async () => {
     await inRollback(
       async () => undefined,
       async (db, as) => {
         const f = await createFixture(db);
         const s = await createSites(db, f);
-        await insertEvents(db, s.siteB, [["b1", "2026-12-01T10:00:00Z", "page_view", "/"]]);
-
-        await as({ kind: "user", id: f.userB });
-        expect(
-          (await db.query("select id from tracking_sites where client_id = $1", [f.clientB])).rows,
-        ).toEqual([]);
-        expect((await db.query("select id from page_events where client_id = $1", [f.clientB])).rows).toEqual(
-          [],
+        const campaign = randomUUID();
+        const landing = randomUUID();
+        await db.query("insert into public.campaigns (id, client_id, name) values ($1, $2, 'Dach')", [
+          campaign,
+          f.clientB,
+        ]);
+        await db.query(
+          `insert into public.tracking_sites (id, client_id, site_id, kind, campaign_id)
+           values ($1, $2, $3, 'landing_page', $4)`,
+          [landing, f.clientB, `lp-${landing.slice(0, 8)}`, campaign],
         );
-        expect(
-          (await db.query("select * from page_performance($1, '2026-11-01', '2027-01-01')", [f.clientB]))
-            .rows,
-        ).toEqual([]);
-        // Clients cannot switch it on themselves.
-        await db.query("update clients set show_performance = true where id = $1", [f.clientB]);
+        await insertEvents(db, s.siteB, [["b1", "2026-12-01T10:00:00Z", "page_view", "/"]]);
+        await insertEvents(db, landing, [["b2", "2026-12-01T10:00:00Z", "page_view", "/"]]);
 
-        await db.query("reset role");
-        await db.query("update public.clients set show_performance = true where id = $1", [f.clientB]);
-        await as({ kind: "user", id: f.userB });
-        expect(
-          (await db.query("select id from tracking_sites where client_id = $1", [f.clientB])).rows,
-        ).toHaveLength(1);
-        expect(
-          (await db.query("select id from page_events where client_id = $1", [f.clientB])).rows,
-        ).toHaveLength(1);
+        const visible = async () => {
+          await as({ kind: "user", id: f.userB });
+          const { rows } = await db.query("select site_id from page_events where client_id = $1", [
+            f.clientB,
+          ]);
+          // Clients cannot book an area themselves.
+          await db.query("update clients set show_campaigns = true, show_website = true where id = $1", [
+            f.clientB,
+          ]);
+          await db.query("reset role");
+          return rows.map((r) => r.site_id);
+        };
+        expect(await visible()).toEqual([]);
+        await db.query("update public.clients set show_campaigns = true where id = $1", [f.clientB]);
+        expect(await visible()).toEqual([landing]);
+        await db.query(
+          "update public.clients set show_campaigns = false, show_website = true where id = $1",
+          [f.clientB],
+        );
+        expect(await visible()).toEqual([s.siteB]);
       },
     );
   });

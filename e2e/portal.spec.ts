@@ -1,8 +1,12 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type BrowserContext } from "@playwright/test";
 import { login, postLead, SEED } from "./helpers";
 
 const unique = Date.now().toString(36);
 const leadName = `E2E Kunde ${unique}`;
+const messageTitle = `Betriebsferien ${unique}`;
+
+/** Session of client A, reused later: Supabase limits how often one address gets a login mail. */
+let clientSession: Awaited<ReturnType<BrowserContext["storageState"]>>;
 
 test.describe.configure({ mode: "serial" });
 
@@ -180,20 +184,53 @@ test("client A sees and works on own leads only", async ({ page }) => {
     await page.goto(path);
     await expect(page).toHaveURL(/\/dashboard$/);
   }
+
+  // Campaigns and website are separate, each with its own figures.
+  await page.goto("/campaigns");
+  await page.getByRole("link", { name: "Keller abdichten", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Keller abdichten" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Vom Besuch zur Anfrage" })).toBeVisible();
+  await page.goto("/website");
+  await expect(page.getByRole("heading", { name: "Beliebte Seiten" })).toBeVisible();
+  await page.goto("/performance");
+  await expect(page).toHaveURL(/\/campaigns$/);
+
+  clientSession = await page.context().storageState();
 });
 
-test("admin sees all clients, creates a key, receives a lead with it and deletes a client", async ({
+test("admin connects a landing page, receives its leads, sends a message and deletes a client", async ({
   page,
   request,
 }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(90_000);
   await login(page, SEED.admin);
   await expect(page).toHaveURL(/\/admin$/);
   await expect(page.getByRole("link", { name: "Abdichtung Muster GmbH", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Dachbau Beispiel KG", exact: true })).toBeVisible();
 
   await page.getByRole("link", { name: "Dachbau Beispiel KG", exact: true }).click();
+  await page.getByRole("navigation", { name: "Bereiche des Kunden" }).getByText("Kampagnen").click();
+  await page.getByLabel("Name der Kampagne").fill(`Kampagne ${unique}`);
+  await page.getByRole("button", { name: "Kampagne anlegen" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: `Kampagne ${unique}` })).toBeVisible();
+
+  // Without an address there is nothing to connect.
   await page.getByLabel("Name der Landingpage").fill(`E2E ${unique}`);
+  await page.getByLabel("Webadresse").fill("keine Adresse");
+  await page.getByRole("button", { name: "Landingpage anbinden" }).click();
+  await expect(page.getByText(/Bitte die Adresse der Seite eintragen/)).toBeVisible();
+  await page.getByLabel("Name der Landingpage").fill(`E2E ${unique}`);
+  await page.getByLabel("Webadresse").fill("https://www.dachbau-beispiel.example/dach/?gclid=1");
+  await page.getByRole("button", { name: "Landingpage anbinden" }).click();
+  await expect(page).toHaveURL(/\/sites\/[0-9a-f-]{36}$/);
+  const sitePage = page.url();
+
+  // The instruction names the page and its fields, the key is only shown once and separately.
+  await page.getByText("Anleitung ansehen").click();
+  const instructions = page.locator("pre", { hasText: "Binde diese Landingpage" });
+  await expect(instructions).toContainText("dachbau-beispiel.example/dach");
+  await expect(instructions).toContainText("dachart");
+  await expect(instructions).not.toContainText("adv_live_");
   await page.getByRole("button", { name: "Schlüssel erzeugen" }).click();
   const notice = page.getByRole("status").filter({ hasText: "nur dieses eine Mal" });
   await expect(notice).toBeVisible();
@@ -202,6 +239,12 @@ test("admin sees all clients, creates a key, receives a lead with it and deletes
     .first()
     .textContent())!.trim();
   expect(key).toMatch(/^adv_live_[A-Za-z0-9_-]{43}$/);
+
+  // The live check ticks off the test lead without a reload.
+  const check = page.getByRole("listitem").filter({ hasText: "Test-Lead angekommen" });
+  await expect(check).toContainText("offen");
+  expect((await postLead(request, key, { name: "Test", phone: "089 5550009" })).status()).toBe(201);
+  await expect(check).toContainText("erledigt", { timeout: 20_000 });
 
   const res = await postLead(request, key, {
     name: `Dach ${unique}`,
@@ -213,22 +256,35 @@ test("admin sees all clients, creates a key, receives a lead with it and deletes
   await page.goto("/leads?status=all");
   await expect(page.getByText(`Dach ${unique}`)).toBeVisible();
   await expect(page.getByText(leadName)).toBeVisible();
+  // The lead names its campaign.
+  await expect(page.getByText(`Ohne PLZ · Kampagne ${unique}`)).toBeVisible();
 
   // Instant filters: ticking "Test-Leads zeigen" applies without a submit button.
   await page.getByLabel("Test-Leads zeigen").check();
   await expect(page).toHaveURL(/tests=1/);
 
   // Revoke the key; it must stop working.
-  await page.goto("/admin");
-  await page.getByRole("link", { name: "Dachbau Beispiel KG", exact: true }).click();
-  await page
-    .getByRole("listitem")
-    .filter({ hasText: `E2E ${unique}` })
-    .getByRole("button", { name: "Sperren" })
-    .click();
+  await page.goto(sitePage);
+  await page.getByRole("button", { name: "Sperren" }).click();
   await page.getByText(/Gesperrte Schlüssel/).click();
-  await expect(page.getByRole("listitem").filter({ hasText: `E2E ${unique}` })).toContainText("gesperrt");
+  await expect(page.getByRole("listitem").filter({ hasText: "gesperrt am" })).toBeVisible();
   expect((await postLead(request, key, { phone: "089 5550001" })).status()).toBe(401);
+
+  // A message to one client, seen as preview first.
+  await page.goto("/admin/messages");
+  await page.getByRole("link", { name: "Neue Nachricht" }).click();
+  await page.getByLabel("Titel").fill(messageTitle);
+  await page.getByLabel("Text", { exact: true }).fill("Wir sind ab dem 7. Januar wieder da.");
+  await page.getByLabel("Nur bestimmte Kunden").check();
+  await page.getByRole("button", { name: "Vorschau ansehen" }).click();
+  await expect(page.getByText("Bitte mindestens einen Kunden auswählen")).toBeVisible();
+  await page.getByLabel("Abdichtung Muster GmbH").check();
+  await page.getByRole("button", { name: "Vorschau ansehen" }).click();
+  const preview = page.getByRole("dialog", { name: messageTitle });
+  await expect(preview.getByText("Nachricht vom Adovation-Team")).toBeVisible();
+  await preview.getByRole("button", { name: "Jetzt verschicken" }).click();
+  await expect(page).toHaveURL(/\/admin\/messages\?gesendet=1$/);
+  await expect(page.getByRole("article", { name: messageTitle })).toContainText("Gelesen von 0 von 1");
 
   // Delete a client completely (same session: a second link login would hit the mail rate limit).
   // Bounded action timeouts so a stuck step reports where it stuck instead of the whole test timing out.
@@ -253,4 +309,29 @@ test("admin sees all clients, creates a key, receives a lead with it and deletes
   await expect(page.getByRole("link", { name })).toHaveCount(0);
   // Seed clients are untouched.
   await expect(page.getByRole("link", { name: "Abdichtung Muster GmbH", exact: true })).toBeVisible();
+});
+
+test("a message opens big on the client's dashboard until it is confirmed", async ({ browser }) => {
+  const context = await browser.newContext({ storageState: clientSession });
+  const page = await context.newPage();
+  await page.goto("/dashboard");
+  const dialog = page.getByRole("dialog", { name: messageTitle });
+  await expect(dialog.getByText("Wir sind ab dem 7. Januar wieder da.")).toBeVisible();
+
+  // Closing it without confirming only hides it for now.
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await page.reload();
+  await dialog.getByRole("button", { name: "Verstanden" }).click();
+  await expect(dialog).toBeHidden();
+  await page.waitForLoadState("networkidle");
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Handlungsbedarf" })).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+
+  // It can be read again later.
+  await page.goto("/messages");
+  await expect(page.getByRole("article", { name: messageTitle })).toBeVisible();
+  await context.close();
 });

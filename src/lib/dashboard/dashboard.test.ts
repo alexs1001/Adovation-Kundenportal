@@ -109,7 +109,11 @@ describe("dashboardMetrics", () => {
     const measured = dashboardMetrics(
       {
         ...rows,
-        visits: { current: [{ ...row, day: "2026-12-25", visits: 50, formSubmits: 2 }], previous: [] },
+        visits: {
+          area: "campaigns",
+          current: [{ ...row, day: "2026-12-25", visits: 50, formSubmits: 2 }],
+          previous: [],
+        },
       },
       range,
       NOW,

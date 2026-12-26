@@ -39,14 +39,14 @@ export function tourSteps({ admin, nav }: { admin: boolean; nav: string[] }): To
       path: "/admin",
       target: mark("client-list"),
       title: "Alle Kunden auf einen Blick",
-      text: "Jede Zeile ist ein Kunde mit seinen Leads und Aufträgen. Ein Klick öffnet Formularfelder, Zugänge und die Verbindung zur Landingpage.",
+      text: "Jede Zeile ist ein Kunde mit seinen Leads und Aufträgen. Ein Klick öffnet Kampagnen, Website, Formularfelder und Zugänge.",
     },
     admin && {
       id: "new-client",
       path: "/admin",
       target: mark("new-client"),
       title: "Neuen Kunden anlegen",
-      text: "Hier legen Sie einen Kunden an. Danach laden Sie dessen Mitarbeiter ein und verbinden die Landingpage.",
+      text: "Hier legen Sie einen Kunden an. Danach legen Sie eine Kampagne an, binden die Landingpage an und laden die Mitarbeiter ein.",
     },
     {
       id: "attention",
@@ -126,12 +126,19 @@ export function tourSteps({ admin, nav }: { admin: boolean; nav: string[] }): To
       title: "Auswertung",
       text: "Hier sehen Sie, wie viele Leads zu Terminen und Aufträgen wurden und was sie wert sind.",
     },
-    has("/performance") && {
-      id: "performance",
-      path: "/performance",
-      target: navLink("/performance"),
-      title: "Page-Performance",
-      text: "Hier sehen Sie, wie viele Besucher Ihre Landingpage hat und wie viele davon anfragen.",
+    has("/campaigns") && {
+      id: "campaigns",
+      path: "/campaigns",
+      target: navLink("/campaigns"),
+      title: "Kampagnen",
+      text: "Hier sehen Sie zu jeder Werbekampagne, wie viele Besucher kamen und wie viele davon angefragt haben.",
+    },
+    has("/website") && {
+      id: "website",
+      path: "/website",
+      target: navLink("/website"),
+      title: "Website",
+      text: "Getrennt davon stehen hier die Zahlen Ihrer Website: Besucher, beliebte Seiten und Herkunft.",
     },
     {
       id: "account",

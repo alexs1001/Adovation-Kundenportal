@@ -2,10 +2,10 @@
 
 import { useActionState } from "react";
 import { CopyButton } from "@/components/copy-button";
-import { FormError, inputClass, secondaryButton } from "@/components/ui";
-import { createApiKeyAction, type KeyState } from "./actions";
+import { FormError, primaryButton, secondaryButton } from "@/components/ui";
+import { createApiKeyAction, type KeyState } from "./campaign-actions";
 
-export function ApiKeyForm({ clientId }: { clientId: string }) {
+export function ApiKeyForm({ siteId, first }: { siteId: string; first: boolean }) {
   const [state, action, pending] = useActionState<KeyState, FormData>(createApiKeyAction, {});
 
   return (
@@ -14,8 +14,9 @@ export function ApiKeyForm({ clientId }: { clientId: string }) {
         <div className="bg-warn-soft text-warn rounded-xl p-4 text-sm" role="status">
           <p className="font-medium">Neuer Schlüssel. Er wird nur dieses eine Mal angezeigt.</p>
           <p className="mt-1 leading-6">
-            Kopieren Sie ihn jetzt und tragen Sie ihn bei der Landingpage als <code>PORTAL_API_KEY</code> ein
-            (in Vercel unter Environment Variables). Bitte nicht per Mail oder Chat verschicken.
+            Tragen Sie ihn jetzt in Vercel beim Projekt der Seite unter „Environment Variables“ mit dem Namen{" "}
+            <code>PORTAL_API_KEY</code> ein und veröffentlichen Sie die Seite neu. Bitte nicht per Mail oder
+            Chat verschicken, auch nicht an Claude.
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <code className="bg-surface block max-w-full overflow-x-auto rounded-lg px-3 py-2 font-mono text-xs">
@@ -25,21 +26,11 @@ export function ApiKeyForm({ clientId }: { clientId: string }) {
           </div>
         </div>
       )}
-      <form action={action} className="space-y-2">
-        <input type="hidden" name="clientId" value={clientId} />
-        <p className="text-sm font-medium">Neue Landingpage verbinden</p>
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <input
-            name="label"
-            placeholder="Name der Landingpage, z. B. Landingpage Keller"
-            aria-label="Name der Landingpage"
-            maxLength={80}
-            className={`sm:flex-1 ${inputClass}`}
-          />
-          <button type="submit" disabled={pending} className={secondaryButton}>
-            Schlüssel erzeugen
-          </button>
-        </div>
+      <form action={action}>
+        <input type="hidden" name="siteId" value={siteId} />
+        <button type="submit" disabled={pending} className={first ? primaryButton : secondaryButton}>
+          {first ? "Schlüssel erzeugen" : "Neuen Schlüssel erzeugen"}
+        </button>
       </form>
       {state.error && <FormError>{state.error}</FormError>}
     </div>

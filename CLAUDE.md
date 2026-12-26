@@ -521,6 +521,8 @@ src/lib/leads/reminder-job.ts       Ablauf eines Erinnerungslaufs (I/O über dep
 
 ### Page-Performance (2026-12-19)
 
+Seit 2026-12-26 in „Kampagnen“ und „Website“ aufgeteilt (siehe unten); Zählweise und Datenschutz gelten weiter.
+
 Ersatz für die Funnel-Statistiken aus Perspective. Anleitung zum Anbinden, Zählweise und Endpunkt: `docs/page-performance.md`.
 
 **Struktur**
@@ -532,8 +534,6 @@ src/lib/tracking/track.ts                     Logik des Endpunkts, I/O über dep
 src/lib/tracking/performance.ts               KPIs, Funnel, Verlauf, Aufschlüsselung aus den Zeilen von page_performance()
 src/lib/tracking/range.ts, sites.ts           Zeiträume (Berliner Tage, Vorzeitraum), site_id/Domains/Snippet
 src/components/page-performance/              Reiter-Inhalt (für Admin und Kunde gleich), Diagramme
-src/app/(portal)/admin/clients/[id]/performance   Reiter beim Kunden (Admin); Reiterleiste in client-tabs.tsx
-src/app/(portal)/performance                  Dasselbe für Kunden-Logins (nur wenn für den Kunden freigeschaltet)
 src/lib/tracking/steps.ts                     Schritt-Analyse: Reihenfolge, Absprung, Engpass, Zeit, Vergleich nach Gruppen
 src/lib/tracking/overview.ts                  Zustand je Seite für die Admin-Übersicht (läuft / keine Domain / still)
 src/app/(portal)/admin/sites-overview.tsx     „Angebundene Seiten“ auf der Admin-Startseite (letzte 7 Tage)
@@ -547,7 +547,7 @@ src/app/(portal)/admin/sites-overview.tsx     „Angebundene Seiten“ auf der A
 - Events nur von hinterlegten Domains (Origin-Prüfung + CORS); ohne Domain wird nichts gezählt. `www.` gilt als dieselbe Domain, sonst exakter Hostname. Bot-Filter per User-Agent, Rate-Limit 60 Events pro Besucher in 10 Minuten (`hit_rate_limit`).
 - Ein Besuch zählt für jede Funnel-Stufe bis zur weitesten (Landingpage → Formularseite → abgeschickt → Terminseite → gebucht). Quelle/Gerät/Variante vom ersten Event des Besuchs. Ohne Buchungs-Schritte blendet der Reiter die Termin-Stufen aus.
 - `/t.js` ist vom Login-Proxy ausgenommen und wird mit `Cross-Origin-Resource-Policy: cross-origin` und 1 h Cache ausgeliefert.
-- Freischaltungen pro Kunde (`clients.show_reports`, Standard an; `clients.show_performance`, Standard aus), im Kundenformular unter „Was der Kunde sieht“. Leads sind immer sichtbar, Admins sehen alles. Page-Performance ist zusätzlich per RLS gesperrt (`current_client_shows_performance()`), die Auswertung nur in der App (Menü + Weiterleitung), weil sie auf den ohnehin sichtbaren Leads beruht.
+- Die „Auswertung“ (`clients.show_reports`, Standard an) ist nur in der App gesperrt (Menü + Weiterleitung), weil sie auf den ohnehin sichtbaren Leads beruht.
 - Schritt-Analyse (`page_funnel_steps()`): jeder `step_view`-Schritt (bei Besuchen ohne `step_view` die Pfade) plus „Formular abgeschickt“ und „Termin gebucht“, geordnet nach der durchschnittlichen Position im Besuch. Absprung = Besuche, für die der Schritt der letzte war. Größter Engpass = höchste Absprungrate nach dem ersten Schritt (mind. 10 Besuche). Zeit = Ø bis zum nächsten Schritt, Lücken über 30 Min. zählen nicht. Schritte unter 1 % der Besuche werden ausgeblendet.
 - Zeiträume (`src/lib/tracking/range.ts`): Heute, Gestern, 7/30/90 Tage, eigener Zeitraum (Berliner Tage). „Heute“ vergleicht mit gestern bis zur gleichen Uhrzeit (`previous.cutoff`), sonst mit dem gleich langen Zeitraum davor.
 - Admin-Startseite „Angebundene Seiten“ (`page_site_summary()`): Besucher und Conversion der letzten 7 Tage mit Trend, Warnung bei fehlender Domain, ohne Besuche oder wenn seit 72 Stunden nichts mehr ankam.
@@ -619,9 +619,42 @@ src/lib/next-path.ts                 Ziel nach dem Login (`?next=`), nur eigene 
 
 **Entscheidungen**
 
-- Dashboard zeigt nur echte Daten des Nutzers: neue Leads, Conversion-Rate (nur mit Page-Performance, sonst Kontaktquote), erste Reaktion (kürzer ist besser), Aufträge, Auftragswert. Werbekosten, Klicks und ROAS fehlen bewusst, weil es keine Anbindung an Google Ads gibt.
+- Dashboard zeigt nur echte Daten des Nutzers: neue Leads, Conversion-Rate (nur mit Kampagnen oder Website, sonst Kontaktquote), erste Reaktion (kürzer ist besser), Aufträge, Auftragswert. Werbekosten, Klicks und ROAS fehlen bewusst, weil es keine Anbindung an Google Ads gibt.
 - Handlungsbedarf (`src/lib/dashboard/attention.ts`): neue und überfällige Leads zuerst, dann Leads ohne Bewegung, dann Aufträge ohne Auftragswert. Eine spätere Wiedervorlage (PR 16) gehört hier hinein.
 - `/` geht für Kunden auf `/dashboard`, für Admins auf `/admin` (`homeHref()`); „kein Zugriff“-Weiterleitungen gehen auf `/dashboard`. Direkte Links überleben den Login: `?next=` bzw. beim Magic Link ein httpOnly-Cookie, beides durch `safeNextPath()` geprüft.
 - Der Name in der Begrüßung steht in `user_metadata.display_name` („Mein Zugang“), sonst `profiles.full_name`. Er steuert keine Rechte.
 - Eingeklappte Seitenleiste und dunkler Modus werden pro Gerät gespeichert.
 - Der Adminbereich hat nur das neue Aussehen, seine Funktionen sind unverändert.
+
+### Kampagnen, Website, Nachrichten (2026-12-26)
+
+Landingpages und Websites sind getrennte Bereiche, weil Adovation beides einzeln verkauft. Dazu Nachrichten an Kunden. Migration `20261226000100_campaigns_websites_messages.sql` (verträgt sich mit der App-Version davor). Anbinden und Zählweise: `docs/page-performance.md`, `docs/onboarding-neuer-kunde.md`.
+
+**Struktur**
+
+```
+src/app/(portal)/admin/clients/[id]/campaigns, website   Reiter beim Kunden (Admin)
+src/app/(portal)/admin/clients/[id]/sites/[siteId]       Seite anbinden: Anleitung, Schlüssel, Live-Prüfung (check/route.ts)
+src/app/(portal)/campaigns, website                      Dasselbe für Kunden, nur wenn gebucht (src/lib/area.ts)
+src/app/(portal)/admin/messages, messages                Nachrichten schreiben bzw. nachlesen; Popup in dashboard/message-popup.tsx
+src/lib/campaigns.ts                                     Kampagnen und ihre Zahlen
+src/lib/tracking/{connect,site-check,check-view,connection}.ts  Anleitung für Claude und die drei Prüfungen
+src/lib/tracking/results.ts                              Anfragen, Quote, Aufträge je Seite
+src/lib/leads/origin.ts                                  Kampagne oder Website eines Leads
+src/lib/messages.ts, messages-queries.ts                 Prüfung und Abfragen der Nachrichten
+```
+
+**Datenmodell**
+
+- `campaigns` (Kunde, Name, `ended_at`; beendete behalten ihre Zahlen). `tracking_sites` hat `kind` (`landing_page` | `website`), `campaign_id` (genau bei Landingpages) und `path`. `api_keys.site_id` und `leads.site_id`: Der Schlüssel gehört zur Seite, damit weiß das Portal, woher ein Lead kommt. Zusammengesetzte Fremdschlüssel mit `client_id` verhindern Verknüpfungen über Kunden hinweg.
+- `clients.show_campaigns` und `show_website` (Standard aus) ersetzen `show_performance`, das ungenutzt bleibt. Besuche sind per RLS auf gebuchte Bereiche begrenzt (`current_client_measured_sites()`); Namen von Kampagnen und Seiten darf der Kunde immer lesen, weil sie am Lead stehen.
+- `page_performance()` und `page_funnel_steps()` nehmen `p_site_ids`; `p_site_id` bleibt nur für die alte App-Version. Neu: `site_pages()`, `site_lead_summary()`.
+- `messages`, `message_recipients` (beim Versand festgelegt, spätere Kunden sehen alte Nachrichten nicht), `message_reads` (pro Nutzer). Versand nur über `send_message()`. Zurückgezogene Nachrichten verschwinden beim Kunden.
+
+**Regeln**
+
+- Zahlen von Kampagnen und Website nie addieren. Eine Landingpage unter der Adresse der Website zählt nur für ihre Kampagne (`resolveSite()` in `track.ts`, längster passender Pfad gewinnt).
+- Anfragen sind Leads der Seite; gab es keine, zählen abgeschickte Formulare.
+- Die Anleitung für Claude enthält nie einen Schlüssel. Er wird einmal angezeigt und von Alex in Vercel eingetragen.
+- Die Code-Prüfung ruft die Seite vom Server ab: nur https, keine privaten Adressen, Weiterleitungen nur innerhalb der hinterlegten Domains.
+- Das Nachrichten-Fenster öffnet sich auf dem Dashboard erst nach dem Rundgang. Nur „Verstanden“ gilt als gelesen, Schließen nicht.

@@ -15,7 +15,7 @@ export interface Session {
   /** Name the user gave under "Mein Zugang", else the one from the invitation. */
   displayName: string | null;
   /** Sections this user may open. Admins see everything; clients what an admin switched on. */
-  features: { reports: boolean; performance: boolean };
+  features: { reports: boolean; campaigns: boolean; website: boolean };
   /** True once the user has set a password in the portal (see lib/password.ts). */
   hasPassword: boolean;
   /** True once the user finished or skipped the guided tour. */
@@ -33,16 +33,20 @@ export const getSession = cache(async (): Promise<Session | null> => {
   if (!profile) return null;
 
   let clientName: string | null = null;
-  let features = { reports: true, performance: true };
+  let features = { reports: true, campaigns: true, website: true };
   if (profile.client_id) {
     const { data: client } = await supabase
       .from("clients")
-      .select("name, show_reports, show_performance")
+      .select("name, show_reports, show_campaigns, show_website")
       .eq("id", profile.client_id)
       .maybeSingle();
     clientName = client?.name ?? null;
     if (profile.role !== "admin") {
-      features = { reports: client?.show_reports ?? false, performance: client?.show_performance ?? false };
+      features = {
+        reports: client?.show_reports ?? false,
+        campaigns: client?.show_campaigns ?? false,
+        website: client?.show_website ?? false,
+      };
     }
   }
   return {

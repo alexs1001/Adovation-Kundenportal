@@ -1,5 +1,5 @@
 import { formatMetric } from "@/lib/metrics";
-import { CONVERSION_BOOKING_HINT, LOWER_IS_BETTER, METRIC_HINTS, METRIC_LABELS } from "./labels";
+import { AREA_HINTS, CONVERSION_BOOKING_HINT, LOWER_IS_BETTER, METRIC_HINTS, METRIC_LABELS } from "./labels";
 import type { DashboardMetrics, Metric, MetricKey } from "./metrics";
 import type { DashboardRange } from "./range";
 
@@ -40,8 +40,10 @@ export function tileMetrics({ metrics }: DashboardMetrics): Metric[] {
   return keys.flatMap((k) => metrics[k] ?? []);
 }
 
-export const metricHint = (key: MetricKey, bookings: boolean) =>
-  key === "conversion" && bookings ? CONVERSION_BOOKING_HINT : METRIC_HINTS[key];
+export function metricHint(key: MetricKey, { bookings, area }: Pick<DashboardMetrics, "bookings" | "area">) {
+  const hint = key === "conversion" && bookings ? CONVERSION_BOOKING_HINT : METRIC_HINTS[key];
+  return area && (key === "conversion" || key === "visits") ? `${hint} ${AREA_HINTS[area]}` : hint;
+}
 
 export interface ChartMetric {
   key: MetricKey;

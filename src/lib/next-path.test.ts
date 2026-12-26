@@ -8,7 +8,7 @@ describe("safeNextPath", () => {
     "/leads/20000000-0000-4000-a000-0000000000b1",
     "/leads/board",
     "/dashboard?period=7",
-    "/admin/clients/20000000-0000-4000-a000-0000000000b1/performance",
+    "/admin/clients/20000000-0000-4000-a000-0000000000b1/campaigns",
   ])("keeps %s", (path) => expect(safeNextPath(path)).toBe(path));
 
   it.each([
