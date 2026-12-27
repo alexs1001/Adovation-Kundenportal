@@ -1,8 +1,10 @@
 import "server-only";
 import type { SiteKind } from "@/lib/database.types";
 import { formatRelative } from "@/lib/format";
+import { describeDue, OPEN_STATUSES } from "@/lib/leads/follow-up";
 import { leadProblem } from "@/lib/leads/queries";
 import { createClient } from "@/lib/supabase/server";
+import { berlinToday } from "@/lib/tracking/range";
 import { getPerformance, hasPageEvents, listTrackingSites } from "@/lib/tracking/queries";
 import { attentionReason, STALE_AFTER_DAYS, type AttentionLead } from "./attention";
 import { firstResponses, type DashboardRows } from "./metrics";
@@ -148,17 +150,29 @@ export const ATTENTION_LIMIT = 5;
 const STALE_CANDIDATES = 200;
 
 const attentionColumns =
-  "id, client_id, created_at, closed_at, name, phone, status, fields, deal_value" as const;
+  "id, client_id, created_at, closed_at, name, phone, status, fields, deal_value, follow_up_on, follow_up_note" as const;
 
-/** New leads first, then leads without news for a while, then orders without a value. */
+/** Due follow-ups first, then new leads, then leads without news for a while, then orders without a value. */
 export async function loadAttention(clientId: string | null, clientNames: Map<string, string>, now: Date) {
   const supabase = await createClient();
 
+  const today = berlinToday(now);
+
+  const due = supabase
+    .from("leads")
+    .select(attentionColumns, { count: "exact" })
+    .eq("is_test", false)
+    .in("status", OPEN_STATUSES)
+    .lte("follow_up_on", today)
+    .order("follow_up_on")
+    .order("created_at")
+    .limit(ATTENTION_LIMIT);
   const fresh = supabase
     .from("leads")
     .select(attentionColumns, { count: "exact" })
     .eq("is_test", false)
     .eq("status", "new")
+    .is("follow_up_on", null)
     .order("created_at", { ascending: false })
     .limit(ATTENTION_LIMIT);
   const quiet = supabase
@@ -166,6 +180,7 @@ export async function loadAttention(clientId: string | null, clientNames: Map<st
     .select(`${attentionColumns}, lead_events(created_at)`)
     .eq("is_test", false)
     .in("status", ["contacted", "appointment"])
+    .is("follow_up_on", null)
     .lt("created_at", new Date(now.getTime() - STALE_AFTER_DAYS.contacted! * 86_400_000).toISOString())
     .order("created_at", { ascending: true })
     .order("created_at", { ascending: false, referencedTable: "lead_events" })
@@ -180,14 +195,16 @@ export async function loadAttention(clientId: string | null, clientNames: Map<st
     .order("closed_at", { ascending: false })
     .limit(ATTENTION_LIMIT);
 
-  const [a, b, c] = await Promise.all([
+  const [a, b, c, d] = await Promise.all([
     clientId ? fresh.eq("client_id", clientId) : fresh,
     clientId ? quiet.eq("client_id", clientId) : quiet,
     clientId ? valueless.eq("client_id", clientId) : valueless,
+    clientId ? due.eq("client_id", clientId) : due,
   ]);
   if (a.error) throw a.error;
   if (b.error) throw b.error;
   if (c.error) throw c.error;
+  if (d.error) throw d.error;
 
   type Row = (typeof a.data)[number] & { lead_events?: { created_at: string }[] };
   const toItem = (l: Row): AttentionLead | null => {
@@ -198,28 +215,36 @@ export async function loadAttention(clientId: string | null, clientNames: Map<st
         createdAt: l.created_at,
         lastEventAt,
         dealValue: l.deal_value === null ? null : Number(l.deal_value),
+        followUpOn: l.follow_up_on,
       },
       now,
     );
     if (!reason) return null;
+    const planned = reason === "follow_up" || reason === "follow_up_late";
     const since = reason === "stale" ? (lastEventAt ?? l.created_at) : (l.closed_at ?? l.created_at);
     return {
       id: l.id,
       title: l.name || l.phone || "Ohne Namen",
       phone: l.phone,
-      problem: leadProblem(l.fields),
+      problem: (planned && l.follow_up_note) || leadProblem(l.fields),
       clientName: clientId ? null : (clientNames.get(l.client_id) ?? null),
       status: l.status,
       reason,
-      since: formatRelative(since, now),
+      since: planned ? describeDue(l.follow_up_on!, today) : formatRelative(since, now),
     };
   };
   const present = (i: AttentionLead | null): i is AttentionLead => i !== null;
   const stale = (b.data as Row[]).map(toItem).filter(present);
   return {
-    items: [...(a.data as Row[]).map(toItem), ...stale, ...(c.data as Row[]).map(toItem)]
+    items: [
+      ...(d.data as Row[]).map(toItem),
+      ...(a.data as Row[]).map(toItem),
+      ...stale,
+      ...(c.data as Row[]).map(toItem),
+    ]
       .filter(present)
       .slice(0, ATTENTION_LIMIT),
+    dueCount: d.count ?? 0,
     newCount: a.count ?? 0,
     staleCount: stale.length,
     noValueCount: c.count ?? 0,

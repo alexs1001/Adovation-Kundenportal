@@ -32,19 +32,21 @@ export default async function AdminMessagesPage({ searchParams }: PageProps<"/ad
           Die Ankündigung ist verschickt. Ihre Kunden sehen sie beim nächsten Öffnen des Dashboards.
         </Notice>
       )}
-      {messages.length === 0 ? (
-        <EmptyState title="Noch keine Ankündigung verschickt" icon="megaphone" action={newMessage}>
-          Informieren Sie alle oder einzelne Kunden, z. B. über Betriebsferien oder eine neue Funktion.
-        </EmptyState>
-      ) : (
-        <ul className="space-y-4">
-          {messages.map((m) => (
-            <li key={m.id} className={`${surface} p-5 sm:p-6`}>
-              <Sent message={m} />
-            </li>
-          ))}
-        </ul>
-      )}
+      <div data-tour="messages">
+        {messages.length === 0 ? (
+          <EmptyState title="Noch keine Ankündigung verschickt" icon="megaphone" action={newMessage}>
+            Informieren Sie alle oder einzelne Kunden, z. B. über Betriebsferien oder eine neue Funktion.
+          </EmptyState>
+        ) : (
+          <ul className="space-y-4">
+            {messages.map((m) => (
+              <li key={m.id} className={`${surface} p-5 sm:p-6`}>
+                <Sent message={m} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </Page>
   );
 }

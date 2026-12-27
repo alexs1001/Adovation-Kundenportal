@@ -74,9 +74,12 @@ async function expectPageHeld(page: Page) {
   await page
     .getByRole("dialog")
     .evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
-  await page.mouse.move(200, 200);
-  await page.mouse.wheel(0, 300);
-  await page.waitForTimeout(300);
+  // On the dialog, and at the top where a sheet leaves the page visible behind its backdrop.
+  for (const y of [200, 40]) {
+    await page.mouse.move(200, y);
+    await page.mouse.wheel(0, 300);
+    await page.waitForTimeout(300);
+  }
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
   expect(
     await page.evaluate(() =>
@@ -130,6 +133,7 @@ test("shows filled pages everywhere, but saves nothing", async ({ page }) => {
   await lookAround(page);
 
   for (const [path, text] of [
+    ["/heute", "Rückruf ab 17 Uhr"],
     ["/campaigns", "Kellerabdichtung Rhein-Main"],
     ["/website", "Beliebte Seiten"],
     ["/reports", "Auftragswert aus"],
@@ -150,6 +154,10 @@ test("shows filled pages everywhere, but saves nothing", async ({ page }) => {
   await page.getByRole("main").getByRole("textbox").fill("Nur ein Versuch");
   await page.getByRole("button", { name: "Senden" }).click();
   await expect(page.getByText("hier wird nichts gespeichert").first()).toBeVisible();
+
+  await page.goto("/heute");
+  await page.getByRole("button", { name: "Morgen wieder" }).first().click();
+  await expect(page.getByRole("status")).toContainText("hier wird nichts gespeichert");
 
   await page.goto("/leads?status=new");
   await page.getByRole("main").locator('a[href^="/leads/de300000"]').first().click();

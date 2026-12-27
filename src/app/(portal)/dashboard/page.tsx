@@ -397,18 +397,21 @@ const adminClient = ({ session, clientId }: Scope) =>
 const attentionFor = cache(loadAttention);
 
 async function AttentionCard(scope: Scope) {
-  const { items, newCount, staleCount, noValueCount } = await attentionFor(
+  const { items, dueCount, newCount, staleCount, noValueCount } = await attentionFor(
     scope.clientId,
     scope.clientNames,
     scope.now,
   );
-  const total = newCount + staleCount + noValueCount;
+  const total = dueCount + newCount + staleCount + noValueCount;
   const client = adminClient(scope);
   return (
     <section data-intro="drag" className={`${surface} flex h-full flex-col p-5 sm:p-6`}>
       <div className="mb-2 flex items-center justify-between gap-3">
         <h2 className="text-[15px] leading-6 font-semibold tracking-[-0.01em]">Handlungsbedarf</h2>
-        {newCount > 0 && <MoreLink href={`/leads?status=new${client && `&${client}`}`}>Alle neuen</MoreLink>}
+        {/* "Heute zu tun" knows no filter by client. */}
+        {client
+          ? newCount > 0 && <MoreLink href={`/leads?status=new&${client}`}>Alle neuen</MoreLink>
+          : dueCount + newCount > 0 && <MoreLink href="/heute">Heute zu tun</MoreLink>}
       </div>
       {items.length > 0 ? (
         <>

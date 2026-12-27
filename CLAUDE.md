@@ -167,6 +167,8 @@ create table leads (
   gclid text,                                           -- für spätere Offline-Conversion-Importe
   external_id text,                                     -- optional, zur Duplikat-Erkennung
   is_test boolean not null default false,
+  follow_up_on date,                                    -- Wiedervorlage: Tag des nächsten Schritts
+  follow_up_note text,                                  -- was dann zu tun ist (höchstens 200 Zeichen)
   unique (client_id, external_id)
 );
 create index on leads (client_id, created_at desc);
@@ -176,7 +178,7 @@ create index on leads (client_id, status);
 create table lead_events (
   id uuid primary key default gen_random_uuid(),
   lead_id uuid not null references leads(id) on delete cascade,
-  type text not null check (type in ('status_change','note','email_sent','reminder_sent')),
+  type text not null check (type in ('status_change','note','email_sent','reminder_sent','follow_up')),
   from_status text, to_status text,
   note text,
   actor uuid references profiles(id),                   -- null = System
@@ -192,7 +194,7 @@ Hilfsfunktionen `is_admin()` und `current_client_id()` (security definer, lesen 
 - `lead_events`: lesen/schreiben nur, wenn der zugehörige Lead sichtbar ist.
 - `clients`, `api_keys`: nur Admins; Kunden dürfen ihren eigenen `clients`-Eintrag lesen. `api_keys` nie für Kunden lesbar.
 - `profiles`: eigener Eintrag lesbar, Admins alle.
-- Kunden dürfen an Leads **nur** `status`, `deal_value`, `closed_at` ändern (per Trigger oder über Server Actions erzwingen), nicht Kontaktdaten oder Herkunft.
+- Kunden dürfen an Leads **nur** `status`, `deal_value`, `closed_at` und die Wiedervorlage (`follow_up_on`, `follow_up_note`) ändern (per Trigger oder über Server Actions erzwingen), nicht Kontaktdaten oder Herkunft.
 
 **Pflicht:** Zu den RLS-Regeln gehören Tests (siehe Abschnitt 9), die beweisen, dass Kunde A keine Leads von Kunde B lesen oder ändern kann.
 
@@ -247,6 +249,7 @@ Stil: ruhige, hochwertige Software (seit 2026-12-26, Abschnitt 13 „Kundenporta
 
 - **Dashboard** (`/dashboard`, Startseite nach dem Login für Kunden; Admins starten auf `/admin`): wer wartet, drei Zahlen, neueste Leads bzw. letzte Aktivität; alles Weitere aufklappbar (Abschnitt 13 „Ruhigeres Dashboard“).
 - **Login:** E-Mail und Passwort oder E-Mail-Magic-Link. Beim ersten Login per Link wird angeboten, ein Passwort festzulegen (überspringbar). Der Link bleibt der Weg bei vergessenem Passwort. Passwort unter „Mein Zugang“ änderbar.
+- **Heute zu tun** (`/heute`, vom Dashboard aus und im Menü): überfällige und heute fällige Wiedervorlagen, dann neue Leads. Anrufen, „Erledigt“/„Kontaktiert“ und „Morgen wieder“ direkt in der Zeile.
 - **Lead-Liste:** neueste zuerst, Filter nach Status und Zeitraum, Suche nach Name/Telefon/PLZ. Neue Leads deutlich markiert.
 - **Lead-Detail:** alle Angaben, Telefonnummer und E-Mail als Tipp-Links (`tel:`, `mailto:`), Statuswechsel mit einem Tipp, Notizen, Verlauf. Bei Status „Auftrag" Auftragswert eintragen.
 - **Kleine Kennzahlen oben:** neue Leads, Leads diesen Monat, Anteil kontaktiert, gewonnene Aufträge.
@@ -567,6 +570,13 @@ Ziel von Alex: Das Portal soll wie ein eigenständiges, hochwertiges Softwarepro
 - **Produktname** ist seit 2026-12-22 **LeadWon** (Entscheidung von Alex), klein darunter „by Adovation“. Name in `src/lib/brand.ts`, gezeichnetes Logo in `src/components/logo.tsx` (W, dessen zweite Hälfte ein steigender Haken in Magenta ist), dieselbe Form in `src/app/favicon.ico` und `apple-icon.png`. Login- und Einladungsmail nennen LeadWon; Lead-Mails und Absenderadressen bleiben unverändert (Abschnitt 7). Markenregister noch nicht geprüft.
 - Next hält die vorige Seite versteckt im DOM. In E2E-Tests deshalb nach Rolle suchen (`getByRole`), nicht nur nach Text.
 
+### „Heute zu tun“ mit Wiedervorlage (2026-12-22)
+
+- Migration `20261222004500_follow_ups.sql`: `leads.follow_up_on` (Berliner Kalendertag, keine Uhrzeit) und `follow_up_note`, höchstens eine offene Wiedervorlage pro Lead. Setzen, Verschieben und Entfernen nur über `set_lead_follow_up()` (security invoker), das den Verlaufseintrag `follow_up` schreibt; Nutzer können diesen Typ nicht selbst anlegen.
+- Der Trigger `leads_settle_follow_up` räumt auf, egal wie der Status geändert wird (Portal, Mail-Link): Ein Statuswechsel erledigt eine fällige Wiedervorlage, „Auftrag“, „Kein Auftrag“ und „Ungültig“ jede. Abgeschlossene Leads können keine bekommen.
+- Seite `/heute` (Abfragen in `src/lib/leads/today.ts`, Regeln in `src/lib/leads/follow-up.ts`): überfällig, heute dran, neue Leads ohne Wiedervorlage (neueste zuerst), eingeklappt „Später dran“. Neue Leads mit späterer Wiedervorlage erscheinen erst an dem Tag. Test-Leads zählen nicht.
+- Startseite bleibt das Dashboard. Fällige Wiedervorlagen stehen dort im „Handlungsbedarf“ ganz oben (`attentionReason()`: ein geplanter Tag entscheidet allein, vorher erscheint der Lead nicht), der Link „Heute zu tun“ führt zur ganzen Liste. In der Tab-Leiste am Handy ist kein Platz, dort steht `/heute` unter „Mehr“. Admins sehen alle Kunden.
+
 ### Pipeline-Board (2026-12-22)
 
 Zweite Ansicht der Leads unter `/leads/board`, Umschalter „Liste | Board“ (`leads/view-switch.tsx`). Suche, Zeitraum, Kunde und Test-Leads gelten in beiden Ansichten. Keine Migration.
@@ -577,12 +587,13 @@ Zweite Ansicht der Leads unter `/leads/board`, Umschalter „Liste | Board“ (`
 - Karten springen sofort um (`useOptimistic`, reine Logik in `src/lib/leads/board.ts`), danach 8 Sekunden „Rückgängig“ (erzeugt einen weiteren Eintrag im Verlauf).
 - Ziehen auf „Auftrag“ fragt nach dem Auftragswert (darf leer bleiben). Wegziehen von „Auftrag“ löscht den Wert und wird deshalb vorher bestätigt, ohne „Rückgängig“.
 - `board/actions.ts` verschiebt nur, wenn der Lead noch den Status hat, den der Nutzer sah; sonst Hinweis und frisches Board.
+- „Rückgängig“ holt eine Wiedervorlage nicht zurück, die durch den Statuswechsel erledigt wurde.
 
 ### Rundgang (2026-12-22)
 
 Geführtes Tutorial für neue Zugänge: Hervorhebung mit Pfeil, „Weiter“, „Zurück“, „Überspringen“. Keine Migration, keine neue Abhängigkeit.
 
-- Schritte und Texte in `src/lib/tour/steps.ts` (getrennt für Admin und Kunde, nur Bereiche, die im Menü des Nutzers stehen; `/heute` ist schon vorgesehen). Position von Sprechblase und Ausschnitt in `position.ts` (reine Logik, getestet), Anzeige in `src/components/tour/tour.tsx` (modaler `<dialog>`, liegt im Portal-Layout und überlebt Seitenwechsel).
+- Schritte und Texte in `src/lib/tour/steps.ts` (getrennt für Admin und Kunde, nur Bereiche, die im Menü des Nutzers stehen). Position von Sprechblase und Ausschnitt in `position.ts` (reine Logik, getestet), Anzeige in `src/components/tour/tour.tsx` (modaler `<dialog>`, liegt im Portal-Layout und überlebt Seitenwechsel).
 - Seit Kundenportal 2.0: Handlungsbedarf, Zahlen und Suche sind eigene Schritte; der letzte Schritt zeigt das Konto-Menü, in dem der Rundgang neu startet.
 - Hervorgehoben wird das sichtbare Element mit `data-tour="…"`. Wer so ein Element entfernt oder umbaut, muss den Schritt anpassen; `e2e/password.spec.ts` läuft den ganzen Kunden-Rundgang ab. Fehlt ein Ziel, erscheint der Schritt nach 6 Sekunden ohne Hervorhebung.
 - Startet von selbst auf der Startseite (`/dashboard`, Admins `/admin`), solange `tour_seen` in den `user_metadata` fehlt, also einmal pro Zugang und erst nach der Passwort-Frage. Gesetzt wird der Wert bei „Fertig“ oder „Überspringen“. Er steuert nur die Oberfläche, keine Rechte.
@@ -620,7 +631,7 @@ src/lib/next-path.ts                 Ziel nach dem Login (`?next=`), nur eigene 
 **Entscheidungen**
 
 - Dashboard zeigt nur echte Daten des Nutzers: neue Leads, Anfragequote (nur mit Kampagnen oder Website, sonst Kontaktquote), erste Reaktion (kürzer ist besser), Aufträge, Auftragswert. Werbekosten, Klicks und ROAS fehlen bewusst, weil es keine Anbindung an Google Ads gibt.
-- Handlungsbedarf (`src/lib/dashboard/attention.ts`): neue und überfällige Leads zuerst, dann Leads ohne Bewegung, dann Aufträge ohne Auftragswert. Eine spätere Wiedervorlage (PR 16) gehört hier hinein.
+- Handlungsbedarf (`src/lib/dashboard/attention.ts`): neue und überfällige Leads zuerst, dann Leads ohne Bewegung, dann Aufträge ohne Auftragswert. Davor stehen fällige Wiedervorlagen.
 - `/` geht für Kunden auf `/dashboard`, für Admins auf `/admin` (`homeHref()`); „kein Zugriff“-Weiterleitungen gehen auf `/dashboard`. Direkte Links überleben den Login: `?next=` bzw. beim Magic Link ein httpOnly-Cookie, beides durch `safeNextPath()` geprüft.
 - Der Name in der Begrüßung steht in `user_metadata.display_name` („Mein Zugang“), sonst `profiles.full_name`. Er steuert keine Rechte.
 - Eingeklappte Seitenleiste und dunkler Modus werden pro Gerät gespeichert.

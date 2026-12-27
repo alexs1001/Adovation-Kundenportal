@@ -1,5 +1,22 @@
 /** The line below the greeting: who is waiting, not how the figures are. */
-export function waitingText({ newCount, staleCount }: { newCount: number; staleCount: number }): string {
+export function waitingText({
+  dueCount,
+  newCount,
+  staleCount,
+}: {
+  /** Follow-ups planned for today or earlier. */
+  dueCount: number;
+  newCount: number;
+  staleCount: number;
+}): string {
+  if (dueCount > 0) {
+    if (newCount === 0)
+      return dueCount === 1 ? "Ein Lead ist heute wieder dran." : `${dueCount} Leads sind heute wieder dran.`;
+    const due = dueCount === 1 ? "einer ist" : `${dueCount} sind`;
+    return newCount === 1
+      ? `Ein neuer Lead wartet auf Ihren Anruf, ${due} heute wieder dran.`
+      : `${newCount} neue Leads warten auf Ihren Anruf, ${due} heute wieder dran.`;
+  }
   if (newCount > 0)
     return newCount === 1
       ? "Ein neuer Lead wartet auf Ihren Anruf."
