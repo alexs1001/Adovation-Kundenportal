@@ -35,6 +35,8 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
+      // Browsers must pick up a new service worker right away.
+      { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache" }] },
       // Tracking snippet, embedded by client landing pages on other domains.
       {
         source: "/t.js",

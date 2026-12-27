@@ -140,6 +140,14 @@ export function CommandPalette({ groups, admin }: { groups: NavGroup[]; admin: b
       icon: glyph("user"),
       run: go("/konto"),
     });
+    pages.push({
+      id: "page-handy",
+      section: "Seiten",
+      title: "Push aufs Handy",
+      keywords: "benachrichtigung mitteilung app iphone android installieren",
+      icon: glyph("bell"),
+      run: go("/handy"),
+    });
     const actions: Entry[] = [
       {
         id: "new-leads",

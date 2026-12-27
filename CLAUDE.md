@@ -734,3 +734,17 @@ Alex: Bauunternehmer sind meist nicht technisch, es standen zu viele Zahlen da. 
 - Reihenfolge: Begrüßung mit einem Satz, wer wartet (`waitingText`), Handlungsbedarf mit beschrifteten Knöpfen, „Ihre Zahlen“ mit genau drei Zahlen (`mainMetrics`: Leads, Aufträge, Auftragswert) und Vergleich in Worten statt Prozent (`comparisonText`), dann eine Karte mit „Neueste Leads | Letzte Aktivität“ (`recent-tabs.tsx`).
 - Prozentwerte, Trends, Anfragequote, erste Reaktion, Diagramm, Wochensatz und Schnellzugriff stehen in „Alle Zahlen und Verlauf“, anfangs zugeklappt. Neue Kennzahlen gehören dorthin, nicht nach oben.
 - Lead-Liste am Handy: PLZ und Eingang in einer Zeile, die Herkunft steht am Computer und im Lead (Admins sehen sie auch am Handy). Kampagnen zeigen Anfragen, Aufträge und Auftragswert groß, Besucher und Quote als Zeile darunter. Die Auswertung rundet oben auf ganze Euro.
+
+### Push aufs Handy (2026-12-22)
+
+Neue Leads melden sich als Push-Nachricht, zusätzlich zur E-Mail. Seite `/handy` („Push aufs Handy“ im Konto-Menü, am Handy unter „Mehr“), Hinweis auf der Leads-Seite am Handy, solange es dort nicht eingeschaltet ist.
+
+- **Struktur:** `src/lib/push/` (`notify.ts` = Text, Versandablauf mit deps; `push-deps.ts` = Produktion mit `web-push`; `subscription.ts` = Prüfung; `devices.ts` = Geräte des Nutzers), `public/sw.js` (Service Worker, kein Caching), `src/app/manifest.ts` (Installation als App), `src/app/(portal)/handy`.
+- **Migration** `20261222010000_push_subscriptions.sql`: Tabelle `push_subscriptions` (ein Gerät je Zeile, höchstens 10 pro Nutzer). Jeder sieht und löscht nur die eigenen Geräte, auch Admins; Schreiben nur über `save_push_subscription()`.
+- **Empfänger:** Nutzer des Kunden und alle Admins, die es eingeschaltet haben. Admins sehen den Kundennamen im Text. Kein Push bei Spam und Test-Leads. Schlägt Push fehl, wird nur geloggt.
+- **Inhalt:** Name, PLZ, Anliegen (Feld `problem`). Telefon und E-Mail nie, weil der Text auf dem Sperrbildschirm steht.
+- **Schlüssel (VAPID)** werden aus `MAIL_LINK_SECRET` abgeleitet, keine eigene Variable. Ohne die Variable gibt es kein Push. Wird sie geändert, muss jedes Gerät Push neu einschalten.
+- **iPhone:** Push geht nur, wenn das Portal auf dem Home-Bildschirm liegt (ab iOS 16.4); `/handy` zeigt dort zuerst die Anleitung. Format „Declarative Web Push“, ältere Geräte und andere Browser laufen über `sw.js`.
+- Gesendet wird nur an die Push-Dienste von Apple, Google, Mozilla und Microsoft (`isPushServiceUrl`).
+- **Abmelden** gilt seitdem nur für das aktuelle Gerät (`scope: "local"`) und schaltet dort Push aus. Sonst würde Abmelden am Computer die App auf dem Handy mit abmelden.
+- **Demo:** `/handy` erklärt die Funktion dort nur, die Server Actions antworten mit `DEMO_NOTICE`. Der Hinweis steht bewusst nicht auf dem ruhigen Dashboard, nur auf der Leads-Seite.

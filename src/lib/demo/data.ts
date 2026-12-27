@@ -62,6 +62,8 @@ export interface DemoData {
     chat_messages: Tables<"chat_messages">[];
     chat_reactions: Tables<"chat_reactions">[];
     chat_reads: Tables<"chat_reads">[];
+    /** Always empty: push needs a real device, the demo only explains it. */
+    push_subscriptions: Tables<"push_subscriptions">[];
     /** Only tells which sites have ever counted a visit; the visits are below. */
     page_events: { id: number; site_id: string }[];
   };
@@ -764,6 +766,7 @@ export function buildDemoData(now: number): DemoData {
         .slice(1)
         .map((m) => ({ message_id: m.id, user_id: DEMO_USER_ID, read_at: m.created_at })),
       ...buildChat(now),
+      push_subscriptions: [],
       page_events: sites.map((s, i) => ({ id: i + 1, site_id: s.id })),
     },
     visits: buildVisits(now, today, leads),

@@ -14,6 +14,7 @@ export const metadata: Metadata = {
   title: BRAND.name,
   applicationName: BRAND.name,
   description: BRAND.description,
+  appleWebApp: { capable: true, title: BRAND.name, statusBarStyle: "default" },
   robots: { index: false, follow: false },
 };
 

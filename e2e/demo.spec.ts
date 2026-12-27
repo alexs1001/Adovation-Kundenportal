@@ -139,6 +139,7 @@ test("shows filled pages everywhere, but saves nothing", async ({ page }) => {
     ["/reports", "Auftragswert aus"],
     ["/messages", "Neu: Leads als Board"],
     ["/leads/board", "Nichts geworden:"],
+    ["/handy", "In der Demo geht das nicht."],
   ] as const) {
     await page.goto(path);
     await expect(page.getByRole("main").getByText(text).first()).toBeVisible();

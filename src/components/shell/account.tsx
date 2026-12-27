@@ -39,7 +39,7 @@ function Person({ identity }: { identity: Identity }) {
   );
 }
 
-/** Password, theme, tour and sign-out; the same rows in the sidebar menu and in the sheet. */
+/** Password, push, theme, tour and sign-out; the same rows in the sidebar menu and in the sheet. */
 function AccountRows({ close, identity }: { close: () => void; identity: Identity }) {
   const { admin, demo } = identity;
   const startTour = useStartTour();
@@ -47,6 +47,9 @@ function AccountRows({ close, identity }: { close: () => void; identity: Identit
     <>
       <Link href="/konto" onClick={close} className={row}>
         <Icon name="user" className="size-[18px]" /> Mein Zugang
+      </Link>
+      <Link href="/handy" onClick={close} className={row}>
+        <Icon name="bell" className="size-[18px]" /> Push aufs Handy
       </Link>
       <button
         type="button"

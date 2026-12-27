@@ -6,6 +6,7 @@ import { StatusBadge } from "@/components/status-badge";
 import { Avatar, EmptyState, Page, PageHeader, secondaryButton, surface } from "@/components/ui";
 import { filtersToHref } from "@/lib/leads/filter-href";
 import { LeadFilters } from "./lead-filters";
+import { PushHint } from "./push-hint";
 import { ViewSwitch } from "./view-switch";
 import { requireSession } from "@/lib/auth";
 import { formatRelative, telHref } from "@/lib/format";
@@ -18,6 +19,8 @@ import {
   PAGE_SIZE,
   parseLeadFilters,
 } from "@/lib/leads/queries";
+import { pushKeysOrNull } from "@/lib/push/config";
+import { listPushDevices } from "@/lib/push/devices";
 
 export const metadata = { title: pageTitle("Leads") };
 
@@ -26,10 +29,11 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
   const admin = session.profile.role === "admin";
   const filters = parseLeadFilters(await searchParams);
 
-  const [{ leads, total }, stats, clients] = await Promise.all([
+  const [{ leads, total }, stats, clients, pushDevices] = await Promise.all([
     listLeads(filters, { admin }),
     getLeadStats(admin ? filters.clientId : session.profile.client_id),
     admin ? listClients() : Promise.resolve([]),
+    pushKeysOrNull() ? listPushDevices() : Promise.resolve(null),
   ]);
   const clientNames = new Map(clients.map((c) => [c.id, c.name]));
 
@@ -69,6 +73,8 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
           </>
         }
       />
+
+      {pushDevices && !pushDevices.some((d) => d.current) && <PushHint />}
 
       <PendingRegion className="space-y-4">
         <LeadFilters initial={filters} admin={admin} clients={clients} />

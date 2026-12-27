@@ -6,6 +6,12 @@ import { useCrumbTrail } from "@/components/crumbs";
 import { Icon } from "@/components/icons";
 import { activeHref, type NavGroup } from "@/lib/nav";
 
+/** Pages without a menu entry; the account menu leads there. */
+const OWN_PAGES: Partial<Record<string, string>> = {
+  "/konto": "Mein Zugang",
+  "/handy": "Push aufs Handy",
+};
+
 /** Where am I: section from the address, detail pages add themselves (components/crumbs.tsx). */
 export function Breadcrumbs({ groups }: { groups: NavGroup[] }) {
   const pathname = usePathname();
@@ -14,7 +20,7 @@ export function Breadcrumbs({ groups }: { groups: NavGroup[] }) {
   const section = items.find((i) => i.href === activeHref(pathname, items));
   const root = trail?.parent ?? (section ? { href: section.href, label: section.label } : null);
   const group = groups.find((g) => section && g.items.includes(section))?.label;
-  const here = trail?.label ?? (pathname === "/konto" ? "Mein Zugang" : null);
+  const here = trail?.label ?? OWN_PAGES[pathname] ?? null;
 
   return (
     <nav aria-label="Sie sind hier" className="min-w-0">

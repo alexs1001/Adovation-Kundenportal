@@ -139,6 +139,10 @@ Admins schreiben unter **Ankündigungen** allen oder einzelnen Kunden. Die Ankü
 
 Unter **Chat** schreiben Adovation und jeder Kunde miteinander, bei Bedarf in mehreren Kanälen je Kunde, mit Bildern und Dateien (bis 4 MB). Wer eine Nachricht nicht gleich liest, bekommt eine E-Mail. Dateien liegen im privaten Supabase-Bucket `chat-files`, den die App beim ersten Hochladen anlegt. Details in `CLAUDE.md`, Abschnitt „Chat“.
 
+## Push aufs Handy
+
+Unter „Push aufs Handy“ (Konto-Menü, `/handy`) schaltet jeder Nutzer Push-Nachrichten für neue Leads ein. Auf dem iPhone muss das Portal dafür auf dem Home-Bildschirm liegen. Braucht `MAIL_LINK_SECRET` (daraus werden die Push-Schlüssel abgeleitet) und die Migration `20261222010000_push_subscriptions.sql`. Details in `CLAUDE.md`, Abschnitt „Push aufs Handy“.
+
 ## Sicherheit
 
 Der Inhaber-Zugang steht in `protected_accounts` und kann weder in der App noch über die Datenbank gelöscht, herabgestuft oder gesperrt werden (Details in `CLAUDE.md`, Abschnitt „Sicherheitsprüfung“). Sicherheits-Header setzt `next.config.ts`.
