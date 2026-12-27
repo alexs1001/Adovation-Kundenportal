@@ -25,13 +25,17 @@ describe("planHop", () => {
     expect(hop.target).toContain("account");
     expect(hop.from?.label).toBe("Mehr");
     expect(hop.text).toContain("„Mehr“");
+    expect(hop.inSheet).toContain('a[href="/heute"]');
     expect(planHop({ from: "/dashboard", to: "/heute", nav, tabBar: false })!.target).toContain("/heute");
   });
 
-  it("finds the board under „Leads“ on phones", () => {
-    const hop = planHop({ from: EXAMPLE_LEAD_PATH, to: "/leads/board", nav, tabBar: true })!;
-    expect(hop.target).toContain('a[href="/leads"]');
-    expect(hop.to.label).toBe("Board");
+  it("shows the tap inside the sheet for every entry without a tab", () => {
+    for (const menu of [items(true), items(false)]) {
+      for (const item of menu) {
+        const hop = planHop({ from: "/konto", to: item.href, nav: menu, tabBar: true })!;
+        expect(Boolean(hop.inSheet), item.label).toBe(Boolean(item.secondary));
+      }
+    }
   });
 
   it("opens the example from the list, and stays quiet inside a section", () => {

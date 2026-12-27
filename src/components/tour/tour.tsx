@@ -31,6 +31,9 @@ const TARGET_TIMEOUT_MS = 6000;
 /** Stop at the menu: the pointer sets off, taps, and the chosen entry stays in view for a moment. */
 const POINT_MS = 350;
 const TAP_MS = 1600;
+/** With a second tap inside the "Mehr" sheet: the first one is quicker, the sheet stays until it was seen. */
+const OPEN_MS = 1200;
+const SHEET_MS = 300;
 const AFTER_TAP_MS = 650;
 /** The highlighted part has gone for good, not just while its page is drawn again. */
 const LOST_MS = 1000;
@@ -42,6 +45,7 @@ const TourContext = createContext<() => void>(() => {});
 export function TourProvider({
   steps,
   nav,
+  moreMenu,
   home,
   autoStart,
   children,
@@ -49,6 +53,8 @@ export function TourProvider({
   steps: TourStep[];
   /** Menu of this user, to show the way from one section to the next. */
   nav: NavItem[];
+  /** Content of the "Mehr" sheet on phones, shown on the way to an entry in it. */
+  moreMenu: ReactNode;
   /** Where the tour ends. Not "/": its redirect would show an empty page in between. */
   home: string;
   autoStart: boolean;
@@ -79,7 +85,7 @@ export function TourProvider({
   return (
     <TourContext value={start}>
       {children}
-      {open && <Tour steps={steps} nav={nav} onClose={close} />}
+      {open && <Tour steps={steps} nav={nav} moreMenu={moreMenu} onClose={close} />}
     </TourContext>
   );
 }
@@ -91,16 +97,19 @@ export const useStartTour = () => useContext(TourContext);
 interface View {
   index: number;
   hop: Hop | null;
-  tapped: boolean;
+  /** On the way: menu entry shown, "Mehr" sheet open, last tap done and page on its way. */
+  phase: "menu" | "sheet" | "tapped";
 }
 
 function Tour({
   steps,
   nav,
+  moreMenu,
   onClose,
 }: {
   steps: TourStep[];
   nav: NavItem[];
+  moreMenu: ReactNode;
   onClose: (finished: boolean) => void;
 }) {
   const router = useRouter();
@@ -119,7 +128,7 @@ function Tour({
   // `index` is the step asked for, `view` what is on screen: until the page of the next step
   // has loaded, the way there or the previous explanation stays.
   const [index, setIndex] = useState(0);
-  const [view, setView] = useState<View>({ index: 0, hop: null, tapped: false });
+  const [view, setView] = useState<View>({ index: 0, hop: null, phase: "menu" });
   const [leaving, setLeaving] = useState(false);
   /** When the current wait began: for the tap, and after it for the page. */
   const since = useRef(0);
@@ -127,7 +136,8 @@ function Tour({
 
   const step = steps[index]!;
   const current = steps[view.index]!;
-  const { hop, tapped } = view;
+  const { hop, phase } = view;
+  const tapped = phase === "tapped";
   const waiting = view.index !== index || hop !== null;
   const last = view.index === steps.length - 1;
 
@@ -167,22 +177,27 @@ function Tour({
 
     const update = (now: number) => {
       frame = requestAnimationFrame(update);
-      const target = hop ? findVisible(hop.target) : locate(current);
       const elapsed = performance.now() - since.current;
+      // The sheet closes right after the tap in it; the next thing to see is the new page.
+      const closing = tapped && elapsed > SHEET_MS;
+      const onTheWay = hop?.inSheet && phase !== "menu" ? (closing ? null : hop.inSheet) : hop?.target;
+      const target = hop ? onTheWay && findVisible(onTheWay) : locate(current);
       if (target) seen.current = now;
       draw.current!(now, {
-        target,
+        target: target || null,
         // While the next page loads or changes, the bubble waits where it is.
         centered: !hop && (!current.target || (!waiting && now - seen.current > LOST_MS)),
-        pointing: hop !== null && elapsed > (tapped ? 0 : POINT_MS) && !(tapped && elapsed > 300),
+        pointing: hop !== null && (phase === "sheet" || (tapped ? elapsed < 300 : elapsed > POINT_MS)),
       });
       if (!waiting || done) return;
 
       if (hop && !tapped) {
-        if (elapsed < TAP_MS) return;
+        const opens = hop.inSheet && phase === "menu";
+        if (elapsed < (opens ? OPEN_MS : TAP_MS)) return;
         done = true;
         since.current = performance.now();
-        setView({ index, hop, tapped: true });
+        if (opens) return setView({ index, hop, phase: "sheet" });
+        setView({ index, hop, phase: "tapped" });
         router.push(step.path!);
         return;
       }
@@ -190,12 +205,12 @@ function Tour({
       const ready = arrived && (!step.target || locate(step) !== null);
       if ((ready && !(hop && elapsed < AFTER_TAP_MS)) || elapsed > TARGET_TIMEOUT_MS) {
         done = true;
-        setView({ index, hop: null, tapped: false });
+        setView({ index, hop: null, phase: "menu" });
       }
     };
     frame = requestAnimationFrame(update);
     return () => cancelAnimationFrame(frame);
-  }, [current, hop, index, pathname, router, step, tapped, waiting]);
+  }, [current, hop, index, pathname, phase, router, step, tapped, waiting]);
 
   useEffect(() => {
     (hop ? bubble : nextButton).current?.focus({ preventScroll: true });
@@ -223,7 +238,7 @@ function Tour({
       tabBar: findVisible("[data-tab-bar] nav") !== null,
       back: delta < 0,
     });
-    if (way && findVisible(way.target)) setView({ index: next, hop: way, tapped: false });
+    if (way && findVisible(way.target)) setView({ index: next, hop: way, phase: "menu" });
     else router.push(to);
   };
 
@@ -248,6 +263,7 @@ function Tour({
         leaving ? "opacity-0" : ""
       }`}
     >
+      {hop?.inSheet && <MoreSheet phase={phase}>{moreMenu}</MoreSheet>}
       <svg aria-hidden className="pointer-events-none absolute inset-0 size-full fill-black/50">
         <path ref={dim} fillRule="evenodd" />
         <path ref={cover} />
@@ -262,7 +278,7 @@ function Tour({
         }}
         className={`ring-accent absolute top-0 left-0 rounded-2xl ring-2 ${hop ? "cursor-pointer" : "pointer-events-none"}`}
       >
-        {tapped && <span className="tour-tap absolute inset-0 rounded-2xl" />}
+        {phase !== "menu" && <span key={phase} className="tour-tap absolute inset-0 rounded-2xl" />}
       </div>
       <div
         ref={bubble}
@@ -334,8 +350,35 @@ function Tour({
           </div>
         </div>
       </div>
-      <Pointer ref={pointer} tapped={tapped} />
+      <Pointer ref={pointer} taps={phase} />
     </dialog>
+  );
+}
+
+/**
+ * The "Mehr" sheet as it opens on phones. The real one is a dialog of its own and would lie
+ * above the tour, so the tour shows the same content inside itself.
+ */
+function MoreSheet({ phase, children }: { phase: View["phase"]; children: ReactNode }) {
+  // The tap stays in view for a moment before the sheet goes, see SHEET_MS.
+  const place = {
+    menu: "translate-y-full sm:opacity-0",
+    sheet: "",
+    tapped: "translate-y-full delay-300 sm:opacity-0",
+  }[phase];
+  return (
+    <div
+      aria-hidden
+      inert
+      data-tour="more-menu"
+      className="absolute inset-0 flex items-end justify-center overflow-hidden sm:items-center"
+    >
+      <div
+        className={`bg-surface shadow-pop w-full overflow-hidden rounded-t-2xl pt-5 pb-[env(safe-area-inset-bottom)] transition-[transform,opacity] duration-(--t-modal) ease-out sm:max-w-sm sm:rounded-2xl sm:pt-0 ${place}`}
+      >
+        {children}
+      </div>
+    </div>
   );
 }
 
@@ -360,15 +403,17 @@ function Way({ hop: { from, to }, opening }: { hop: Hop; opening: boolean }) {
 }
 
 /** Taps the menu entry: a fingertip next to the tab bar, a mouse pointer next to the sidebar. */
-function Pointer({ ref, tapped }: { ref: Ref<HTMLDivElement>; tapped: boolean }) {
+function Pointer({ ref, taps }: { ref: Ref<HTMLDivElement>; taps: View["phase"] }) {
+  const press = taps === "menu" ? "" : "tour-press";
   return (
     <div ref={ref} aria-hidden className="pointer-events-none absolute top-0 left-0 opacity-0">
       <span
-        className={`bg-accent/35 border-accent absolute -top-5 -left-5 size-10 rounded-full border-2 lg:hidden ${tapped ? "tour-press" : ""}`}
+        key={taps}
+        className={`bg-accent/35 border-accent absolute -top-5 -left-5 size-10 rounded-full border-2 lg:hidden ${press}`}
       />
       <svg
         viewBox="-2 -2 16 21"
-        className={`absolute -top-0.5 -left-0.5 h-8 w-6 origin-top-left overflow-visible fill-white stroke-black/70 max-lg:hidden ${tapped ? "tour-press" : ""}`}
+        className={`absolute -top-0.5 -left-0.5 h-8 w-6 origin-top-left overflow-visible fill-white stroke-black/70 max-lg:hidden ${press}`}
       >
         <path strokeWidth="1.4" strokeLinejoin="round" d={CURSOR_PATH} />
       </svg>

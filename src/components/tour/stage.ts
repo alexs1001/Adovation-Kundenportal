@@ -148,7 +148,8 @@ export function createStage(parts: StageParts): (now: number, scene: Scene) => v
       if (known?.el !== target) {
         known = { el: target, pinned: isPinned(target) };
         follower = createScroll();
-        if (known.pinned) target.scrollIntoView({ block: "nearest" }); // the menu on low screens
+        // The menu on low screens. What the tour shows itself is already in view.
+        if (known.pinned && !parts.dialog.contains(target)) target.scrollIntoView({ block: "nearest" });
       }
       const { top, left, width, height } = target.getBoundingClientRect();
       const box = { top, left, width, height };

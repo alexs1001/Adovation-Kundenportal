@@ -113,6 +113,50 @@ export function SidebarAccount({ identity }: { identity: Identity }) {
   );
 }
 
+/** Content of the "Mehr" sheet. The guided tour shows it too, to point at an entry in it. */
+export function MoreMenu({
+  identity,
+  groups,
+  close = () => {},
+}: {
+  identity: Identity;
+  groups: NavGroup[];
+  close?: () => void;
+}) {
+  const pathname = usePathname();
+  const items = groups.flatMap((g) => g.items);
+  const active = activeHref(pathname, items);
+  return (
+    <div className="max-h-[80dvh] overflow-y-auto p-3 pt-2 sm:p-2">
+      <Person identity={identity} />
+      <button
+        type="button"
+        onClick={() => {
+          close();
+          openCommandPalette();
+        }}
+        className="border-line-strong text-muted my-2 flex h-11 w-full items-center gap-3 rounded-lg border px-3 text-sm sm:h-10"
+      >
+        <Icon name="search" className="size-[18px]" /> Leads und Seiten suchen
+      </button>
+      {items
+        .filter((i) => i.secondary)
+        .map((i) => (
+          <Link
+            key={i.href}
+            href={i.href}
+            onClick={close}
+            aria-current={i.href === active ? "page" : undefined}
+            className={row}
+          >
+            <Icon name={i.icon} className="size-[18px]" /> {i.label}
+          </Link>
+        ))}
+      <AccountRows close={close} identity={identity} />
+    </div>
+  );
+}
+
 /** Last tab on phones: a sheet with everything that has no tab of its own. */
 export function MoreTab({ identity, groups }: { identity: Identity; groups: NavGroup[] }) {
   const [open, setOpen] = useState(false);
@@ -142,33 +186,7 @@ export function MoreTab({ identity, groups }: { identity: Identity; groups: NavG
         Mehr
       </button>
       <Modal open={open} onClose={close} label="Mehr" className="sm:max-w-sm">
-        <div className="max-h-[80dvh] overflow-y-auto p-3 pt-2 sm:p-2">
-          <Person identity={identity} />
-          <button
-            type="button"
-            onClick={() => {
-              close();
-              openCommandPalette();
-            }}
-            className="border-line-strong text-muted my-2 flex h-11 w-full items-center gap-3 rounded-lg border px-3 text-sm sm:h-10"
-          >
-            <Icon name="search" className="size-[18px]" /> Leads und Seiten suchen
-          </button>
-          {items
-            .filter((i) => i.secondary)
-            .map((i) => (
-              <Link
-                key={i.href}
-                href={i.href}
-                onClick={close}
-                aria-current={i.href === active ? "page" : undefined}
-                className={row}
-              >
-                <Icon name={i.icon} className="size-[18px]" /> {i.label}
-              </Link>
-            ))}
-          <AccountRows close={close} identity={identity} />
-        </div>
+        <MoreMenu identity={identity} groups={groups} close={close} />
       </Modal>
     </>
   );
