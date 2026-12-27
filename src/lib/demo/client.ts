@@ -13,7 +13,7 @@ export async function getDemoState(): Promise<DemoState | null> {
   return parseDemoState((await cookies()).get(DEMO_COOKIE)?.value);
 }
 
-/** Remembers in the visitor's own cookie what they have seen. Only in Server Actions. */
+/** Remembers in the visitor's own cookie what they have seen. Only in Server Actions and route handlers. */
 export async function updateDemoState(change: (state: DemoState) => DemoState) {
   const state = await getDemoState();
   if (state) (await cookies()).set(DEMO_COOKIE, serializeDemoState(change(state)), demoCookieOptions);
@@ -23,7 +23,7 @@ const FRESH_MS = 5 * 60_000;
 let cached: DemoData | null = null;
 
 /** Shared by all visitors for a few minutes; it only depends on the time. */
-function currentData(readMessages: readonly string[]): DemoData {
+function currentData({ readMessages, readChannels }: DemoState): DemoData {
   const now = Math.floor(Date.now() / FRESH_MS) * FRESH_MS;
   if (cached?.now !== now) cached = buildDemoData(now);
   const { tables } = cached;
@@ -31,7 +31,15 @@ function currentData(readMessages: readonly string[]): DemoData {
   const reads = tables.messages
     .filter((m) => readMessages.includes(m.id) && !known.has(m.id))
     .map((m) => ({ message_id: m.id, user_id: DEMO_USER_ID, read_at: m.created_at }));
-  return { ...cached, tables: { ...tables, message_reads: [...tables.message_reads, ...reads] } };
+  const chatReads = tables.chat_reads.map((r) =>
+    r.user_id === DEMO_USER_ID && readChannels.includes(r.channel_id)
+      ? { ...r, last_read_at: new Date(now).toISOString() }
+      : r,
+  );
+  return {
+    ...cached,
+    tables: { ...tables, message_reads: [...tables.message_reads, ...reads], chat_reads: chatReads },
+  };
 }
 
 /**
@@ -41,7 +49,7 @@ function currentData(readMessages: readonly string[]): DemoData {
 export function createDemoClient(state: DemoState) {
   const client = createClient<Database>("https://demo.invalid", "demo", {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-    global: { fetch: demoFetch(() => currentData(state.readMessages)) },
+    global: { fetch: demoFetch(() => currentData(state)) },
   });
   const user: User = {
     id: DEMO_USER_ID,

@@ -35,7 +35,7 @@ export function MessagePopup({ messages }: { messages: MessageView[] }) {
           key={shown.id}
           message={shown}
           titleId="message-title"
-          position={waiting.length > 1 ? `${waiting.length} neue Nachrichten` : undefined}
+          position={waiting.length > 1 ? `${waiting.length} neue Ankündigungen` : undefined}
           footer={
             <button
               type="button"

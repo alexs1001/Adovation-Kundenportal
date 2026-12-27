@@ -20,8 +20,9 @@ export const DEMO_NOTICE = "Das ist die Demo, hier wird nichts gespeichert.";
 export interface DemoState {
   tourSeen: boolean;
   readMessages: string[];
+  readChannels: string[];
 }
-export const NEW_DEMO: DemoState = { tourSeen: false, readMessages: [] };
+export const NEW_DEMO: DemoState = { tourSeen: false, readMessages: [], readChannels: [] };
 
 /** All ids of the demo start like this, so real ones can be told apart. */
 const ID_PREFIX = "de300000-0000-4000-8000-";
@@ -30,15 +31,25 @@ const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 export const demoId = (group: number, n: number) =>
   `${ID_PREFIX}${group.toString(16).padStart(4, "0")}${n.toString(16).padStart(8, "0")}`;
 
+/** Channels of the chat have their own group of ids, see data.ts. */
+export const CHANNEL_GROUP = 8;
+const CHANNEL_PREFIX = demoId(CHANNEL_GROUP, 0).slice(0, -8);
+
 export function serializeDemoState(state: DemoState): string {
-  return ["on", ...(state.tourSeen ? ["tour"] : []), ...state.readMessages].join(".");
+  return ["on", ...(state.tourSeen ? ["tour"] : []), ...state.readMessages, ...state.readChannels].join(".");
 }
 
 /** Null if the visitor is not in the demo. */
 export function parseDemoState(cookie: string | undefined): DemoState | null {
   const [on, ...seen] = cookie?.split(".") ?? [];
   if (on !== "on") return null;
-  return { tourSeen: seen.includes("tour"), readMessages: seen.filter((s) => DEMO_ID.test(s)).slice(0, 20) };
+  const ids = seen.filter((s) => DEMO_ID.test(s)).slice(0, 20);
+  const isChannel = (id: string) => id.startsWith(CHANNEL_PREFIX);
+  return {
+    tourSeen: seen.includes("tour"),
+    readMessages: ids.filter((id) => !isChannel(id)),
+    readChannels: ids.filter(isChannel),
+  };
 }
 
 /**

@@ -1,6 +1,6 @@
 import type { LeadEventType, LeadStatus, Tables } from "@/lib/database.types";
 import { addDays, berlinToday, midnight } from "@/lib/tracking/range";
-import { demoId } from "./mode";
+import { CHANNEL_GROUP, demoId } from "./mode";
 
 /**
  * Made-up data of the demo: one client with a year of leads, campaigns, a website and
@@ -58,6 +58,10 @@ export interface DemoData {
     lead_events: Tables<"lead_events">[];
     messages: Tables<"messages">[];
     message_reads: Tables<"message_reads">[];
+    chat_channels: Tables<"chat_channels">[];
+    chat_messages: Tables<"chat_messages">[];
+    chat_reactions: Tables<"chat_reactions">[];
+    chat_reads: Tables<"chat_reads">[];
     /** Only tells which sites have ever counted a visit; the visits are below. */
     page_events: { id: number; site_id: string }[];
   };
@@ -515,6 +519,94 @@ function buildVisits(now: number, today: string, leads: readonly Tables<"leads">
   return visits;
 }
 
+/**
+ * The chat with the team: two channels, the newest message in "Allgemein" is unread.
+ * Without files, because those lie in the storage and not in the database.
+ */
+function buildChat(now: number) {
+  const TEAM_ID = demoId(2, 3);
+  const general = demoId(CHANNEL_GROUP, 1);
+  const cellar = demoId(CHANNEL_GROUP, 2);
+  const at = (hoursAgo: number) => new Date(now - hoursAgo * HOUR).toISOString();
+  const AUTHORS = {
+    team: { author_id: TEAM_ID, author_name: "Adovation-Team", author_side: "team" as const },
+    thomas: { author_id: DEMO_USER_ID, author_name: "Thomas Muster", author_side: "client" as const },
+    julia: { author_id: COLLEAGUE_ID, author_name: "Julia Muster", author_side: "client" as const },
+  };
+  const lines: [channel: string, hoursAgo: number, author: keyof typeof AUTHORS, body: string][] = [
+    [
+      general,
+      75,
+      "team",
+      "Guten Tag! Hier erreichen Sie uns direkt, ganz ohne E-Mail. Schreiben Sie einfach los.",
+    ],
+    [general, 74.6, "thomas", "Sehr gut. Wir sind nächste Woche Montag und Dienstag auf einer Messe."],
+    [
+      general,
+      74.4,
+      "team",
+      "Danke für den Hinweis. Wir lassen die Anzeigen an den beiden Tagen ruhiger laufen.",
+    ],
+    [general, 27, "julia", "Könnt ihr auf der Website unsere neue Telefonnummer eintragen?"],
+    [general, 25.5, "team", "Ist erledigt, die neue Nummer steht oben und im Kontaktbereich."],
+    [general, 25.2, "thomas", "Perfekt, danke!"],
+    [
+      general,
+      1.5,
+      "team",
+      "Kurze Frage: Übernehmen Sie auch Aufträge im Raum Darmstadt? Dort wird gerade viel gesucht.",
+    ],
+    [cellar, 122, "team", "In diesem Kanal geht es nur um Ihre Kampagne zur Kellerabdichtung."],
+    [cellar, 121, "thomas", "Die Anfragen aus Offenbach passen sehr gut, davon gerne mehr."],
+    [cellar, 119.5, "team", "Machen wir. Wir zeigen die Anzeigen dort ab morgen häufiger."],
+  ];
+  const messages: Tables<"chat_messages">[] = lines.map(([channel, hoursAgo, author, body], i) => ({
+    id: demoId(9, i + 1),
+    channel_id: channel,
+    client_id: DEMO_CLIENT_ID,
+    ...AUTHORS[author],
+    body,
+    reply_to: null,
+    file_key: null,
+    file_name: null,
+    file_type: null,
+    file_size: null,
+    created_at: at(hoursAgo),
+    edited_at: null,
+    deleted_at: null,
+  }));
+  const channel = (id: string, name: string, isDefault: boolean) => ({
+    id,
+    client_id: DEMO_CLIENT_ID,
+    name,
+    is_default: isDefault,
+    created_at: at(LEAD_DAYS * 24),
+    archived_at: null,
+    version: 1,
+  });
+  const read = (channelId: string, userId: string, side: "team" | "client", hoursAgo: number) => ({
+    channel_id: channelId,
+    user_id: userId,
+    side,
+    last_read_at: at(hoursAgo),
+    notified_at: null,
+  });
+  return {
+    chat_channels: [channel(general, "Allgemein", true), channel(cellar, "Kellerabdichtung", false)],
+    chat_messages: messages,
+    chat_reactions: [
+      { message_id: demoId(9, 5), user_id: COLLEAGUE_ID, emoji: "👍", created_at: at(25.4) },
+      { message_id: demoId(9, 9), user_id: TEAM_ID, emoji: "👍", created_at: at(120) },
+    ],
+    chat_reads: [
+      read(general, DEMO_USER_ID, "client", 25),
+      read(general, TEAM_ID, "team", 1.5),
+      read(cellar, DEMO_USER_ID, "client", 100),
+      read(cellar, TEAM_ID, "team", 100),
+    ],
+  };
+}
+
 export function buildDemoData(now: number): DemoData {
   const today = berlinToday(new Date(now));
   const ago = (days: number) => new Date(now - days * DAY).toISOString();
@@ -569,7 +661,7 @@ export function buildDemoData(now: number): DemoData {
       1,
       0.2,
       "So erreichen wir Sie im Portal",
-      "Guten Tag,\n\nwenn es etwas Wichtiges gibt, zum Beispiel eine neue Landingpage oder ein Update im Portal, schreiben wir Ihnen hier. Die Nachricht öffnet sich beim nächsten Besuch von selbst, und unter „Nachrichten“ können Sie alles noch einmal nachlesen.\n\nSchauen Sie sich in Ruhe um. Alle Daten in dieser Demo sind erfunden.\n\nIhr Adovation-Team",
+      "Guten Tag,\n\nwenn es etwas Wichtiges gibt, zum Beispiel eine neue Landingpage oder ein Update im Portal, schreiben wir Ihnen hier. Die Nachricht öffnet sich beim nächsten Besuch von selbst, und unter „Ankündigungen“ können Sie alles noch einmal nachlesen.\n\nSchauen Sie sich in Ruhe um. Alle Daten in dieser Demo sind erfunden.\n\nIhr Adovation-Team",
     ),
     message(
       2,
@@ -630,6 +722,7 @@ export function buildDemoData(now: number): DemoData {
       message_reads: messages
         .slice(1)
         .map((m) => ({ message_id: m.id, user_id: DEMO_USER_ID, read_at: m.created_at })),
+      ...buildChat(now),
       page_events: sites.map((s, i) => ({ id: i + 1, site_id: s.id })),
     },
     visits: buildVisits(now, today, leads),

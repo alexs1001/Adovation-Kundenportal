@@ -25,6 +25,7 @@ describe("demo data", () => {
       const times = [
         ...tables.leads.flatMap((l) => [l.created_at, l.closed_at ?? l.created_at]),
         ...tables.lead_events.map((e) => e.created_at),
+        ...tables.chat_messages.map((m) => m.created_at),
       ].map((t) => Date.parse(t));
       expect(Math.max(...times)).toBeLessThanOrEqual(now);
       expect(Math.max(...visits.map((v) => v.at))).toBeLessThanOrEqual(now);
@@ -82,6 +83,8 @@ describe("demo database", () => {
       db.from("message_reads").upsert({ message_id: demoId(7, 1), user_id: DEMO_USER_ID }),
       db.rpc("set_lead_status", { p_lead_id: id, p_status: "won" }),
       db.rpc("send_message", { p_title: "x", p_body: "x" }),
+      db.rpc("chat_send", { p_id: id, p_channel_id: demoId(8, 1), p_body: "x" }),
+      db.rpc("chat_mark_read", { p_channel_id: demoId(8, 1), p_until: ago(0) }),
       db.storage.from("files").upload("x", "x"),
     ]);
     for (const { error } of results) expect(error).not.toBeNull();
@@ -142,6 +145,24 @@ describe("demo database", () => {
     expect(responses!.every((r) => r.leads.status === "lost")).toBe(true);
   });
 
+  it("fills the chat, with the newest message unread", async () => {
+    const { data: channels } = await db.rpc("chat_overview");
+    expect(channels!.map((c) => [c.name, c.unread])).toEqual([
+      ["Allgemein", 1],
+      ["Kellerabdichtung", 0],
+    ]);
+    const { data: messages, error } = await db
+      .from("chat_messages")
+      .select("id, body, chat_reactions(user_id, emoji)")
+      .eq("channel_id", channels![0]!.channel_id)
+      .lt("created_at", ago(0))
+      .order("created_at", { ascending: false })
+      .limit(51);
+    expect(error).toBeNull();
+    expect(messages![0]!.body).toBe(channels![0]!.last_body);
+    expect(messages!.flatMap((m) => m.chat_reactions)).toHaveLength(1);
+  });
+
   it("says so when a query is not covered, instead of answering wrongly", async () => {
     vi.spyOn(console, "error").mockImplementationOnce(() => {});
     expect((await db.from("leads").select("id").contains("fields", { problem: "x" })).error).not.toBeNull();
@@ -197,11 +218,12 @@ describe("demo figures", () => {
 
 describe("demo mode", () => {
   it("survives a round trip and ignores foreign values", () => {
-    const state = { tourSeen: true, readMessages: [demoId(7, 1)] };
+    const state = { tourSeen: true, readMessages: [demoId(7, 1)], readChannels: [demoId(8, 1)] };
     expect(parseDemoState(serializeDemoState(state))).toEqual(state);
     expect(parseDemoState("on.x.20000000-0000-4000-a000-0000000000a1")).toEqual({
       tourSeen: false,
       readMessages: [],
+      readChannels: [],
     });
     expect(parseDemoState(undefined)).toBeNull();
     expect(parseDemoState("off")).toBeNull();

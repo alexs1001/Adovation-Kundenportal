@@ -2,7 +2,7 @@ import { z } from "zod";
 
 /** Messages from Adovation to clients. Pure rules, no I/O. */
 
-export const MESSAGE_SENDER = "Nachricht vom Adovation-Team";
+export const MESSAGE_SENDER = "Ankündigung vom Adovation-Team";
 
 export interface MessageView {
   id: string;

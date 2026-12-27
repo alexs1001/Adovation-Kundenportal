@@ -5,7 +5,11 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { Glider } from "@/components/glider";
 import { Icon } from "@/components/icons";
-import { activeHref, type NavGroup, type NavItem } from "@/lib/nav";
+import { isOpenChat } from "./page-frame";
+import { activeHref, type NavCounter, type NavGroup, type NavItem } from "@/lib/nav";
+
+/** Numbers next to the entries, loaded by the layout. */
+export type NavCounters = Record<NavCounter, ReactNode>;
 
 /** The icon breathes while the next page is on its way: the tap has registered. */
 function NavIcon({ item, className }: { item: NavItem; className: string }) {
@@ -31,7 +35,7 @@ export function RailTooltip({ children }: { children: ReactNode }) {
 }
 
 /** Main navigation in the sidebar. */
-export function SidebarNav({ groups, counter }: { groups: NavGroup[]; counter: ReactNode }) {
+export function SidebarNav({ groups, counters }: { groups: NavGroup[]; counters: NavCounters }) {
   const pathname = usePathname();
   const active = activeHref(
     pathname,
@@ -73,7 +77,7 @@ export function SidebarNav({ groups, counter }: { groups: NavGroup[]; counter: R
                   </span>
                   {item.counter && (
                     <span className="rail:absolute rail:top-0.5 rail:right-0.5 flex transition-none">
-                      {counter}
+                      {counters[item.counter]}
                     </span>
                   )}
                   <RailTooltip>{item.label}</RailTooltip>
@@ -90,11 +94,11 @@ export function SidebarNav({ groups, counter }: { groups: NavGroup[]; counter: R
 /** Floating tab bar on phones and tablets: the main sections and everything else under "Mehr". */
 export function TabBar({
   groups,
-  counter,
+  counters,
   more,
 }: {
   groups: NavGroup[];
-  counter: ReactNode;
+  counters: NavCounters;
   more: ReactNode;
 }) {
   const pathname = usePathname();
@@ -103,6 +107,8 @@ export function TabBar({
   // The board belongs to "Leads" here, it has no tab of its own.
   const entry = activeHref(pathname, items);
   const active = entry === "/leads/board" ? "/leads" : entry;
+  // An open chat needs the whole screen for the messages and the keyboard.
+  if (isOpenChat(pathname)) return null;
   return (
     <div
       data-tab-bar
@@ -130,7 +136,9 @@ export function TabBar({
               >
                 <span className="relative">
                   <NavIcon item={item} className={`size-[21px] ${current ? "text-accent" : ""}`} />
-                  {item.counter && <span className="absolute -top-1.5 left-3.5 flex">{counter}</span>}
+                  {item.counter && (
+                    <span className="absolute -top-1.5 left-3.5 flex">{counters[item.counter]}</span>
+                  )}
                 </span>
                 <span className="max-w-full truncate px-0.5">{item.short ?? item.label}</span>
               </Link>

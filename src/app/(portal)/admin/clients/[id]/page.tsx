@@ -52,7 +52,7 @@ export default async function ClientDetailPage({ params, searchParams }: PagePro
   const session = await requireAdmin();
   const supabase = await createClient();
 
-  const [{ data: client }, { data: keys }, stats, users, sites] = await Promise.all([
+  const [{ data: client }, { data: keys }, stats, users, sites, { data: chat }] = await Promise.all([
     supabase.from("clients").select("*").eq("id", id).maybeSingle(),
     supabase
       .from("api_keys")
@@ -64,6 +64,7 @@ export default async function ClientDetailPage({ params, searchParams }: PagePro
     getLeadStats(id),
     listPortalUsers({ clientId: id }),
     listTrackingSites(id),
+    supabase.from("chat_channels").select("id").eq("client_id", id).eq("is_default", true).maybeSingle(),
   ]);
   if (!client) notFound();
   const back = `/admin/clients/${id}`;
@@ -78,9 +79,14 @@ export default async function ClientDetailPage({ params, searchParams }: PagePro
         title={client.name}
         badge={<Pill tone={client.active ? "ok" : "neutral"}>{client.active ? "Aktiv" : "Pausiert"}</Pill>}
         actions={
-          <Link href={`/leads?client=${id}&status=all`} className={secondaryButton}>
-            Leads ansehen <Icon name="chevron" className="size-4" />
-          </Link>
+          <>
+            <Link href={chat ? `/chat/${chat.id}` : "/chat"} className={secondaryButton}>
+              <Icon name="chat" className="size-4" /> Chat
+            </Link>
+            <Link href={`/leads?client=${id}&status=all`} className={secondaryButton}>
+              Leads ansehen <Icon name="chevron" className="size-4" />
+            </Link>
+          </>
         }
       />
 

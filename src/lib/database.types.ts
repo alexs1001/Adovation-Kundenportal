@@ -9,6 +9,7 @@ export type LeadStatus = "new" | "contacted" | "appointment" | "won" | "lost" | 
 export type LeadEventType = "status_change" | "note" | "email_sent" | "reminder_sent";
 export type ProfileRole = "admin" | "client";
 export type SiteKind = "landing_page" | "website";
+export type ChatSide = "team" | "client";
 
 export type Database = {
   public: {
@@ -423,9 +424,129 @@ export type Database = {
           },
         ];
       };
+      chat_channels: {
+        Row: {
+          id: string;
+          client_id: string;
+          name: string;
+          is_default: boolean;
+          created_at: string;
+          archived_at: string | null;
+          version: number;
+        };
+        Insert: { client_id: string; name: string };
+        Update: { name?: string; archived_at?: string | null };
+        Relationships: [
+          {
+            foreignKeyName: "chat_channels_client_id_fkey";
+            columns: ["client_id"];
+            isOneToOne: false;
+            referencedRelation: "clients";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      /** Written only by the chat_* functions. */
+      chat_messages: {
+        Row: {
+          id: string;
+          channel_id: string;
+          client_id: string;
+          author_id: string | null;
+          author_name: string;
+          author_side: ChatSide;
+          body: string;
+          reply_to: string | null;
+          file_key: string | null;
+          file_name: string | null;
+          file_type: string | null;
+          file_size: number | null;
+          created_at: string;
+          edited_at: string | null;
+          deleted_at: string | null;
+        };
+        Insert: Record<string, never>;
+        Update: Record<string, never>;
+        Relationships: [
+          {
+            foreignKeyName: "chat_messages_channel_id_client_id_fkey";
+            columns: ["channel_id", "client_id"];
+            isOneToOne: false;
+            referencedRelation: "chat_channels";
+            referencedColumns: ["id", "client_id"];
+          },
+        ];
+      };
+      chat_reactions: {
+        Row: { message_id: string; user_id: string; emoji: string; created_at: string };
+        Insert: Record<string, never>;
+        Update: Record<string, never>;
+        Relationships: [
+          {
+            foreignKeyName: "chat_reactions_message_id_fkey";
+            columns: ["message_id"];
+            isOneToOne: false;
+            referencedRelation: "chat_messages";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      chat_reads: {
+        Row: {
+          channel_id: string;
+          user_id: string;
+          side: ChatSide;
+          last_read_at: string | null;
+          notified_at: string | null;
+        };
+        Insert: Record<string, never>;
+        Update: { notified_at?: string | null };
+        Relationships: [];
+      };
     };
     Views: { [_ in never]: never };
     Functions: {
+      chat_send: {
+        Args: {
+          p_id: string;
+          p_channel_id: string;
+          p_body: string;
+          p_reply_to?: string | null;
+          p_file_key?: string | null;
+          p_file_name?: string | null;
+          p_file_type?: string | null;
+          p_file_size?: number | null;
+        };
+        Returns: boolean;
+      };
+      chat_edit: { Args: { p_id: string; p_body: string }; Returns: undefined };
+      chat_delete: { Args: { p_id: string }; Returns: string | null };
+      chat_react: { Args: { p_message_id: string; p_emoji: string }; Returns: undefined };
+      chat_mark_read: { Args: { p_channel_id: string; p_until: string }; Returns: undefined };
+      chat_overview: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          channel_id: string;
+          client_id: string;
+          client_name: string;
+          name: string;
+          is_default: boolean;
+          archived: boolean;
+          version: number;
+          last_at: string | null;
+          last_body: string | null;
+          last_author: string | null;
+          last_side: ChatSide | null;
+          last_file: string | null;
+          unread: number;
+          own_read_at: string;
+          other_read_at: string | null;
+        }[];
+      };
+      chat_claim_notifications: {
+        Args: { p_message_id: string };
+        Returns: { user_id: string; email: string }[];
+      };
       page_funnel_steps: {
         Args: { p_client_id: string; p_from: string; p_to: string; p_site_ids?: string[] | null };
         Returns: {

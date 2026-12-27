@@ -79,10 +79,10 @@ jobs:
       - name: Start local Supabase
         # Hosted runners occasionally report a port as taken on the first try; retry once.
         run: |
-          npx supabase start -x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor || {
+          npx supabase start -x realtime,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor || {
             npx supabase stop --no-backup || true
             sleep 10
-            npx supabase start -x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+            npx supabase start -x realtime,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
           }
 
       - name: Export local Supabase credentials

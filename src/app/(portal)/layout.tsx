@@ -3,9 +3,11 @@ import { Suspense } from "react";
 import { Icon } from "@/components/icons";
 import { Logo, LogoMark } from "@/components/logo";
 import { MoreTab, SidebarAccount, type Identity } from "@/components/shell/account";
+import { ChatBadge, CountBadge } from "@/components/shell/chat-badge";
 import { CommandPalette, SearchTrigger } from "@/components/shell/command-palette";
 import { MobileSearchButton } from "@/components/shell/mobile-search-button";
 import { SidebarNav, TabBar } from "@/components/shell/nav";
+import { PageFrame } from "@/components/shell/page-frame";
 import { SidebarToggle } from "@/components/shell/sidebar-toggle";
 import { Breadcrumbs } from "@/components/shell/top-bar";
 import { OpeningProvider } from "@/components/opening/provider";
@@ -13,6 +15,8 @@ import { DemoBadge } from "@/components/demo-badge";
 import { ToastProvider } from "@/components/toast";
 import { TourProvider } from "@/components/tour/tour";
 import { requireSession } from "@/lib/auth";
+import { totalUnread } from "@/lib/chat/chat";
+import { listChannels } from "@/lib/chat/queries";
 import { getLeadStats } from "@/lib/leads/queries";
 import { homeHref, navGroups } from "@/lib/nav";
 import { tourSteps } from "@/lib/tour/steps";
@@ -23,14 +27,13 @@ export const instant = false;
 /** Number of leads nobody has worked on yet, next to "Leads" in the menu. */
 async function NewLeadsBadge({ clientId }: { clientId: string | null }) {
   const stats = await getLeadStats(clientId).catch(() => []);
-  const count = stats.reduce((sum, s) => sum + s.newCount, 0);
-  if (count === 0) return null;
-  return (
-    <span className="bg-accent animate-pop inline-flex h-[17px] min-w-[17px] items-center justify-center rounded-full px-1 text-[11px] leading-none font-semibold text-white tabular-nums">
-      {count > 99 ? "99+" : count}
-      <span className="sr-only"> neu</span>
-    </span>
-  );
+  return <CountBadge count={stats.reduce((sum, s) => sum + s.newCount, 0)} />;
+}
+
+/** Unread chat messages, next to "Chat". Keeps itself up to date. */
+async function UnreadChatBadge() {
+  const channels = await listChannels().catch(() => []);
+  return <ChatBadge initial={totalUnread(channels)} />;
 }
 
 /**
@@ -48,11 +51,18 @@ export default async function PortalLayout({ children }: LayoutProps<"/">) {
     organisation,
     demo: session.demo,
   };
-  const counter = (
-    <Suspense fallback={null}>
-      <NewLeadsBadge clientId={admin ? null : session.profile.client_id} />
-    </Suspense>
-  );
+  const counters = {
+    leads: (
+      <Suspense fallback={null}>
+        <NewLeadsBadge clientId={admin ? null : session.profile.client_id} />
+      </Suspense>
+    ),
+    chat: (
+      <Suspense fallback={null}>
+        <UnreadChatBadge />
+      </Suspense>
+    ),
+  };
 
   return (
     <OpeningProvider>
@@ -84,7 +94,7 @@ export default async function PortalLayout({ children }: LayoutProps<"/">) {
                 <Logo className="rail:opacity-0 transition-opacity duration-150" />
                 <LogoMark className="rail:opacity-100 absolute left-1.5 h-7 w-auto opacity-0 transition-opacity duration-150" />
               </Link>
-              <SidebarNav groups={groups} counter={counter} />
+              <SidebarNav groups={groups} counters={counters} />
               <div data-intro="drag" className="mt-auto pt-4">
                 <SidebarAccount identity={identity} />
               </div>
@@ -115,19 +125,11 @@ export default async function PortalLayout({ children }: LayoutProps<"/">) {
               </div>
             </header>
 
-            <main
-              id="inhalt"
-              tabIndex={-1}
-              className="bg-background lg:border-line flex-1 pb-28 transition-[margin] duration-(--t-modal) ease-out outline-none lg:mr-2 lg:mb-2 lg:ml-(--sidebar) lg:rounded-b-2xl lg:border lg:border-t-0 lg:pb-14"
-            >
-              <div className="mx-auto w-full max-w-[76rem] px-4 pt-4 sm:px-6 sm:pt-6 lg:px-10 lg:pt-9">
-                {children}
-              </div>
-            </main>
+            <PageFrame>{children}</PageFrame>
 
             <TabBar
               groups={groups}
-              counter={counter}
+              counters={counters}
               more={<MoreTab identity={identity} groups={groups} />}
             />
           </div>

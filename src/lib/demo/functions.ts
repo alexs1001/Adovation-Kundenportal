@@ -1,7 +1,7 @@
 import type { Database } from "@/lib/database.types";
 import { berlinMidnight } from "@/lib/reports/range";
 import { berlinToday } from "@/lib/tracking/range";
-import type { DemoData, DemoVisit } from "./data";
+import { DEMO_USER_ID, type DemoData, type DemoVisit } from "./data";
 
 /**
  * The reading Postgres functions of supabase/migrations, computed from the demo data.
@@ -188,7 +188,38 @@ const site_lead_summary: Impl<"site_lead_summary"> = (data, { p_from, p_to }) =>
     won_value: orderValue(leads),
   }));
 
+const chat_overview: Impl<"chat_overview"> = ({ tables }) =>
+  tables.chat_channels.map((c) => {
+    const messages = tables.chat_messages.filter((m) => m.channel_id === c.id && !m.deleted_at);
+    const last = messages.reduce<(typeof messages)[number] | null>(
+      (latest, m) => (latest && latest.created_at > m.created_at ? latest : m),
+      null,
+    );
+    const reads = tables.chat_reads.filter((r) => r.channel_id === c.id);
+    const ownReadAt =
+      reads.find((r) => r.user_id === DEMO_USER_ID)?.last_read_at ??
+      tables.profiles.find((p) => p.id === DEMO_USER_ID)!.created_at;
+    return {
+      channel_id: c.id,
+      client_id: c.client_id,
+      client_name: tables.clients[0]!.name,
+      name: c.name,
+      is_default: c.is_default,
+      archived: c.archived_at !== null,
+      version: c.version,
+      last_at: last?.created_at ?? null,
+      last_body: last?.body ?? null,
+      last_author: last?.author_name ?? null,
+      last_side: last?.author_side ?? null,
+      last_file: last?.file_name ?? null,
+      unread: count(messages, (m) => m.author_id !== DEMO_USER_ID && m.created_at > ownReadAt),
+      own_read_at: ownReadAt,
+      other_read_at: reads.find((r) => r.side === "team")?.last_read_at ?? null,
+    };
+  });
+
 const FUNCTIONS = {
+  chat_overview,
   lead_stats,
   lead_report,
   lead_monthly,

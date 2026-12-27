@@ -136,6 +136,17 @@ test("shows filled pages everywhere, but saves nothing", async ({ page }) => {
     await expect(page.getByRole("main").getByText(text).first()).toBeVisible();
   }
 
+  await page.goto("/chat");
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: /Allgemein/ })
+    .first()
+    .click();
+  await expect(page.getByText("Aufträge im Raum Darmstadt").first()).toBeVisible();
+  await page.getByRole("main").getByRole("textbox").fill("Nur ein Versuch");
+  await page.getByRole("button", { name: "Senden" }).click();
+  await expect(page.getByText("hier wird nichts gespeichert").first()).toBeVisible();
+
   await page.goto("/leads?status=new");
   await page.getByRole("main").locator('a[href^="/leads/de300000"]').first().click();
   await expect(page.getByRole("heading", { name: "Wie ist der Stand?" })).toBeVisible();

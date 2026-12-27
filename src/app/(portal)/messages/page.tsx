@@ -7,7 +7,7 @@ import { formatDate } from "@/lib/format";
 import { listMyMessages } from "@/lib/messages-queries";
 import { ConfirmButton } from "./confirm-button";
 
-export const metadata = { title: pageTitle("Nachrichten") };
+export const metadata = { title: pageTitle("Ankündigungen") };
 
 /** All messages from Adovation to read again. */
 export default async function MessagesPage() {
@@ -17,9 +17,9 @@ export default async function MessagesPage() {
 
   return (
     <Page className="max-w-3xl space-y-6">
-      <PageHeader title="Nachrichten" subtitle="Mitteilungen vom Adovation-Team." />
+      <PageHeader title="Ankündigungen" subtitle="Mitteilungen vom Adovation-Team." />
       {messages.length === 0 ? (
-        <EmptyState title="Noch keine Nachrichten" icon="megaphone">
+        <EmptyState title="Noch keine Ankündigungen" icon="megaphone">
           Wenn Adovation Ihnen etwas mitteilt, öffnet es sich auf dem Dashboard und steht danach hier.
         </EmptyState>
       ) : (

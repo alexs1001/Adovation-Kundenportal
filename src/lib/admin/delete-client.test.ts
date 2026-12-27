@@ -21,6 +21,9 @@ function makeDeps(members: ClientMember[] = [], failOn?: "deleteUser" | "deleteL
       if (failOn === "deleteLeads") throw new Error("boom");
       calls.push(`deleteLeads:${id}`);
     },
+    async deleteChatFiles(id) {
+      calls.push(`deleteChatFiles:${id}`);
+    },
     async deleteClientRow(id) {
       calls.push(`deleteClient:${id}`);
     },
@@ -37,7 +40,13 @@ describe("deleteClient", () => {
       { id: "u2", role: "client" },
     ]);
     expect(await deleteClient(deps, input)).toEqual({ ok: true, removedUsers: 2 });
-    expect(calls).toEqual(["deleteUser:u1", "deleteUser:u2", "deleteLeads:c1", "deleteClient:c1"]);
+    expect(calls).toEqual([
+      "deleteUser:u1",
+      "deleteUser:u2",
+      "deleteLeads:c1",
+      "deleteChatFiles:c1",
+      "deleteClient:c1",
+    ]);
   });
 
   it("requires the exact identifier as confirmation", async () => {

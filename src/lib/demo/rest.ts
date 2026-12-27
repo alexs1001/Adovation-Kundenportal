@@ -23,6 +23,7 @@ const RELATIONS: Partial<Record<Table, Partial<Record<Table, [own: string, other
     tracking_sites: { campaigns: ["campaign_id", "id", false], clients: ["client_id", "id", false] },
     campaigns: { tracking_sites: ["id", "campaign_id", true] },
     messages: { message_reads: ["id", "message_id", true] },
+    chat_messages: { chat_reactions: ["id", "message_id", true] },
   };
 
 class Unsupported extends Error {}
