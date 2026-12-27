@@ -86,11 +86,13 @@ function createScroll() {
 
     if (scrolls < MAX_SCROLLS) {
       const header = findVisible("[data-tour-header]")?.offsetHeight ?? 0;
-      const page = document.documentElement.getBoundingClientRect();
+      // The root element itself is only as tall as the screen; its content is the page.
+      const root = document.documentElement;
+      const pageTop = root.getBoundingClientRect().top;
       const distance = clamp(
         scrollNeeded(box, bubbleHeight, viewportHeight, header + 20),
-        Math.min(0, page.top),
-        Math.max(0, page.bottom - window.innerHeight),
+        Math.min(0, pageTop),
+        Math.max(0, pageTop + root.scrollHeight - window.innerHeight),
       );
       if (first || Math.abs(distance) > TOLERANCE) {
         startedAt = now;
