@@ -6,7 +6,8 @@ export interface Colors {
   surface: string;
 }
 
-const ARROW = "M0 0L0 14.6L3.9 11L6.5 16.8L9.2 15.6L6.6 9.9L11.8 9.6Z";
+/** Mouse pointer with its tip at 0 0. */
+export const CURSOR_PATH = "M0 0L0 14.6L3.9 11L6.5 16.8L9.2 15.6L6.6 9.9L11.8 9.6Z";
 let arrow: Path2D | null = null;
 
 /** Mouse pointer whose tip is at the given point, with an optional name tag. */
@@ -22,7 +23,7 @@ export function drawCursor(
   }: { fill: string; edge: string; scale: number; alpha: number; label?: string | null },
 ) {
   if (alpha <= 0) return;
-  arrow ??= new Path2D(ARROW);
+  arrow ??= new Path2D(CURSOR_PATH);
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.translate(x, y);

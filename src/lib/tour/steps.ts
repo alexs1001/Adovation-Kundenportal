@@ -13,8 +13,9 @@ export interface TourStep {
 /** Lead with made-up data, so the tour works before the first real lead has arrived. */
 export const EXAMPLE_LEAD_PATH = "/leads/beispiel";
 
-const mark = (name: string) => `[data-tour="${name}"]`;
-const navLink = (href: string) => `${mark("nav")} a[href="${href}"]`;
+/** Parts of the page that steps point at, see `data-tour`. */
+export const mark = (name: string) => `[data-tour="${name}"]`;
+export const navLink = (href: string) => `${mark("nav")} a[href="${href}"]`;
 
 /**
  * Steps of the guided tour. `nav` holds the menu entries this user has, so nobody
@@ -140,7 +141,7 @@ export function tourSteps({
     has("/campaigns") && {
       id: "campaigns",
       path: "/campaigns",
-      target: navLink("/campaigns"),
+      target: mark("campaigns"),
       title: "Kampagnen",
       text: "Hier sehen Sie zu jeder Werbekampagne, wie viele Besucher kamen und wie viele davon angefragt haben.",
     },

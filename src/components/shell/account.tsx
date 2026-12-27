@@ -125,6 +125,7 @@ export function MoreTab({ identity, groups }: { identity: Identity; groups: NavG
   const close = () => setOpen(false);
   const items = groups.flatMap((g) => g.items);
   const active = activeHref(pathname, items);
+  const here = active !== "/leads/board" && items.some((i) => i.secondary && i.href === active);
 
   return (
     <>
@@ -133,7 +134,9 @@ export function MoreTab({ identity, groups }: { identity: Identity; groups: NavG
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
         data-tour="account"
-        className="text-muted relative z-10 flex h-[50px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[14px] text-[11px] leading-none font-medium transition-[color,transform] active:scale-95"
+        // Entries without a tab live here. The board counts as "Leads", see TabBar.
+        aria-current={here ? "true" : undefined}
+        className="text-muted aria-[current]:text-ink aria-[current]:[&>svg]:text-accent relative z-10 flex h-[50px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[14px] text-[11px] leading-none font-medium transition-[color,transform] active:scale-95"
       >
         <Icon name="more" className="size-[21px]" />
         Mehr
