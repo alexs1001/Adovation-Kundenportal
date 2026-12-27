@@ -159,6 +159,21 @@ export function tourSteps({
         ? "Hier schreiben Sie mit Ihren Kunden. Jeder Kunde hat seinen eigenen Chat und sieht die anderen nicht."
         : "Hier schreiben Sie direkt mit uns, auch mit Fotos und Dateien. Ungelesene Nachrichten sehen Sie an der Zahl.",
     },
+    admin
+      ? {
+          id: "messages",
+          path: "/admin/messages",
+          target: mark("messages"),
+          title: "Ankündigungen",
+          text: "Hier informieren Sie alle oder einzelne Kunden auf einmal. Die Ankündigung öffnet sich groß auf dem Dashboard des Kunden, und Sie sehen, wer sie gelesen hat.",
+        }
+      : {
+          id: "messages",
+          path: "/messages",
+          target: mark("messages"),
+          title: "Ankündigungen",
+          text: "Wichtige Mitteilungen von uns öffnen sich auf Ihrem Dashboard. Hier können Sie jede in Ruhe nachlesen.",
+        },
     {
       id: "account",
       target: mark("account"),

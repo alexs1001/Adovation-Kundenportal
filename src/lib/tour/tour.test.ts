@@ -32,6 +32,14 @@ describe("tourSteps", () => {
     expect(steps).toEqual(expect.arrayContaining(["today", "reports", "campaigns", "website"]));
   });
 
+  it("shows everyone the chat and the announcements", () => {
+    for (const admin of [true, false]) {
+      const steps = tourSteps({ admin, nav: ["/leads", "/chat"] });
+      expect(steps.map((s) => s.id)).toEqual(expect.arrayContaining(["chat", "messages"]));
+      expect(steps.find((s) => s.id === "messages")!.path).toBe(admin ? "/admin/messages" : "/messages");
+    }
+  });
+
   it("shows admins how to manage clients", () => {
     expect(ids(true, ["/admin", "/leads", "/reports"])).toEqual(
       expect.arrayContaining(["clients", "new-client", "reports"]),
