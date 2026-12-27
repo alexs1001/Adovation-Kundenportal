@@ -191,6 +191,41 @@ test("the tour also leads back, and shows the way without motion", async ({ page
   await expect(page).toHaveURL(/\/dashboard$/);
 });
 
+test("on phones the tour also shows the tap inside the Mehr menu", async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 390, height: 664 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/demo");
+  const tour = page.getByRole("dialog");
+  const next = tour.getByRole("button", { name: "Weiter" });
+  for (const title of ["Ihr Menü", "Wer wartet auf Sie?", "Ihre Zahlen", "Alles schnell finden"]) {
+    await next.click();
+    await expect(tour.getByRole("heading", { name: title })).toBeVisible();
+  }
+  await next.click();
+  await expect(tour.getByRole("heading", { name: "Weiter zu „Heute zu tun“" })).toBeVisible();
+
+  // First "Mehr", then the entry in the open menu, both before the page changes.
+  const spotlight = tour.locator("[data-tour-spotlight]");
+  const lit = (selector: string) =>
+    page.evaluate((selector) => {
+      const hole = document.querySelector("[data-tour-spotlight]")!.getBoundingClientRect();
+      const x = hole.left + hole.width / 2;
+      const y = hole.top + hole.height / 2;
+      return [...document.querySelectorAll(selector)].some((element) => {
+        const box = element.getBoundingClientRect();
+        return box.left < x && x < box.right && box.top < y && y < box.bottom;
+      });
+    }, selector);
+  await expect(spotlight).toBeInViewport();
+  await expect.poll(() => lit('[data-tour="account"]'), { intervals: [50] }).toBe(true);
+  await expect.poll(() => lit('[data-tour="more-menu"] a[href="/heute"]'), { intervals: [50] }).toBe(true);
+  await expect(page).toHaveURL(/\/dashboard$/);
+
+  await expect(tour.getByRole("heading", { name: "Heute zu tun", exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/heute$/);
+});
+
 test("shows filled pages everywhere, but saves nothing", async ({ page }) => {
   await openDemo(page);
   await lookAround(page);

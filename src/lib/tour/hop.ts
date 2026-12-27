@@ -13,11 +13,11 @@ export interface Hop {
   text: string;
   /** CSS selector of what is tapped to get there. */
   target: string;
+  /** Entry inside the "Mehr" sheet that is tapped after it, on phones. */
+  inSheet?: string;
   from: Place | null;
   to: Place;
 }
-
-const BOARD = "/leads/board";
 
 /**
  * How to get from one page to another, or null if nothing has to be opened for it.
@@ -57,14 +57,16 @@ export function planHop({
     const text = `Links im Menü öffnen Sie den Bereich „${goal.label}“.`;
     return { title, text, target: navLink(goal.href), from: start, to: goal };
   }
-  if (goal.href === BOARD) {
-    const leads = nav.find((i) => i.href === "/leads") ?? null;
-    const text = "Tippen Sie unten auf „Leads“ und dann oben auf „Board“.";
-    return { title, text, target: navLink("/leads"), from: leads, to: goal };
-  }
   if (goal.secondary) {
     const text = `Tippen Sie unten auf „Mehr“ und dann auf „${goal.label}“.`;
-    return { title, text, target: mark("account"), from: { label: "Mehr", icon: "more" }, to: goal };
+    return {
+      title,
+      text,
+      target: mark("account"),
+      inSheet: `${mark("more-menu")} a[href="${goal.href}"]`,
+      from: { label: "Mehr", icon: "more" },
+      to: goal,
+    };
   }
   const text = `Unten im Menü öffnen Sie den Bereich „${goal.label}“.`;
   return { title, text, target: navLink(goal.href), from: start, to: goal };

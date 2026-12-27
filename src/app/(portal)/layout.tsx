@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Icon } from "@/components/icons";
 import { Logo, LogoMark } from "@/components/logo";
-import { MoreTab, SidebarAccount, type Identity } from "@/components/shell/account";
+import { MoreMenu, MoreTab, SidebarAccount, type Identity } from "@/components/shell/account";
 import { ChatBadge, CountBadge } from "@/components/shell/chat-badge";
 import { CommandPalette, SearchTrigger } from "@/components/shell/command-palette";
 import { MobileSearchButton } from "@/components/shell/mobile-search-button";
@@ -74,6 +74,7 @@ export default async function PortalLayout({ children }: LayoutProps<"/">) {
           nav: groups.flatMap((g) => g.items.map((i) => i.href)),
         })}
         nav={groups.flatMap((g) => g.items)}
+        moreMenu={<MoreMenu identity={identity} groups={groups} />}
         home={homeHref(admin)}
         autoStart={!session.tourSeen}
       >
