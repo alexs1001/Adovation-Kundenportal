@@ -52,6 +52,64 @@ function isPinned(el: HTMLElement): boolean {
   return false;
 }
 
+/** The page counts as standing still after this long, but not before the scrolling could start. */
+const REST_MS = 140;
+const START_MS = 300;
+/** Smaller deviations than this are not worth moving the page again. */
+const TOLERANCE = 8;
+const MAX_SCROLLS = 4;
+
+/**
+ * Brings one target into view and returns where on the screen its top will be. The browser does
+ * the scrolling, in one go: Safari on the iPhone reports the position late and in whole pixels,
+ * so moving the page frame by frame and checking `scrollY` in between never comes to rest there.
+ * Only measured boxes are used here, and a target can move the page a few times at most.
+ */
+function createScroll() {
+  let scrolls = 0;
+  let startedAt = -Infinity;
+  let restSince = 0;
+  let lastTop = NaN;
+  let goalTop: number | null = null;
+
+  return (
+    now: number,
+    box: Box,
+    bubbleHeight: number,
+    viewportHeight: number,
+    instantly: boolean,
+  ): number => {
+    if (!(Math.abs(box.top - lastTop) < 0.5)) restSince = now;
+    lastTop = box.top;
+    const first = scrolls === 0 && startedAt === -Infinity;
+    if (!first && (now - startedAt < START_MS || now - restSince < REST_MS)) return goalTop ?? box.top;
+
+    if (scrolls < MAX_SCROLLS) {
+      const header = findVisible("[data-tour-header]")?.offsetHeight ?? 0;
+      // The root element itself is only as tall as the screen; its content is the page.
+      const root = document.documentElement;
+      const pageTop = root.getBoundingClientRect().top;
+      const distance = clamp(
+        scrollNeeded(box, bubbleHeight, viewportHeight, header + 20),
+        Math.min(0, pageTop),
+        Math.max(0, pageTop + root.scrollHeight - window.innerHeight),
+      );
+      if (first || Math.abs(distance) > TOLERANCE) {
+        startedAt = now;
+        if (Math.abs(distance) > 1) {
+          scrolls++;
+          window.scrollBy({ top: distance, behavior: instantly ? "instant" : "smooth" });
+        }
+        goalTop = box.top - distance;
+        return goalTop;
+      }
+    }
+    // At rest: where it really is, without following every fraction of a pixel.
+    if (goalTop === null || Math.abs(box.top - goalTop) > 1) goalTop = box.top;
+    return goalTop;
+  };
+}
+
 /**
  * Moves highlight, bubble, arrow and page together. Everything is a spring that follows its
  * goal, so a target that shifts while its page streams in bends the way instead of breaking it.
@@ -60,14 +118,20 @@ export function createStage(parts: StageParts): (now: number, scene: Scene) => v
   const still = matchMedia("(prefers-reduced-motion: reduce)");
   const hole = { top: spring(0), left: spring(0), width: spring(0), height: spring(0) };
   const bubble = { top: spring(0), left: spring(0), height: spring(0) };
-  const scroll = spring(window.scrollY);
   const lit = spring(0);
   const tip = spring(0);
   const pointer = { x: spring(0), y: spring(0), shown: spring(0) };
   let side: Placement["arrow"]["side"] = "top";
   let place: Placement | null = null;
   let known: { el: HTMLElement; pinned: boolean } | null = null;
-  let scrollGoal = window.scrollY;
+  let follower = createScroll();
+  // At rest nothing is written, so the phone has nothing to draw either.
+  const written = new Map<string, string>();
+  const write = (name: string, value: string, apply: (value: string) => void) => {
+    if (written.get(name) === value) return;
+    written.set(name, value);
+    apply(value);
+  };
   let last: number | null = null;
 
   return (now, { target, centered, pointing }) => {
@@ -83,30 +147,12 @@ export function createStage(parts: StageParts): (now: number, scene: Scene) => v
     if (target) {
       if (known?.el !== target) {
         known = { el: target, pinned: isPinned(target) };
-        scrollGoal = window.scrollY;
-        settle(scroll, scrollGoal);
+        follower = createScroll();
         if (known.pinned) target.scrollIntoView({ block: "nearest" }); // the menu on low screens
       }
       const { top, left, width, height } = target.getBoundingClientRect();
       const box = { top, left, width, height };
-      if (!known.pinned) {
-        // Somebody else scrolled, e.g. a new page starts at its top: go on from there.
-        if (Math.abs(window.scrollY - scroll.x) > 2) {
-          scrollGoal = window.scrollY;
-          settle(scroll, scrollGoal);
-        }
-        const header = findVisible("[data-tour-header]")?.offsetHeight ?? 0;
-        const end = document.documentElement.scrollHeight - window.innerHeight;
-        const at = (goal: number) => ({ ...box, top: top + window.scrollY - goal });
-        scrollGoal = clamp(
-          scrollGoal + scrollNeeded(at(scrollGoal), size.height, viewport.height, header + 20),
-          0,
-          end,
-        );
-        // Where the target will be: highlight and page arrive there at the same time.
-        box.top = at(scrollGoal).top;
-        if (scroll.x !== scrollGoal) window.scrollTo(0, to(scroll, scrollGoal));
-      }
+      if (!known.pinned) box.top = follower(now, box, size.height, viewport.height, still.matches);
       place = placeBubble(box, size, viewport);
     } else if (centered) {
       place = null;
@@ -136,13 +182,13 @@ export function createStage(parts: StageParts): (now: number, scene: Scene) => v
     };
     const whole = `M0 0H${viewport.width}V${viewport.height}H0z`;
     const cut = lit.x > 0.01 ? roundedRect(box) : "";
-    parts.dim.setAttribute("d", whole + cut);
-    parts.cover.setAttribute("d", cut);
-    parts.cover.style.fillOpacity = String(1 - lit.x);
-    parts.ring.style.translate = `${box.left}px ${box.top}px`;
-    parts.ring.style.width = `${box.width}px`;
-    parts.ring.style.height = `${box.height}px`;
-    parts.ring.style.opacity = String(lit.x);
+    write("dim", whole + cut, (v) => parts.dim.setAttribute("d", v));
+    write("cover", cut, (v) => parts.cover.setAttribute("d", v));
+    write("cover.fillOpacity", String(1 - lit.x), (v) => (parts.cover.style.fillOpacity = v));
+    write("ring.translate", `${box.left}px ${box.top}px`, (v) => (parts.ring.style.translate = v));
+    write("ring.width", `${box.width}px`, (v) => (parts.ring.style.width = v));
+    write("ring.height", `${box.height}px`, (v) => (parts.ring.style.height = v));
+    write("ring.opacity", String(lit.x), (v) => (parts.ring.style.opacity = v));
 
     // Bubble: takes the size of its new text on the way.
     const goal = place?.bubble ?? {
@@ -152,8 +198,12 @@ export function createStage(parts: StageParts): (now: number, scene: Scene) => v
     to(bubble.top, goal.top);
     to(bubble.left, goal.left);
     to(bubble.height, size.height);
-    parts.bubble.style.translate = `${bubble.left.x}px ${bubble.top.x}px`;
-    parts.bubble.style.height = `${bubble.height.x}px`;
+    write(
+      "bubble.translate",
+      `${bubble.left.x}px ${bubble.top.x}px`,
+      (v) => (parts.bubble.style.translate = v),
+    );
+    write("bubble.height", `${bubble.height.x}px`, (v) => (parts.bubble.style.height = v));
 
     // The arrow points at the highlight all the way. To change sides it draws in and comes out again.
     if (place && tip.x < 0.05) side = place.arrow.side;
@@ -163,8 +213,12 @@ export function createStage(parts: StageParts): (now: number, scene: Scene) => v
         ? clamp(box.top + box.height / 2 - bubble.top.x, ARROW_INSET, bubble.height.x - ARROW_INSET)
         : clamp(box.left + box.width / 2 - bubble.left.x, ARROW_INSET, size.width - ARROW_INSET);
     const [x, y] = side === "left" ? [0, along] : side === "top" ? [along, 0] : [along, bubble.height.x - 1];
-    parts.arrow.dataset.side = side;
-    parts.arrow.style.transform = `translate(${x - 11}px, ${y - 11}px) rotate(45deg) scale(${tip.x})`;
+    write("arrow.side", side, (v) => (parts.arrow.dataset.side = v));
+    write(
+      "arrow.transform",
+      `translate(${x - 11}px, ${y - 11}px) rotate(45deg) scale(${tip.x})`,
+      (v) => (parts.arrow.style.transform = v),
+    );
 
     // Pointer: starts at the button that was just tapped.
     if (pointing && target && pointer.shown.x < 0.02) {
@@ -176,7 +230,11 @@ export function createStage(parts: StageParts): (now: number, scene: Scene) => v
       to(pointer.x, place.hole.left + Math.min(place.hole.width / 2, 110), 8);
       to(pointer.y, place.hole.top + place.hole.height / 2, 8);
     }
-    parts.pointer.style.translate = `${pointer.x.x}px ${pointer.y.x}px`;
-    parts.pointer.style.opacity = String(pointer.shown.x);
+    write(
+      "pointer.translate",
+      `${pointer.x.x}px ${pointer.y.x}px`,
+      (v) => (parts.pointer.style.translate = v),
+    );
+    write("pointer.opacity", String(pointer.shown.x), (v) => (parts.pointer.style.opacity = v));
   };
 }
