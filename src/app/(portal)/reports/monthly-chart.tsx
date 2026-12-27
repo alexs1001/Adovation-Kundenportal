@@ -25,6 +25,7 @@ export function MonthlyChart({ months }: { months: MonthRow[] }) {
               <li key={m.month} className="flex h-full flex-1">
                 <div
                   tabIndex={0}
+                  role="img"
                   className="group relative flex h-full flex-1 items-end justify-center rounded-sm"
                   aria-label={`${formatMonthLong(m.month)}: ${m.leads} Leads, ${m.won} Aufträge, ${formatCurrency(m.wonValue)}`}
                 >
@@ -46,7 +47,7 @@ export function MonthlyChart({ months }: { months: MonthRow[] }) {
                   </div>
                   <div
                     aria-hidden
-                    className={`bg-panel dark:bg-panel-raised pointer-events-none absolute -top-6 z-10 hidden rounded-lg px-3 py-2 text-xs whitespace-nowrap text-white shadow-lg group-hover:block group-focus:block ${edge}`}
+                    className={`bg-panel pointer-events-none invisible absolute -top-6 z-10 rounded-lg px-3 py-2 text-xs whitespace-nowrap text-white opacity-0 shadow-lg transition-opacity duration-150 group-hover:visible group-hover:opacity-100 group-focus:visible group-focus:opacity-100 ${edge}`}
                   >
                     <span className="block text-sm font-semibold">{m.leads} Leads</span>
                     <span className="text-panel-muted">
@@ -68,7 +69,9 @@ export function MonthlyChart({ months }: { months: MonthRow[] }) {
       </div>
 
       <details className="text-sm">
-        <summary className="text-muted hover:text-ink cursor-pointer select-none">Zahlen als Tabelle</summary>
+        <summary className="text-muted hover:text-ink w-fit text-xs transition-colors select-none">
+          Zahlen als Tabelle
+        </summary>
         <table className="mt-3 w-full text-sm">
           <thead className="text-muted text-left text-xs">
             <tr>

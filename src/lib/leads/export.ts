@@ -2,8 +2,10 @@ import { toCsv, type CsvCell } from "@/lib/csv";
 import type { Json, Tables } from "@/lib/database.types";
 import { parseFieldConfig } from "@/lib/field-config";
 import { STATUS_LABELS } from "./constants";
+import { leadOrigin, type OriginLead } from "./origin";
 
-export type ExportLead = Tables<"leads"> & { clients: { name: string; field_config: Json } | null };
+export type ExportLead = Tables<"leads"> &
+  OriginLead & { clients: { name: string; field_config: Json } | null };
 
 const berlin = new Intl.DateTimeFormat("de-DE", {
   timeZone: "Europe/Berlin",
@@ -78,7 +80,7 @@ export function leadsToCsv(leads: ExportLead[], opts: { admin: boolean }): strin
       STATUS_LABELS[lead.status],
       lead.deal_value === null ? null : Number(lead.deal_value),
       formatTimestamp(lead.closed_at),
-      lead.campaign,
+      leadOrigin(lead)?.name ?? null,
       lead.utm_source,
       lead.utm_medium,
       lead.utm_campaign,

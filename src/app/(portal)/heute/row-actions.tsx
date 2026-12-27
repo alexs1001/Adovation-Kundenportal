@@ -1,20 +1,20 @@
 "use client";
 
-import { useActionState } from "react";
 import { Icon } from "@/components/icons";
-import { secondaryButton } from "@/components/ui";
-import { setFollowUp, setLeadStatus, type ActionState } from "../leads/actions";
+import { FormError, secondaryButton } from "@/components/ui";
+import { setFollowUp, setLeadStatus } from "../leads/actions";
+import { useLeadAction } from "../leads/use-lead-action";
 
-const button = `${secondaryButton} max-sm:flex-1 whitespace-nowrap`;
+const button = `${secondaryButton} min-h-10 max-sm:flex-1 whitespace-nowrap`;
 
 /** One tap after the call: done, or try again tomorrow. */
 export function RowActions({ leadId, isNew, note }: { leadId: string; isNew: boolean; note: string | null }) {
   // For a new lead "done" means contacted, which also settles a due follow-up.
-  const [done, doneAction, donePending] = useActionState<ActionState, FormData>(
+  const [done, doneAction, donePending] = useLeadAction(
     isNew ? setLeadStatus : setFollowUp,
-    {},
+    isNew ? "Stand: Kontaktiert" : "Wiedervorlage erledigt",
   );
-  const [later, laterAction, laterPending] = useActionState<ActionState, FormData>(setFollowUp, {});
+  const [later, laterAction, laterPending] = useLeadAction(setFollowUp, "Steht morgen wieder hier");
   const pending = donePending || laterPending;
   const error = done.error ?? later.error;
 
@@ -36,9 +36,9 @@ export function RowActions({ leadId, isNew, note }: { leadId: string; isNew: boo
         </button>
       </form>
       {error && (
-        <p className="text-bad w-full text-sm sm:text-right" role="alert">
-          {error}
-        </p>
+        <div className="w-full">
+          <FormError>{error}</FormError>
+        </div>
       )}
     </div>
   );

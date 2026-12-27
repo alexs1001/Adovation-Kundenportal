@@ -1,5 +1,6 @@
 import type { EmailOtpType, User } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
+import { NEXT_COOKIE, safeNextPath } from "@/lib/next-path";
 import { shouldAskForPassword } from "@/lib/password";
 import { createClient } from "@/lib/supabase/server";
 
@@ -24,8 +25,7 @@ export async function GET(request: NextRequest) {
     if (!error) user = data.user;
   }
 
-  const target = request.nextUrl.clone();
-  target.search = "";
+  let target = new URL("/", request.nextUrl);
   if (!user) {
     target.pathname = "/login";
     target.searchParams.set("error", "link_invalid");
@@ -34,7 +34,9 @@ export async function GET(request: NextRequest) {
     target.pathname = "/konto";
     target.searchParams.set("willkommen", "1");
   } else {
-    target.pathname = "/";
+    target = new URL(safeNextPath(request.cookies.get(NEXT_COOKIE)?.value), request.nextUrl);
   }
-  return NextResponse.redirect(target);
+  const response = NextResponse.redirect(target);
+  response.cookies.delete({ name: NEXT_COOKIE, path: "/auth" });
+  return response;
 }

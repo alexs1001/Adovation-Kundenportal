@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { Card, inputClass, primaryButton } from "@/components/ui";
+import { Card, inputClass, primaryButton, FormError } from "@/components/ui";
 import type { FieldDefinition } from "@/lib/field-config";
 import type { FormState } from "./actions";
 
@@ -15,7 +15,8 @@ interface Props {
     field_config: FieldDefinition[];
     active: boolean;
     show_reports: boolean;
-    show_performance: boolean;
+    show_campaigns: boolean;
+    show_website: boolean;
   };
   submitLabel: string;
 }
@@ -86,12 +87,12 @@ export function ClientForm({ action, initial, submitLabel }: Props) {
             {err.notification_emails && <span className="text-bad text-sm">{err.notification_emails}</span>}
           </label>
 
-          <label className="bg-subtle flex items-start gap-3 rounded-2xl p-4">
+          <label className="bg-subtle flex items-start gap-3 rounded-xl p-4">
             <input
               type="checkbox"
               name="active"
               defaultChecked={initial?.active ?? true}
-              className="accent-accent mt-0.5 size-5 shrink-0"
+              className="switch mt-0.5"
             />
             <span>
               <span className="block text-sm font-medium">Kunde ist aktiv</span>
@@ -128,40 +129,41 @@ export function ClientForm({ action, initial, submitLabel }: Props) {
       </Card>
 
       <Card
-        title="Was der Kunde sieht"
-        description="Welche Bereiche die Zugänge des Kunden im Portal öffnen können. Sie selbst sehen als Admin immer alles."
+        title="Was der Kunde gebucht hat"
+        description="Nur diese Bereiche erscheinen im Menü des Kunden. Sie selbst sehen als Admin immer alles."
       >
         <div className="space-y-2">
-          <div className="bg-subtle flex items-start gap-3 rounded-2xl p-4 opacity-70">
-            <input type="checkbox" checked disabled readOnly className="mt-0.5 size-5 shrink-0" />
+          <label className="bg-subtle flex items-start gap-3 rounded-xl p-4">
+            <input type="checkbox" checked disabled readOnly className="switch mt-0.5 opacity-50" />
             <span>
               <span className="block text-sm font-medium">Leads</span>
               <span className="text-muted block text-xs leading-5">Immer sichtbar.</span>
             </span>
-          </div>
+          </label>
           {(
             [
+              [
+                "show_campaigns",
+                "Kampagnen",
+                "Landingpages für Werbekampagnen mit Besuchern, Anfragen und Aufträgen je Kampagne.",
+                initial?.show_campaigns ?? false,
+              ],
+              [
+                "show_website",
+                "Website",
+                "Besucher der eigenen Website, beliebte Seiten und woher die Besucher kommen.",
+                initial?.show_website ?? false,
+              ],
               [
                 "show_reports",
                 "Auswertung",
                 "Kennzahlen zu den eigenen Leads: Kontaktquote, Termine, Aufträge, Auftragswert.",
                 initial?.show_reports ?? true,
               ],
-              [
-                "show_performance",
-                "Page-Performance",
-                "Wie gut die Landingpages konvertieren: Besucher, Funnel, Quellen. Erst einschalten, wenn die Messung läuft.",
-                initial?.show_performance ?? false,
-              ],
             ] as const
           ).map(([name, label, hint, checked]) => (
-            <label key={name} className="bg-subtle flex items-start gap-3 rounded-2xl p-4">
-              <input
-                type="checkbox"
-                name={name}
-                defaultChecked={checked}
-                className="accent-accent mt-0.5 size-5 shrink-0"
-              />
+            <label key={name} className="bg-subtle flex items-start gap-3 rounded-xl p-4">
+              <input type="checkbox" name={name} defaultChecked={checked} className="switch mt-0.5" />
               <span>
                 <span className="block text-sm font-medium">{label}</span>
                 <span className="text-muted block text-xs leading-5">{hint}</span>
@@ -177,10 +179,10 @@ export function ClientForm({ action, initial, submitLabel }: Props) {
       >
         <div className="space-y-3">
           {fields.length === 0 && (
-            <p className="text-muted bg-subtle rounded-2xl px-4 py-3 text-sm">Noch keine Formularfelder.</p>
+            <p className="text-muted bg-subtle rounded-xl px-4 py-3 text-sm">Noch keine Formularfelder.</p>
           )}
           {fields.map((f, i) => (
-            <div key={i} className="bg-subtle space-y-3 rounded-2xl p-4">
+            <div key={i} className="bg-subtle space-y-3 rounded-xl p-4">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-muted text-xs font-medium">Feld {i + 1}</span>
                 <button
@@ -245,7 +247,7 @@ export function ClientForm({ action, initial, submitLabel }: Props) {
                     type="checkbox"
                     checked={f.required}
                     onChange={(e) => update(i, { required: e.target.checked })}
-                    className="accent-accent size-4"
+                    className="switch"
                   />
                   Pflichtfeld
                 </label>
@@ -269,11 +271,11 @@ export function ClientForm({ action, initial, submitLabel }: Props) {
           <button
             type="button"
             onClick={() => setFields((fs) => [...fs, { key: "", label: "", type: "text", required: false }])}
-            className="border-line-strong text-muted hover:bg-subtle w-full rounded-2xl border border-dashed px-3 py-3 text-sm font-medium"
+            className="border-line-strong text-muted hover:bg-subtle w-full rounded-xl border border-dashed px-3 py-3 text-sm font-medium"
           >
             + Feld hinzufügen
           </button>
-          {err.field_config && <p className="text-bad text-sm">{err.field_config}</p>}
+          {err.field_config && <FormError>{err.field_config}</FormError>}
         </div>
       </Card>
 
@@ -281,7 +283,7 @@ export function ClientForm({ action, initial, submitLabel }: Props) {
         <button type="submit" disabled={pending} className={primaryButton}>
           {pending ? "Wird gespeichert …" : submitLabel}
         </button>
-        {state.error && <p className="text-bad text-sm">{state.error}</p>}
+        {state.error && <FormError>{state.error}</FormError>}
         {Object.keys(err).length > 0 && !state.error && (
           <p className="text-bad text-sm">Bitte die markierten Angaben prüfen.</p>
         )}

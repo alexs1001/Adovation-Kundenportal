@@ -1,30 +1,31 @@
-# Page-Performance: Kundenseite anbinden
+# Kampagnen und Website: Seiten anbinden und messen
 
-Der Reiter „Page-Performance“ zeigt, wie gut die Landingpages und Funnels eines Kunden konvertieren: Besucher, CTA-Klickrate, Formular-Abschlussrate, Buchungen, Gesamt-Conversion, Funnel, Verlauf und Aufschlüsselung nach Quelle, Gerät und A/B-Variante. Er ersetzt die Statistiken aus Perspective.
+Jeder Kunde hat zwei getrennte Bereiche, die sich nie vermischen:
 
-Admins finden ihn auf der Kundenseite (Reiter neben „Übersicht“). Auf der Admin-Startseite zeigt „Angebundene Seiten“ alle Seiten aller Kunden mit Besuchern und Conversion der letzten 7 Tage und warnt, wenn eine Seite keine Domain hat oder seit 3 Tagen nichts mehr meldet.
+- **Kampagnen:** eine Kampagne mit eigenem Namen, darin eine oder mehrere Landingpages. Gezeigt werden Besucher, Anfragen, Anfragequote, Absprung je Schritt, Aufträge und Auftragswert.
+- **Website:** die eigene Website des Kunden. Gezeigt werden Besucher, Seitenaufrufe, beliebte Seiten, Herkunft, Handy/Computer und Kontaktanfragen.
 
-Mitarbeiter des Kunden sehen den Reiter erst, wenn ein Admin ihn freischaltet: Kundenseite → „Was der Kunde sieht“ → „Page-Performance“ (Standard: aus). Dort lässt sich auch die „Auswertung“ ein- oder ausschalten (Standard: an).
+Admins finden beides als Reiter beim Kunden. Der Kunde sieht nur, was unter „Was der Kunde gebucht hat“ eingeschaltet ist. Auf der Admin-Startseite zeigt „Angebundene Seiten“ alle Seiten aller Kunden mit den letzten 7 Tagen und warnt, wenn eine Seite keine Adresse hat oder seit 3 Tagen nichts mehr meldet.
 
-## In 4 Schritten anbinden
+Schritt für Schritt anbinden: [`onboarding-neuer-kunde.md`](./onboarding-neuer-kunde.md), Abschnitte 2 bis 4.
 
-1. **Seite anlegen:** Portal → Kunden → Kunde → Karte „Seiten-Tracking“ → „Neue Seite messen“. Bezeichnung eintragen (z. B. „Landingpage Demo-Anfrage“).
-2. **Domain eintragen:** im selben Formular, z. B. `www.beispiel.de`. `www.` und die Adresse ohne `www.` gelten als dieselbe Seite, andere Subdomains nicht. **Ohne Domain wird nichts gezählt**, das Portal weist die Events ab. Die Domain lässt sich später unter „Bezeichnung und Domains ändern“ ergänzen.
-3. **Snippet einbauen:** Das Portal zeigt das Snippet mit der passenden `site_id` zum Kopieren an. Es kommt auf **jede Seite des Funnels** in den `<head>`:
+## Adresse und Code
 
-   ```html
-   <script defer src="https://portal.adovation.de/t.js" data-site="SITE_ID"></script>
-   ```
+- `www.` und die Adresse ohne `www.` gelten als dieselbe Seite, andere Subdomains nicht. Ohne Adresse wird nichts gezählt.
+- Liegt eine Landingpage unter der Adresse einer Website desselben Kunden, z. B. `www.beispiel.de/keller`, zählen Besuche unter `/keller` (auch `/keller/danke`) nur für die Kampagne, selbst wenn dort der Code der Website eingebaut ist.
+- Der Code gehört auf jede Seite in den `<head>`:
 
-   Hat die Landingpage eine Content-Security-Policy, braucht sie `script-src https://portal.adovation.de` und `connect-src https://portal.adovation.de`.
+  ```html
+  <script defer src="https://portal.adovation.de/t.js" data-site="SITE_ID"></script>
+  ```
 
-4. **Prüfen:** Seite im Browser öffnen, nach ein paar Sekunden im Reiter „Page-Performance“ auf „7 Tage“ schauen. Solange noch nie ein Besuch ankam, zeigt der Reiter die Anleitung mit Snippet.
+  Hat die Seite eine Content-Security-Policy, braucht sie `script-src https://portal.adovation.de` und `connect-src https://portal.adovation.de`.
 
 ## Was das Snippet macht
 
 `public/t.js`, unter 2 KB, ohne Abhängigkeiten, setzt keine Cookies und speichert nichts im Browser.
 
-- Zählt beim Laden automatisch einen Seitenaufruf (`page_view`, Schritt = Pfad).
+- Zählt beim Laden automatisch einen Seitenaufruf (`page_view`, Schritt = Pfad), ebenso Seitenwechsel ohne Neuladen (Next.js, React).
 - Hängt sich an `window.dataLayer.push` (auch Events, die schon vor dem Laden im `dataLayer` lagen) und übersetzt:
 
   | dataLayer-Event                                                                                               | Portal-Event                       |
@@ -40,7 +41,7 @@ Die Landingpage muss für die Schritte nichts weiter tun, wenn sie die obigen `d
 
 ## Schritte im Detail
 
-Wie bei Perspective zeigt der Reiter jeden einzelnen Schritt des Funnels, auch Quiz-Fragen, sofern die Seite für jede Frage ein `page_step_view` mit eigenem `page_name` sendet (z. B. „Quiz: Gebäudetyp“, „Quiz: Problem“). Pro Schritt: Besucher, Anteil vom Start, wie viele weitergehen, wie viele hier abspringen (Zahl und Prozent) und die durchschnittliche Zeit bis zum nächsten Schritt. Der Schritt mit der höchsten Absprungrate (nach der ersten Seite) ist als „Größter Engpass“ markiert. „Funnel im Vergleich“ zeigt dieselben Schritte getrennt nach Gerät, Quelle oder A/B-Variante.
+Wie bei Perspective zeigt eine Kampagne jeden einzelnen Schritt des Funnels, auch Quiz-Fragen, sofern die Seite für jede Frage ein `page_step_view` mit eigenem `page_name` sendet (z. B. „Quiz: Gebäudetyp“, „Quiz: Problem“). Pro Schritt: Besucher, Anteil vom Start, wie viele weitergehen, wie viele hier abspringen (Zahl und Prozent) und die durchschnittliche Zeit bis zum nächsten Schritt. Der Schritt mit der höchsten Absprungrate (nach der ersten Seite) ist als „Größter Engpass“ markiert. „Funnel im Vergleich“ zeigt dieselben Schritte getrennt nach Gerät, Quelle oder A/B-Variante.
 
 Sendet eine Seite keine `page_step_view`-Events, sind ihre Seitenpfade die Schritte.
 
@@ -49,8 +50,9 @@ Sendet eine Seite keine `page_step_view`-Events, sind ihre Seitenpfade die Schri
 - **Besucher** = eindeutige Besucher pro Tag. Das Portal bildet dafür `sha256(IP + User-Agent + Tagessalz + site_id)`. Das Salz entsteht täglich neu (Berliner Zeit) und das vom Vortag wird gelöscht; IP und User-Agent werden nicht gespeichert. Ein Besucher, der an zwei Tagen kommt, zählt zweimal.
 - Jeder Besuch zählt für jede Stufe bis zur weitesten, die er erreicht hat: Landingpage → Formularseite → Formular abgeschickt → Terminseite → Termin gebucht.
 - Welche Stufe eine Seite ist, ergibt sich aus dem Schrittnamen bzw. Pfad (Funktion `page_stage` in der Datenbank): enthält er „anfrage“, „formular“, „assessment“ oder „kontakt“ → Formularseite; „termin“, „buchen“, „calendly“ oder „booking“ → Terminseite; „gebucht“ → gebucht; alles andere → Landingpage. `form_submit` und `booking` sind immer Stufe 2 bzw. 4.
+- **Anfragen** sind die Leads, die mit dem Schlüssel der Seite ankamen (ohne Test und Spam). Kam im Zeitraum und im Vergleichszeitraum kein Lead an, zählen stattdessen die abgeschickten Formulare.
 - Quelle, Gerät und A/B-Variante kommen vom ersten Aufruf des Besuchs. Quelle ist `utm_source`, sonst die verweisende Domain, sonst „Direkt / unbekannt“.
-- Sendet eine Seite nie Buchungs-Schritte, blendet der Reiter die Termin-Stufen aus und die Gesamt-Conversion bezieht sich auf abgeschickte Formulare.
+- Sendet eine Seite nie Buchungs-Schritte, blendet die Kampagne die Termin-Stufen aus und die Gesamt-Conversion bezieht sich auf abgeschickte Formulare.
 - Zeiträume: Heute, Gestern, 7/30/90 Tage oder eigener Zeitraum, immer ganze Berliner Tage. Verglichen wird mit dem gleich langen Zeitraum davor; „Heute“ läuft noch und wird deshalb mit gestern bis zur gleichen Uhrzeit verglichen. Bei einem einzelnen Tag entfällt der Verlauf pro Tag.
 - Bots (User-Agent), fremde Domains und mehr als 60 Events pro Besucher in 10 Minuten werden nicht gezählt.
 

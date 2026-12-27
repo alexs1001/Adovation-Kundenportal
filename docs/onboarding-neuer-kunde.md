@@ -21,28 +21,28 @@ Checkliste, um eine Kunden-Landingpage ans Portal anzuschließen. Dauer: etwa 20
 
    Die Reihenfolge hier ist die Reihenfolge in Mail und Portal.
 
-## 2. Landingpage verbinden (API-Schlüssel erzeugen)
+5. **Was der Kunde gebucht hat**: Kampagnen, Website oder beides einschalten. Nur diese Bereiche erscheinen im Menü des Kunden.
 
-1. Auf der Kundenseite unter **Verbindung zur Landingpage** den Namen der Landingpage eingeben (z. B. „Landingpage Keller“) und **Schlüssel erzeugen**.
-2. Der Schlüssel wird **nur einmal** angezeigt. Direkt in Vercel beim Landingpage-Projekt als `PORTAL_API_KEY` eintragen (Production und Preview). Nicht per Mail oder Chat weitergeben.
-3. Geht ein Schlüssel verloren oder ist er kompromittiert: neuen erzeugen, eintragen, alten **sperren**.
+## 2. Landingpage anbinden
 
-## 3. Landingpage anpassen
+1. Beim Kunden im Reiter **Kampagnen** eine Kampagne mit eigenem Namen anlegen (z. B. „Keller abdichten Frühjahr“).
+2. In der Kampagne Name und Webadresse der Landingpage eintragen, **Landingpage anbinden**.
+3. **Anleitung kopieren** und im Projekt der Landingpage in Claude einfügen. Sie enthält Zählcode, Schritte und das Senden der Leads mit den Formularfeldern aus Schritt 1.4, aber keinen Schlüssel.
+4. **Schlüssel erzeugen**. Er wird **nur einmal** angezeigt. Direkt in Vercel beim Landingpage-Projekt als `PORTAL_API_KEY` eintragen, dazu `PORTAL_URL`, und neu veröffentlichen. Nicht per Mail oder Chat weitergeben. Geht er verloren: neuen erzeugen, eintragen, alten **sperren**.
+5. Datenschutzhinweis der Landingpage um die Verarbeitung durch Adovation ergänzen (Text kommt von Alex).
 
-1. Dateien aus [`docs/landingpage-snippet/`](./landingpage-snippet/) ins Landingpage-Projekt kopieren.
-2. `<AttributionTracker />` in `app/layout.tsx` einbinden.
-3. Das Formular auf `submitLead` umstellen (siehe `components/lead-form.tsx`), Feldnamen wie in Schritt 1.4.
-4. Honeypot-Feld `website` übernehmen.
-5. Danke-Seite (`/danke`) erst nach erfolgreicher Antwort anzeigen (macht `lead-form.tsx` so).
-6. Umgebungsvariablen in Vercel setzen: `PORTAL_URL`, `PORTAL_API_KEY`, `RESEND_API_KEY`, `LEAD_FALLBACK_EMAIL`, `LEAD_FALLBACK_FROM`.
-7. Datenschutzhinweis der Landingpage um die Verarbeitung durch Adovation ergänzen (Text kommt von Alex).
+Wer die Anbindung selbst programmiert, findet ein Beispiel in [`docs/landingpage-snippet/`](./landingpage-snippet/).
+
+## 3. Website anbinden
+
+Reiter **Website** beim Kunden, Name und Adresse eintragen. Zum Zählen reicht eine Zeile Code. Das Kontaktformular lässt sich mit eigenem Schlüssel genauso anbinden wie bei einer Landingpage. Liegt eine Landingpage unter der Adresse der Website (z. B. `/keller`), zählt sie nur bei ihrer Kampagne.
 
 ## 4. Testen
 
-1. Auf der Landingpage ein Formular mit dem Namen **„Test“** abschicken. Test-Leads werden gespeichert, aber ohne Kundenmail und im Kundenportal ausgeblendet.
-2. Im Portal unter **Leads** mit „Test-Leads zeigen“ prüfen, ob der Lead angekommen ist und Felder sowie Herkunft (UTM, gclid) stimmen.
-3. Einen echten Lead mit Adovation-Adresse als Empfänger durchspielen (vorübergehend als Empfänger eintragen) und das Mailformat prüfen.
-4. Auf der Kundenseite unter **API-Schlüssel** steht danach „zuletzt genutzt“.
+1. Auf der Seite der Landingpage im Portal zeigt **Kommt alles an?** live drei Haken: Code gefunden, erster Besuch gezählt, Test-Lead angekommen. Fehlt einer, steht darunter, was zu tun ist.
+2. Für den Test-Lead das Formular mit dem Namen **„Test“** abschicken. Test-Leads werden gespeichert, aber ohne Kundenmail und im Kundenportal ausgeblendet.
+3. Unter **Leads** mit „Test-Leads zeigen“ prüfen, ob Felder und Herkunft (UTM, gclid) stimmen.
+4. Einen echten Lead mit Adovation-Adresse als Empfänger durchspielen (vorübergehend als Empfänger eintragen) und das Mailformat prüfen.
 
 ## 5. Kunden-Zugang einladen
 

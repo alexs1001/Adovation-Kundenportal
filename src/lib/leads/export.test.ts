@@ -25,6 +25,8 @@ const base: ExportLead = {
   is_test: false,
   follow_up_on: null,
   follow_up_note: null,
+  site_id: null,
+  tracking_sites: null,
   clients: {
     name: "Abdichtung Muster GmbH",
     field_config: [

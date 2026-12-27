@@ -2,7 +2,8 @@ import Link from "next/link";
 
 const TABS = [
   { key: "overview", label: "Übersicht", suffix: "" },
-  { key: "performance", label: "Page-Performance", suffix: "/performance" },
+  { key: "campaigns", label: "Kampagnen", suffix: "/campaigns" },
+  { key: "website", label: "Website", suffix: "/website" },
 ] as const;
 
 /** Sub pages of a client in the admin area. */
@@ -16,9 +17,9 @@ export function ClientTabs({ clientId, active }: { clientId: string; active: (ty
             key={tab.key}
             href={`/admin/clients/${clientId}${tab.suffix}`}
             aria-current={current ? "page" : undefined}
-            className={`-mb-px shrink-0 border-b-2 px-3 py-2.5 text-sm font-medium transition ${
+            className={`-mb-px shrink-0 border-b-2 px-3 py-2.5 text-sm font-medium transition-colors ${
               current
-                ? "border-accent text-ink"
+                ? "border-ink text-ink"
                 : "text-muted hover:border-line-strong hover:text-ink border-transparent"
             }`}
           >
@@ -27,5 +28,21 @@ export function ClientTabs({ clientId, active }: { clientId: string; active: (ty
         );
       })}
     </nav>
+  );
+}
+
+/** Whether the client has this area in the menu, and where to change it. */
+export function Booked({ clientId, booked }: { clientId: string; booked: boolean }) {
+  return (
+    <p className="text-muted text-sm">
+      <span
+        aria-hidden
+        className={`mr-1.5 inline-block size-2 rounded-full ${booked ? "bg-ok" : "bg-line-strong"}`}
+      />
+      {booked ? "Der Kunde sieht diesen Bereich in seinem Menü." : "Nur Sie sehen diesen Bereich."}{" "}
+      <Link href={`/admin/clients/${clientId}`} className="hover:text-ink underline underline-offset-2">
+        Unter „Übersicht“ ändern
+      </Link>
+    </p>
   );
 }

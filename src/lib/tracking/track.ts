@@ -15,6 +15,11 @@ export type TrackEvent = (typeof TRACK_EVENTS)[number];
 export interface TrackSite {
   id: string;
   domains: string[];
+  /**
+   * Landing pages of the same client that lie below an address of their own, e.g. "/keller".
+   * Only filled for websites: their code also runs on such pages.
+   */
+  landingPages: { id: string; siteId: string; path: string; domains: string[] }[];
 }
 
 export interface NewPageEvent {
@@ -99,6 +104,28 @@ export function referrerHost(referrer: string | null, ownHost: string): string |
 
 export function visitorHash(ip: string, userAgent: string, salt: string, siteId: string): string {
   return createHash("sha256").update(`${ip}\n${userAgent}\n${salt}\n${siteId}`).digest("hex").slice(0, 32);
+}
+
+/** "/keller" contains "/keller" and "/keller/danke", but not "/kellerbar". */
+function isBelow(path: string, base: string): boolean {
+  const b = base.replace(/\/+$/, "");
+  return b !== "" && (path === b || path.startsWith(`${b}/`));
+}
+
+/**
+ * Where a visit counts. A landing page of a campaign that lies below the website's address
+ * keeps its visits, so nobody is counted for the campaign and the website at once.
+ */
+export function resolveSite(
+  site: TrackSite,
+  siteId: string,
+  host: string,
+  path: string | null,
+): { id: string; siteId: string } {
+  const page = site.landingPages
+    .filter((p) => isBelow(path ?? "/", p.path) && hostAllowed(host, p.domains))
+    .sort((a, b) => b.path.length - a.path.length)[0];
+  return page ? { id: page.id, siteId: page.siteId } : { id: site.id, siteId };
 }
 
 function clientIp(request: Request): string {
@@ -195,19 +222,21 @@ export async function handleTrack(request: Request, deps: TrackDeps): Promise<Re
   const userAgent = request.headers.get("user-agent");
   if (isBot(userAgent)) return respond(204, o.origin);
 
-  const hash = visitorHash(clientIp(request), userAgent!, await deps.dailySalt(), p.site_id);
+  const path = cleanPath(p.path);
+  const target = resolveSite(site, p.site_id, o.host, path);
+  const hash = visitorHash(clientIp(request), userAgent!, await deps.dailySalt(), target.siteId);
 
   const { limit, windowSeconds } = TRACK_RATE_LIMIT.perVisitor;
-  if (!(await deps.hitRateLimit(`track:${site.id}:${hash}`, limit, windowSeconds))) {
+  if (!(await deps.hitRateLimit(`track:${target.id}:${hash}`, limit, windowSeconds))) {
     deps.log("track_rate_limited", { site: p.site_id });
     return respond(429, o.origin, { error: "rate_limited" });
   }
 
   await deps.insertEvent({
-    site_id: site.id,
+    site_id: target.id,
     event: p.event,
     step: p.step,
-    path: cleanPath(p.path),
+    path,
     referrer_host: referrerHost(p.referrer, o.host),
     utm_source: p.utm_source?.toLowerCase() ?? null,
     utm_medium: p.utm_medium?.toLowerCase() ?? null,

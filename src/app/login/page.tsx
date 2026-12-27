@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
-import { PublicShell } from "@/components/public-shell";
 import { pageTitle } from "@/lib/brand";
 import { getSession } from "@/lib/auth";
+import { safeNextPath } from "@/lib/next-path";
 import { LoginForm } from "./login-form";
 
 const ERRORS: Record<string, string> = {
@@ -16,23 +16,11 @@ export const metadata = { title: pageTitle("Anmelden") };
 export const instant = false;
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
-  const { error } = await searchParams;
+  const { error, next } = await searchParams;
   const session = await getSession();
   if (session) redirect("/");
 
   const message = typeof error === "string" ? ERRORS[error] : undefined;
 
-  return (
-    <PublicShell>
-      <h1 className="text-[1.75rem] leading-tight font-semibold tracking-[-0.025em]">Anmelden</h1>
-      {message && (
-        <p className="bg-warn-soft text-warn mt-6 rounded-xl p-4 text-sm leading-6" role="alert">
-          {message}
-        </p>
-      )}
-      <div className="mt-6">
-        <LoginForm />
-      </div>
-    </PublicShell>
-  );
+  return <LoginForm next={safeNextPath(next)} notice={message} />;
 }

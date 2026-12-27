@@ -34,7 +34,7 @@ function makeDeps() {
 
   const deps: IngestDeps = {
     async findClientByKeyHash(hash) {
-      return hash === key.hash ? { keyId: "key-1", client } : null;
+      return hash === key.hash ? { keyId: "key-1", siteId: "site-1", client } : null;
     },
     async touchApiKey() {},
     async findLeadIdByExternalId(clientId, externalId) {
@@ -109,6 +109,7 @@ const validLead = {
 };
 
 const baseLead: NewLead = {
+  site_id: null,
   client_id: "client-a",
   name: null,
   phone: "0170 1234567",
@@ -187,6 +188,7 @@ describe("validation", () => {
   it("enforces required extra fields from field_config", async () => {
     ctx.deps.findClientByKeyHash = async () => ({
       keyId: "key-1",
+      siteId: null,
       client: {
         ...client,
         fieldConfig: [{ key: "problem", label: "Problem", type: "text", required: true }],

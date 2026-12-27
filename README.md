@@ -8,10 +8,15 @@ Stack: Next.js (App Router, TypeScript strict, Tailwind) · Supabase (Postgres, 
 
 - **Phase 0 (Grundlage):** Next.js-Gerüst, Supabase-Migrationen, RLS-Policies, Seed-Daten, RLS-Tests, CI.
 - **Phase 1 (MVP):** Login per Magic Link oder Passwort, Lead-API `POST /api/leads`, Benachrichtigungsmail, Kunden- und Admin-Ansicht, Landingpage-Snippet, Anleitungen. Offen ist nur das Deployment, das Alex' Konten braucht: [`docs/produktion.md`](./docs/produktion.md).
+- **Kundenportal 2.0:** Dashboard als Startseite, neue Navigation mit Suche über Strg+K bzw. ⌘K, neues Design und Bewegungssystem. Regeln in `CLAUDE.md`, Abschnitt „Kundenportal 2.0“.
 - **Oberfläche überarbeitet:** verständlichere Texte, klarere Gliederung, Filter wirken sofort. Vorher/Nachher: [`docs/screenshots/ui-ueberarbeitung/`](./docs/screenshots/ui-ueberarbeitung/).
 - **Kunden löschen:** Admins können auf der Kundenseite ganz unten einen Kunden mit allen Leads, Zugängen und Landingpage-Verbindungen endgültig löschen (Bestätigung mit der internen Kennung).
 
 Weitere Doku: [Neuen Kunden anbinden](./docs/onboarding-neuer-kunde.md) · [Landingpage-Snippet](./docs/landingpage-snippet/README.md)
+
+## Demo zum Verschicken
+
+`/demo` (live: `https://portal.adovation.de/demo`) zeigt das Portal aus Kundensicht mit erfundenen Daten, ohne Login und ohne Verbindung zur Datenbank. Gespeichert wird nichts. Aufbau und Regeln: `CLAUDE.md`, Abschnitt „Demo zum Verschicken“.
 
 ## Voraussetzungen
 
@@ -112,15 +117,27 @@ SUPABASE_DB_URL=postgresql://postgres:postgres@127.0.0.1:5432/portal_test npm ru
 
 ## Heute zu tun
 
-`/heute` ist die Startseite für Kunden: überfällige und heute fällige Wiedervorlagen, dann neue Leads. Das Datum wird am Lead unter „Wann geht es weiter?“ gesetzt. Regeln in `CLAUDE.md`, Abschnitt „Heute zu tun“ mit Wiedervorlage. Die Migration `20261222004500_follow_ups.sql` muss vor dem Deploy eingespielt sein.
+`/heute` zeigt, wer einen Anruf braucht: überfällige und heute fällige Wiedervorlagen, dann neue Leads. Das Datum wird am Lead unter „Wann geht es weiter?“ gesetzt. Regeln in `CLAUDE.md`, Abschnitt „Heute zu tun“ mit Wiedervorlage. Die Migration `20261222004500_follow_ups.sql` muss vor dem Deploy eingespielt sein.
 
 ## Pipeline-Board
 
 Leads als Karten unter `/leads/board` (Umschalter „Liste | Board“): Karten von „Neu“ bis „Auftrag“ ziehen oder über die Pfeile verschieben. Details in `CLAUDE.md`, Abschnitt „Pipeline-Board“.
 
-## Page-Performance
+## Rundgang
 
-Reiter beim Kunden, der misst, wie gut seine Landingpages konvertieren (Ersatz für die Perspective-Statistiken). Snippet `public/t.js`, Endpunkt `POST /api/track`. Anleitung zum Anbinden einer Kundenseite: [`docs/page-performance.md`](docs/page-performance.md). Der Seed enthält 60 Tage Beispieldaten für „Abdichtung Muster GmbH“.
+Neue Zugänge werden beim ersten Anmelden einmal durch das Portal geführt; „Rundgang starten“ (im Konto-Menü, am Handy unter „Mehr“) wiederholt das. Schritte und Texte: `src/lib/tour/steps.ts`. Details in `CLAUDE.md`, Abschnitt „Rundgang“.
+
+## Kampagnen und Website
+
+Zwei getrennte Bereiche je Kunde: **Kampagnen** (mit eigenem Namen, darin Landingpages: Besucher, Anfragen, Absprung je Schritt, Aufträge) und **Website** (Besucher, beliebte Seiten, Herkunft). Snippet `public/t.js`, Endpunkt `POST /api/track`. Anbinden, Zählweise und Endpunkt: [`docs/page-performance.md`](docs/page-performance.md). Der Seed enthält 60 Tage Beispieldaten für „Abdichtung Muster GmbH“.
+
+## Ankündigungen an Kunden
+
+Admins schreiben unter **Ankündigungen** allen oder einzelnen Kunden. Die Ankündigung öffnet sich groß auf dem Dashboard des Kunden, bis er „Verstanden“ antippt; unter „Ankündigungen“ bleibt sie nachlesbar. Details in `CLAUDE.md`, Abschnitt „Kampagnen, Website, Nachrichten“.
+
+## Chat
+
+Unter **Chat** schreiben Adovation und jeder Kunde miteinander, bei Bedarf in mehreren Kanälen je Kunde, mit Bildern und Dateien (bis 4 MB). Wer eine Nachricht nicht gleich liest, bekommt eine E-Mail. Dateien liegen im privaten Supabase-Bucket `chat-files`, den die App beim ersten Hochladen anlegt. Details in `CLAUDE.md`, Abschnitt „Chat“.
 
 ## Sicherheit
 

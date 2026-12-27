@@ -1,14 +1,13 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Icon } from "@/components/icons";
-import { HeroFigures } from "@/components/pipeline-hero";
 import { StatusBadge } from "@/components/status-badge";
-import { EmptyState, PageHeader, surface } from "@/components/ui";
+import { EmptyState, Page, PageHeader, surface } from "@/components/ui";
 import { requireSession } from "@/lib/auth";
 import { pageTitle } from "@/lib/brand";
 import { formatRelative, telHref } from "@/lib/format";
 import { describeDue, formatDayLong } from "@/lib/leads/follow-up";
-import { listClients } from "@/lib/leads/queries";
+import { leadProblem, listClients } from "@/lib/leads/queries";
 import { getTodayLeads, type TodayLead } from "@/lib/leads/today";
 import { RowActions } from "./row-actions";
 
@@ -36,67 +35,49 @@ export default async function TodayPage() {
     ));
 
   return (
-    <div className="space-y-6">
-      <PageHeader title="Heute zu tun" subtitle={formatDayLong(today)} />
-
-      <section
-        aria-label="Überblick"
-        className="bg-panel dark:border-line rounded-2xl p-5 text-white sm:p-8 dark:border"
-      >
-        <p className="text-[2rem] leading-[1.1] font-semibold tracking-[-0.035em] text-balance sm:text-[2.75rem]">
-          {total === 0
-            ? "Alles erledigt."
+    <Page>
+      <PageHeader
+        title="Heute zu tun"
+        subtitle={`${formatDayLong(today)} · ${
+          total === 0
+            ? "Alles erledigt"
             : total === 1
-              ? "1 Lead wartet auf Ihren Anruf."
-              : `${total} Leads warten auf Ihren Anruf.`}
-        </p>
-        <p className="text-panel-muted mt-3 max-w-md text-sm leading-6">
-          {total === 0
-            ? "Neue Anfragen und fällige Wiedervorlagen erscheinen hier automatisch."
-            : "Rufen Sie von oben nach unten an. Niemanden erreicht? Dann „Morgen wieder“ antippen."}
-        </p>
-        {total > 0 && (
-          <div className="pt-6 max-sm:hidden">
-            <HeroFigures
-              items={[
-                { label: "Überfällig", value: String(overdue.total) },
-                { label: "Heute dran", value: String(dueToday.total) },
-                { label: "Neue Leads", value: String(fresh.total) },
-              ]}
-            />
-          </div>
+              ? "Ein Lead wartet auf Ihren Anruf"
+              : `${total} Leads warten auf Ihren Anruf`
+        }`}
+      />
+
+      <div data-tour="today" className="space-y-6">
+        {total === 0 && (
+          <EmptyState title="Heute ist nichts offen" icon="check">
+            Neue Leads erscheinen hier von selbst. Tragen Sie bei einem Lead unter „Wann geht es weiter?“
+            einen Tag ein, steht er an diesem Tag wieder hier.
+          </EmptyState>
         )}
-      </section>
 
-      {total === 0 && (
-        <EmptyState title="Heute ist nichts offen">
-          Tragen Sie bei einem Lead unter „Wann geht es weiter?“ ein Datum ein. An dem Tag steht er dann hier.
-        </EmptyState>
-      )}
+        <Section title="Überfällig" total={overdue.total} shown={overdue.leads.length} urgent>
+          {rows(overdue.leads)}
+        </Section>
+        <Section title="Heute dran" total={dueToday.total} shown={dueToday.leads.length}>
+          {rows(dueToday.leads)}
+        </Section>
+        <Section title="Neue Leads" total={fresh.total} shown={fresh.leads.length}>
+          {rows(fresh.leads)}
+        </Section>
 
-      <Section title="Überfällig" total={overdue.total} shown={overdue.leads.length} urgent>
-        {rows(overdue.leads)}
-      </Section>
-      <Section title="Heute dran" total={dueToday.total} shown={dueToday.leads.length}>
-        {rows(dueToday.leads)}
-      </Section>
-      <Section title="Neue Leads" total={fresh.total} shown={fresh.leads.length}>
-        {rows(fresh.leads)}
-      </Section>
-
-      {upcoming.total > 0 && (
-        <details className="group">
-          <summary className="text-muted hover:text-ink inline-flex cursor-pointer list-none items-center gap-1.5 text-sm font-medium [&::-webkit-details-marker]:hidden">
-            <Icon name="chevron" className="size-4 transition group-open:rotate-90" />
-            Später dran ({upcoming.total})
-          </summary>
-          <ul className={`${surface} divide-line mt-3 divide-y overflow-hidden`}>
-            {rows(upcoming.leads, false)}
-          </ul>
-          <More total={upcoming.total} shown={upcoming.leads.length} />
-        </details>
-      )}
-    </div>
+        {upcoming.total > 0 && (
+          <details>
+            <summary className="text-muted hover:text-ink inline-flex items-center text-sm font-medium">
+              Später dran ({upcoming.total})
+            </summary>
+            <ul className={`${surface} divide-line mt-3 divide-y overflow-hidden`}>
+              {rows(upcoming.leads, false)}
+            </ul>
+            <More total={upcoming.total} shown={upcoming.leads.length} />
+          </details>
+        )}
+      </div>
+    </Page>
   );
 }
 
@@ -121,7 +102,7 @@ function Section({
   if (total === 0) return null;
   return (
     <section aria-label={title}>
-      <h2 className="mb-3 flex items-baseline gap-2 text-base font-semibold tracking-[-0.01em]">
+      <h2 className="mb-3 flex items-baseline gap-2 text-[15px] font-semibold tracking-[-0.01em]">
         <span className={urgent ? "text-bad" : ""}>{title}</span>
         <span className="text-muted text-sm font-normal tabular-nums">{total}</span>
       </h2>
@@ -143,9 +124,6 @@ function TodayRow({
   actions: boolean;
 }) {
   const title = lead.name || lead.phone || lead.email || "Ohne Namen";
-  const fields =
-    lead.fields && typeof lead.fields === "object" && !Array.isArray(lead.fields) ? lead.fields : {};
-  const problem = typeof fields.problem === "string" ? fields.problem : null;
   const contact = lead.phone
     ? { href: telHref(lead.phone), icon: "phone" as const, label: `${title} anrufen` }
     : lead.email
@@ -158,14 +136,16 @@ function TodayRow({
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
           <Link
             href={`/leads/${lead.id}`}
-            className="hover:text-accent-text min-w-0 truncate text-[15px] font-semibold"
+            className="min-w-0 truncate text-[15px] font-medium hover:underline"
           >
             {title}
           </Link>
           <StatusBadge status={lead.status} />
         </div>
         {/* What to do comes first; without a note, what the lead asked for. */}
-        <p className="mt-1 text-sm break-words">{lead.follow_up_note ?? problem ?? "Erster Anruf"}</p>
+        <p className="mt-1 text-sm break-words">
+          {lead.follow_up_note ?? leadProblem(lead.fields) ?? "Erster Anruf"}
+        </p>
         <p className="text-muted mt-0.5 text-[13px]">
           {lead.follow_up_on ? (
             <span className={lead.follow_up_on < today ? "text-bad" : ""}>
@@ -182,13 +162,13 @@ function TodayRow({
         <a
           href={contact.href}
           aria-label={contact.label}
-          className={`inline-flex size-11 shrink-0 items-center justify-center rounded-lg transition sm:order-last ${
+          className={`inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg px-3 text-[13px] font-medium transition active:scale-95 sm:order-last ${
             actions
               ? "bg-accent hover:bg-accent-strong text-white"
-              : "border-line text-muted hover:border-line-strong hover:text-ink border"
+              : "border-line-strong text-muted hover:text-ink bg-surface border"
           }`}
         >
-          <Icon name={contact.icon} />
+          <Icon name={contact.icon} className="size-4" /> {lead.phone ? "Anrufen" : "E-Mail"}
         </a>
       )}
       {actions && (

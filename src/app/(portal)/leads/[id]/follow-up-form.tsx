@@ -1,8 +1,8 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import { Icon } from "@/components/icons";
-import { controlClass, inputClass, primaryButton, secondaryButton } from "@/components/ui";
+import { controlClass, FormError, inputClass, primaryButton, secondaryButton } from "@/components/ui";
 import {
   describeDue,
   FOLLOW_UP_MAX_DAYS,
@@ -12,7 +12,8 @@ import {
   QUICK_DAYS,
 } from "@/lib/leads/follow-up";
 import { addDays } from "@/lib/tracking/range";
-import { setFollowUp, type ActionState } from "../actions";
+import { setFollowUp } from "../actions";
+import { useLeadAction } from "../use-lead-action";
 
 const CHOICES = [{ days: 0, label: "Heute" }, ...QUICK_DAYS];
 
@@ -28,16 +29,12 @@ export function FollowUpForm({
   note: string | null;
   today: string;
 }) {
-  const [state, action, pending] = useActionState<ActionState, FormData>(setFollowUp, {});
+  const [state, action, pending] = useLeadAction(setFollowUp, "Wiedervorlage gespeichert");
   const [editing, setEditing] = useState(day === null);
   const [picked, setPicked] = useState(day !== null && day >= today ? day : "");
   const [text, setText] = useState(note ?? "");
 
-  const error = state.error && (
-    <p className="text-bad text-sm" role="alert">
-      {state.error}
-    </p>
-  );
+  const error = state.error && <FormError>{state.error}</FormError>;
 
   if (day !== null && !editing) {
     const due = day <= today;
@@ -86,14 +83,14 @@ export function FollowUpForm({
               type="button"
               aria-pressed={active}
               onClick={() => setPicked(value)}
-              className={`rounded-lg border px-3.5 py-2.5 text-left text-sm font-medium transition ${
+              className={`rounded-xl border px-3.5 py-2.5 text-left text-sm font-medium transition active:scale-[0.98] ${
                 active
-                  ? "border-accent bg-accent-soft text-accent-text"
-                  : "border-line-strong hover:border-accent hover:text-accent-text"
+                  ? "border-action bg-action text-on-action"
+                  : "border-line-strong hover:border-muted/60 hover:bg-subtle"
               }`}
             >
               {c.label}
-              <span className={`block text-xs font-normal ${active ? "" : "text-muted"}`}>
+              <span className={`block text-xs font-normal ${active ? "opacity-70" : "text-muted"}`}>
                 {formatDay(value)}
               </span>
             </button>

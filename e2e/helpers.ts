@@ -42,6 +42,7 @@ async function magicLinkFor(request: APIRequestContext, email: string, after: nu
 
 /** Logs in by e-mail link and lands on the first portal page. */
 export async function loginWithLink(page: Page, email: string) {
+  await skipOpening(page);
   const started = Date.now();
   await page.goto("/login");
   await page.getByLabel("E-Mail-Adresse").fill(email);
@@ -53,12 +54,24 @@ export async function loginWithLink(page: Page, email: string) {
   await page.goto(url.pathname + url.search);
 }
 
-/** Logs in by e-mail link and skips the "set a password" prompt of the first login. */
+/** Starts as if this tab had shown the portal before, without the opening animation. */
+export async function skipOpening(page: Page) {
+  await page.addInitScript(() => sessionStorage.setItem("opened", "1"));
+}
+
+/** Closes the guided tour that starts by itself for accounts that have not seen it. */
+export async function skipTour(page: Page) {
+  await page.getByRole("dialog").getByRole("button", { name: "Überspringen" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+}
+
+/** Logs in by e-mail link and skips what a first login asks for: password and guided tour. */
 export async function login(page: Page, email: string) {
   await loginWithLink(page, email);
   if (/\/konto\?willkommen=1/.test(page.url())) {
     await page.getByRole("button", { name: "Später festlegen" }).click();
     await expect(page).not.toHaveURL(/\/konto/);
+    await skipTour(page);
   }
 }
 
@@ -73,7 +86,7 @@ export async function postLead(request: APIRequestContext, key: string | null, b
   });
 }
 
-/** Opens the account menu in the phone header (password, theme, sign-out). */
+/** Opens the sheet behind the last tab on phones (account, theme, tour, sign-out). */
 export async function openAccountMenu(page: Page) {
-  await page.getByLabel("Konto", { exact: true }).click();
+  await page.getByRole("button", { name: "Mehr", exact: true }).click();
 }

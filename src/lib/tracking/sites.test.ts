@@ -4,7 +4,9 @@ import {
   hostAllowed,
   normalizeDomain,
   parseDomainList,
+  parsePageAddress,
   SITE_ID_PATTERN,
+  siteUrl,
   snippetFor,
 } from "./sites";
 
@@ -25,6 +27,19 @@ describe("tracking sites", () => {
     for (const bad of ["localhost", "127.0.0.1", "nur text", "", "http://"]) {
       expect(normalizeDomain(bad)).toBeNull();
     }
+  });
+
+  it("splits a pasted address into domain and path", () => {
+    expect(parsePageAddress("https://www.Beispiel.de/keller/?gclid=1#top")).toEqual({
+      domain: "www.beispiel.de",
+      path: "/keller",
+    });
+    expect(parsePageAddress(" beispiel.de ")).toEqual({ domain: "beispiel.de", path: "/" });
+    expect(parsePageAddress("Keller Landingpage")).toBeNull();
+    expect(parsePageAddress("")).toBeNull();
+    expect(siteUrl({ domains: ["beispiel.de"], path: "/keller" })).toBe("https://beispiel.de/keller");
+    expect(siteUrl({ domains: ["beispiel.de"], path: "/" })).toBe("https://beispiel.de");
+    expect(siteUrl({ domains: [], path: "/" })).toBeNull();
   });
 
   it("parses a list and reports invalid entries", () => {

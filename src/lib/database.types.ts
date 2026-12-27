@@ -8,6 +8,8 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export type LeadStatus = "new" | "contacted" | "appointment" | "won" | "lost" | "invalid";
 export type LeadEventType = "status_change" | "note" | "email_sent" | "reminder_sent" | "follow_up";
 export type ProfileRole = "admin" | "client";
+export type SiteKind = "landing_page" | "website";
+export type ChatSide = "team" | "client";
 
 export type Database = {
   public: {
@@ -21,7 +23,10 @@ export type Database = {
           field_config: Json;
           active: boolean;
           show_reports: boolean;
+          /** Unused since 2026-12-26, see show_campaigns and show_website. */
           show_performance: boolean;
+          show_campaigns: boolean;
+          show_website: boolean;
           created_at: string;
         };
         Insert: {
@@ -33,6 +38,8 @@ export type Database = {
           active?: boolean;
           show_reports?: boolean;
           show_performance?: boolean;
+          show_campaigns?: boolean;
+          show_website?: boolean;
           created_at?: string;
         };
         Update: Partial<Database["public"]["Tables"]["clients"]["Insert"]>;
@@ -48,6 +55,7 @@ export type Database = {
           created_at: string;
           revoked_at: string | null;
           last_used_at: string | null;
+          site_id: string | null;
         };
         Insert: {
           id?: string;
@@ -58,6 +66,7 @@ export type Database = {
           created_at?: string;
           revoked_at?: string | null;
           last_used_at?: string | null;
+          site_id?: string | null;
         };
         Update: Partial<Database["public"]["Tables"]["api_keys"]["Insert"]>;
         Relationships: [
@@ -67,6 +76,13 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "clients";
             referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "api_keys_site_fkey";
+            columns: ["site_id", "client_id"];
+            isOneToOne: false;
+            referencedRelation: "tracking_sites";
+            referencedColumns: ["id", "client_id"];
           },
         ];
       };
@@ -122,6 +138,7 @@ export type Database = {
           /** Berlin calendar day, YYYY-MM-DD. */
           follow_up_on: string | null;
           follow_up_note: string | null;
+          site_id: string | null;
         };
         Insert: {
           id?: string;
@@ -147,6 +164,7 @@ export type Database = {
           is_test?: boolean;
           follow_up_on?: string | null;
           follow_up_note?: string | null;
+          site_id?: string | null;
         };
         Update: Partial<Database["public"]["Tables"]["leads"]["Insert"]>;
         Relationships: [
@@ -156,6 +174,13 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "clients";
             referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "leads_site_fkey";
+            columns: ["site_id", "client_id"];
+            isOneToOne: false;
+            referencedRelation: "tracking_sites";
+            referencedColumns: ["id", "client_id"];
           },
         ];
       };
@@ -205,6 +230,9 @@ export type Database = {
           site_id: string;
           label: string;
           domains: string[];
+          kind: SiteKind;
+          campaign_id: string | null;
+          path: string;
           created_at: string;
         };
         Insert: {
@@ -213,6 +241,9 @@ export type Database = {
           site_id: string;
           label?: string;
           domains?: string[];
+          kind?: SiteKind;
+          campaign_id?: string | null;
+          path?: string;
           created_at?: string;
         };
         Update: Partial<Database["public"]["Tables"]["tracking_sites"]["Insert"]>;
@@ -223,6 +254,13 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "clients";
             referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "tracking_sites_campaign_fkey";
+            columns: ["campaign_id", "client_id"];
+            isOneToOne: false;
+            referencedRelation: "campaigns";
+            referencedColumns: ["id", "client_id"];
           },
         ];
       };
@@ -277,11 +315,245 @@ export type Database = {
           },
         ];
       };
+      campaigns: {
+        Row: {
+          id: string;
+          client_id: string;
+          name: string;
+          created_at: string;
+          ended_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          client_id: string;
+          name: string;
+          created_at?: string;
+          ended_at?: string | null;
+        };
+        Update: Partial<Database["public"]["Tables"]["campaigns"]["Insert"]>;
+        Relationships: [
+          {
+            foreignKeyName: "campaigns_client_id_fkey";
+            columns: ["client_id"];
+            isOneToOne: false;
+            referencedRelation: "clients";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      messages: {
+        Row: {
+          id: string;
+          title: string;
+          body: string;
+          link_label: string | null;
+          link_url: string | null;
+          created_by: string | null;
+          created_at: string;
+          withdrawn_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          title: string;
+          body: string;
+          link_label?: string | null;
+          link_url?: string | null;
+          created_by?: string | null;
+          created_at?: string;
+          withdrawn_at?: string | null;
+        };
+        Update: Partial<Database["public"]["Tables"]["messages"]["Insert"]>;
+        Relationships: [
+          {
+            foreignKeyName: "messages_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      message_recipients: {
+        Row: {
+          message_id: string;
+          client_id: string;
+        };
+        Insert: {
+          message_id: string;
+          client_id: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["message_recipients"]["Insert"]>;
+        Relationships: [
+          {
+            foreignKeyName: "message_recipients_message_id_fkey";
+            columns: ["message_id"];
+            isOneToOne: false;
+            referencedRelation: "messages";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "message_recipients_client_id_fkey";
+            columns: ["client_id"];
+            isOneToOne: false;
+            referencedRelation: "clients";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      message_reads: {
+        Row: {
+          message_id: string;
+          user_id: string;
+          read_at: string;
+        };
+        Insert: {
+          message_id: string;
+          user_id: string;
+          read_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["message_reads"]["Insert"]>;
+        Relationships: [
+          {
+            foreignKeyName: "message_reads_message_id_fkey";
+            columns: ["message_id"];
+            isOneToOne: false;
+            referencedRelation: "messages";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "message_reads_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      chat_channels: {
+        Row: {
+          id: string;
+          client_id: string;
+          name: string;
+          is_default: boolean;
+          created_at: string;
+          archived_at: string | null;
+          version: number;
+        };
+        Insert: { client_id: string; name: string };
+        Update: { name?: string; archived_at?: string | null };
+        Relationships: [
+          {
+            foreignKeyName: "chat_channels_client_id_fkey";
+            columns: ["client_id"];
+            isOneToOne: false;
+            referencedRelation: "clients";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      /** Written only by the chat_* functions. */
+      chat_messages: {
+        Row: {
+          id: string;
+          channel_id: string;
+          client_id: string;
+          author_id: string | null;
+          author_name: string;
+          author_side: ChatSide;
+          body: string;
+          reply_to: string | null;
+          file_key: string | null;
+          file_name: string | null;
+          file_type: string | null;
+          file_size: number | null;
+          created_at: string;
+          edited_at: string | null;
+          deleted_at: string | null;
+        };
+        Insert: Record<string, never>;
+        Update: Record<string, never>;
+        Relationships: [
+          {
+            foreignKeyName: "chat_messages_channel_id_client_id_fkey";
+            columns: ["channel_id", "client_id"];
+            isOneToOne: false;
+            referencedRelation: "chat_channels";
+            referencedColumns: ["id", "client_id"];
+          },
+        ];
+      };
+      chat_reactions: {
+        Row: { message_id: string; user_id: string; emoji: string; created_at: string };
+        Insert: Record<string, never>;
+        Update: Record<string, never>;
+        Relationships: [
+          {
+            foreignKeyName: "chat_reactions_message_id_fkey";
+            columns: ["message_id"];
+            isOneToOne: false;
+            referencedRelation: "chat_messages";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      chat_reads: {
+        Row: {
+          channel_id: string;
+          user_id: string;
+          side: ChatSide;
+          last_read_at: string | null;
+          notified_at: string | null;
+        };
+        Insert: Record<string, never>;
+        Update: { notified_at?: string | null };
+        Relationships: [];
+      };
     };
     Views: { [_ in never]: never };
     Functions: {
+      chat_send: {
+        Args: {
+          p_id: string;
+          p_channel_id: string;
+          p_body: string;
+          p_reply_to?: string | null;
+          p_file_key?: string | null;
+          p_file_name?: string | null;
+          p_file_type?: string | null;
+          p_file_size?: number | null;
+        };
+        Returns: boolean;
+      };
+      chat_edit: { Args: { p_id: string; p_body: string }; Returns: undefined };
+      chat_delete: { Args: { p_id: string }; Returns: string | null };
+      chat_react: { Args: { p_message_id: string; p_emoji: string }; Returns: undefined };
+      chat_mark_read: { Args: { p_channel_id: string; p_until: string }; Returns: undefined };
+      chat_overview: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          channel_id: string;
+          client_id: string;
+          client_name: string;
+          name: string;
+          is_default: boolean;
+          archived: boolean;
+          version: number;
+          last_at: string | null;
+          last_body: string | null;
+          last_author: string | null;
+          last_side: ChatSide | null;
+          last_file: string | null;
+          unread: number;
+          own_read_at: string;
+          other_read_at: string | null;
+        }[];
+      };
+      chat_claim_notifications: {
+        Args: { p_message_id: string };
+        Returns: { user_id: string; email: string }[];
+      };
       page_funnel_steps: {
-        Args: { p_client_id: string; p_from: string; p_to: string; p_site_id?: string | null };
+        Args: { p_client_id: string; p_from: string; p_to: string; p_site_ids?: string[] | null };
         Returns: {
           step: string;
           kind: "page" | "form_submit" | "booking";
@@ -308,7 +580,7 @@ export type Database = {
       };
       tracking_daily_salt: { Args: Record<PropertyKey, never>; Returns: string };
       page_performance: {
-        Args: { p_client_id: string; p_from: string; p_to: string; p_site_id?: string | null };
+        Args: { p_client_id: string; p_from: string; p_to: string; p_site_ids?: string[] | null };
         Returns: {
           day: string;
           source: string | null;
@@ -320,6 +592,24 @@ export type Database = {
           booking_views: number;
           bookings: number;
         }[];
+      };
+      site_pages: {
+        Args: { p_site_ids: string[]; p_from: string; p_to: string };
+        Returns: { path: string; visitors: number; views: number }[];
+      };
+      site_lead_summary: {
+        Args: { p_client_id: string; p_from: string; p_to: string };
+        Returns: { site_id: string; leads: number; contacted: number; won: number; won_value: number }[];
+      };
+      send_message: {
+        Args: {
+          p_title: string;
+          p_body: string;
+          p_link_label?: string | null;
+          p_link_url?: string | null;
+          p_client_ids?: string[] | null;
+        };
+        Returns: string;
       };
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
       current_client_id: { Args: Record<PropertyKey, never>; Returns: string };

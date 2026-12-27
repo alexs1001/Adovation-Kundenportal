@@ -20,11 +20,29 @@ export function createTrackDeps(): TrackDeps {
       if (cached && cached.until > now) return cached.site;
       const { data, error } = await db
         .from("tracking_sites")
-        .select("id, domains, clients!inner(active)")
+        .select("id, client_id, kind, domains, clients!inner(active)")
         .eq("site_id", siteId)
         .maybeSingle();
       if (error) throw error;
-      const site = data && data.clients.active ? { id: data.id, domains: data.domains } : null;
+      let site: TrackSite | null = null;
+      if (data?.clients.active) {
+        site = { id: data.id, domains: data.domains, landingPages: [] };
+        if (data.kind === "website") {
+          const { data: pages, error: pagesError } = await db
+            .from("tracking_sites")
+            .select("id, site_id, path, domains")
+            .eq("client_id", data.client_id)
+            .eq("kind", "landing_page")
+            .neq("path", "/");
+          if (pagesError) throw pagesError;
+          site.landingPages = pages.map((p) => ({
+            id: p.id,
+            siteId: p.site_id,
+            path: p.path,
+            domains: p.domains,
+          }));
+        }
+      }
       if (siteCache.size > 1000) siteCache.clear();
       siteCache.set(siteId, { site, until: now + SITE_CACHE_MS });
       return site;

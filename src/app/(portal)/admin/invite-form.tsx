@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { inputClass, secondaryButton } from "@/components/ui";
+import { inputClass, secondaryButton, FormError } from "@/components/ui";
 import { inviteUserAction, type FormState } from "./actions";
 
 export function InviteForm({ clientId, role }: { clientId: string | null; role: "client" | "admin" }) {
@@ -33,8 +33,8 @@ export function InviteForm({ clientId, role }: { clientId: string | null; role: 
       <p className="text-muted text-xs">
         Die Person bekommt eine E-Mail mit einem Anmeldelink. Ein Passwort braucht sie nicht.
       </p>
-      {state.fieldErrors?.email && <p className="text-bad text-sm">{state.fieldErrors.email}</p>}
-      {state.error && <p className="text-bad text-sm">{state.error}</p>}
+      {state.fieldErrors?.email && <FormError>{state.fieldErrors.email}</FormError>}
+      {state.error && <FormError>{state.error}</FormError>}
       {state.ok && <p className="text-ok text-sm">Einladung verschickt.</p>}
     </form>
   );

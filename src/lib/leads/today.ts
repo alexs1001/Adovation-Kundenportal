@@ -45,16 +45,3 @@ export async function getTodayLeads(today: string = berlinToday()) {
 }
 
 export type TodayLead = Awaited<ReturnType<typeof getTodayLeads>>["fresh"]["leads"][number];
-
-/** Number of leads that need a call now, for the menu badge. */
-export async function countTodayLeads(today: string = berlinToday()): Promise<number> {
-  const supabase = await createClient();
-  const { count, error } = await supabase
-    .from("leads")
-    .select("id", { count: "exact", head: true })
-    .eq("is_test", false)
-    .in("status", OPEN_STATUSES)
-    .or(`follow_up_on.lte.${today},and(status.eq.new,follow_up_on.is.null)`);
-  if (error) throw error;
-  return count ?? 0;
-}
