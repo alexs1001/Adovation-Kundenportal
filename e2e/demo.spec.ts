@@ -102,15 +102,26 @@ test("the page scrolls again after the tour was skipped", async ({ page }) => {
 });
 
 test("the tour leads through every section and ends with a message", async ({ page }) => {
+  test.setTimeout(90_000); // stops at the menu before every new section
   await openDemo(page);
   const tour = page.getByRole("dialog");
   await expect(tour).toContainText("gespeichert wird nichts");
 
   const total = Number(/von (\d+)/.exec((await tour.textContent()) ?? "")![1]);
+  const ways: string[] = [];
   for (let step = 1; step < total; step++) {
     await expect(tour).toContainText(`Schritt ${step} von ${total}`);
+    const before = page.url();
     await tour.getByRole("button", { name: "Weiter" }).click();
+    await expect(tour).toContainText(`Schritt ${step + 1} von ${total}`);
+    // A new page is never just there: first the tour shows where it is opened.
+    const way = await tour.getByRole("heading", { name: /^Weiter zu|^Einen Lead öffnen/ }).allTextContents();
+    await expect(tour.getByRole("button", { name: /Weiter|Fertig/ })).toBeVisible({ timeout: 10_000 });
+    expect(way.length, `way to step ${step + 1}`).toBe(page.url() === before ? 0 : 1);
+    ways.push(...way);
   }
+  expect(ways).toContain("Weiter zu „Leads“");
+  expect(ways).toContain("Einen Lead öffnen");
   await expect(tour).toContainText("Jetzt sind Sie dran");
   await tour.getByRole("button", { name: "Fertig" }).click();
 
@@ -126,6 +137,31 @@ test("the tour leads through every section and ends with a message", async ({ pa
   await expect(page.getByRole("heading", { name: "Handlungsbedarf" })).toBeVisible();
   await expect(tour).toHaveCount(0);
   await openDemo(page);
+});
+
+test("the tour also leads back, and shows the way without motion", async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/demo");
+  const tour = page.getByRole("dialog");
+  const next = tour.getByRole("button", { name: "Weiter" });
+  for (const title of ["Ihr Menü", "Wer wartet auf Sie?", "Ihre Zahlen", "Alles schnell finden"]) {
+    await next.click();
+    await expect(tour.getByRole("heading", { name: title })).toBeVisible();
+  }
+  await next.click();
+  await expect(tour.getByRole("heading", { name: "Weiter zu „Heute zu tun“" })).toBeVisible();
+  // Tapping the menu entry oneself is quicker than waiting for it.
+  await tour.locator("[data-tour-spotlight]").click();
+  await expect(tour.getByRole("heading", { name: "Heute zu tun", exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/heute$/);
+
+  await tour.getByRole("button", { name: "Zurück" }).click();
+  await expect(tour.getByRole("heading", { name: "Alles schnell finden" })).toBeVisible();
+  await tour.getByRole("button", { name: "Zurück" }).click();
+  await expect(tour.getByRole("heading", { name: "Zurück zu „Dashboard“" })).toBeVisible();
+  await expect(tour.getByRole("heading", { name: "Ihre Zahlen" })).toBeVisible();
+  await expect(page).toHaveURL(/\/dashboard$/);
 });
 
 test("shows filled pages everywhere, but saves nothing", async ({ page }) => {

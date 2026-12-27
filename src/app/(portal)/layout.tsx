@@ -73,6 +73,7 @@ export default async function PortalLayout({ children }: LayoutProps<"/">) {
           demo: session.demo,
           nav: groups.flatMap((g) => g.items.map((i) => i.href)),
         })}
+        nav={groups.flatMap((g) => g.items)}
         home={homeHref(admin)}
         autoStart={!session.tourSeen}
       >

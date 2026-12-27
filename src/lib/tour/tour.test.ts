@@ -71,6 +71,13 @@ describe("placeBubble", () => {
     expect(p.hole.top + p.hole.height).toBeLessThan(p.bubble.top);
   });
 
+  it("leaves something to see on a low screen that cannot scroll", () => {
+    const low = { width: 320, height: 568 };
+    const p = placeBubble({ top: 275, left: 16, width: 288, height: 200 }, { width: 296, height: 271 }, low);
+    expect(p.hole.height).toBeGreaterThan(100);
+    expect(p.bubble.top + 271).toBeLessThan(p.hole.top);
+  });
+
   it("keeps bubble and arrow on screen for a target in the corner", () => {
     const p = placeBubble({ top: 12, left: 290, width: 40, height: 40 }, bubble, phone);
     expect(p.bubble.left + bubble.width).toBeLessThanOrEqual(phone.width);

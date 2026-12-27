@@ -17,6 +17,8 @@ export interface Placement {
 const PADDING = 6;
 const GAP = 16;
 const MARGIN = 12;
+/** A highlight cut lower than this no longer shows what is meant. */
+const MIN_CUT = 48;
 /** The arrow keeps this distance from the bubble's rounded corners. */
 const ARROW_INSET = 26;
 
@@ -59,8 +61,18 @@ export function placeBubble(
     };
   }
   const y = Math.max(MARGIN, Math.min(bottom + GAP, lowest));
+  const cut = clamp(y - GAP - top, 0, hole.height);
+  // Low screen, and the page is too short to scroll: cover the beginning if more is left that way.
+  const covered = Math.max(top, MARGIN + bubble.height + GAP);
+  if (cut < Math.min(MIN_CUT, hole.height) && bottom - covered > cut) {
+    return {
+      hole: { ...hole, top: covered, height: bottom - covered },
+      bubble: { top: MARGIN, left: x },
+      arrow: { side: "bottom", offset },
+    };
+  }
   return {
-    hole: { ...hole, height: clamp(y - GAP - top, 0, hole.height) },
+    hole: { ...hole, height: cut },
     bubble: { top: y, left: x },
     arrow: { side: "top", offset },
   };

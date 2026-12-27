@@ -4,7 +4,7 @@ import { loginWithLink, openAccountMenu, SEED, skipTour } from "./helpers";
 const PASSWORD = "Keller blau Sonne 7";
 
 test("first link login offers a password, which then works for the next login", async ({ page }) => {
-  test.setTimeout(60_000); // walks through every step of the guided tour
+  test.setTimeout(120_000); // walks through every step of the guided tour
   await loginWithLink(page, SEED.clientA2);
 
   // First login by link: the portal asks for a password.
@@ -29,6 +29,8 @@ test("first link login offers a password, which then works for the next login", 
   for (let step = 2; step <= count; step++) {
     await tour.getByRole("button", { name: "Weiter" }).click();
     await expect(tour.getByText(`Schritt ${step} von ${count}`)).toBeVisible();
+    // On the way to another section the buttons are gone until its page is there.
+    await expect(tour.getByRole("button", { name: /Weiter|Fertig/ })).toBeVisible({ timeout: 10_000 });
     // Every step points at something; it would be missing if a page lost its marker.
     await expect(tour.locator("[data-tour-spotlight]")).toBeInViewport();
   }

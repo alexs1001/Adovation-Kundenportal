@@ -15,13 +15,15 @@ export default async function CampaignsPage() {
   return (
     <Page>
       <PageHeader title="Kampagnen" subtitle="Was Ihre Werbung bringt, je Kampagne." />
-      {campaigns.length === 0 ? (
-        <EmptyState title="Noch keine Kampagne" icon="campaign">
-          Adovation richtet Ihre erste Kampagne ein. Danach sehen Sie hier Besucher, Anfragen und Aufträge.
-        </EmptyState>
-      ) : (
-        <CampaignList campaigns={campaigns} results={results} basePath="/campaigns" />
-      )}
+      <div data-tour="campaigns">
+        {campaigns.length === 0 ? (
+          <EmptyState title="Noch keine Kampagne" icon="campaign">
+            Adovation richtet Ihre erste Kampagne ein. Danach sehen Sie hier Besucher, Anfragen und Aufträge.
+          </EmptyState>
+        ) : (
+          <CampaignList campaigns={campaigns} results={results} basePath="/campaigns" />
+        )}
+      </div>
     </Page>
   );
 }

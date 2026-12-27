@@ -617,3 +617,39 @@ details[open]::details-content {
 ::view-transition-new(opening) {
   animation: none;
 }
+
+/* The guided tour lies above everything while a page changes, or header and tab bar would flash
+   through its dimming. It is not faded either: it keeps moving. */
+::view-transition-group(tour) {
+  animation: none;
+  z-index: 100;
+}
+::view-transition-old(tour) {
+  display: none;
+}
+::view-transition-new(tour) {
+  animation: none;
+}
+.tour-text {
+  animation: rise var(--t-entrance) var(--ease-out) both;
+}
+/* One tap on the menu, shown by the ring and by the pointer. */
+.tour-tap {
+  animation: tour-tap 0.5s var(--ease-out);
+}
+@keyframes tour-tap {
+  from {
+    box-shadow: 0 0 0 0 var(--accent);
+  }
+  to {
+    box-shadow: 0 0 0 16px transparent;
+  }
+}
+.tour-press {
+  animation: tour-press 0.32s var(--ease-out);
+}
+@keyframes tour-press {
+  40% {
+    transform: scale(0.78);
+  }
+}
