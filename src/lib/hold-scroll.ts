@@ -7,19 +7,21 @@ function innerScroller(root: Element, from: EventTarget | null): Element | null 
 }
 
 /**
- * Keeps the page still while `layer` lies over it. Only gestures on the layer itself are
- * stopped: the page is never locked (no `overflow: hidden` on <html> or <body>), so it can
- * be scrolled again the moment the layer is gone, whatever way it went.
+ * Keeps the page still while `layer` lies over it, also beside it: gestures on the backdrop
+ * would scroll the page otherwise. The page is never locked (no `overflow: hidden` on <html>
+ * or <body>), and a layer that is no longer on screen stops nothing, so the page can be
+ * scrolled again the moment the layer is gone, whatever way it went.
  */
 export function holdScroll(layer: HTMLElement): () => void {
   const stop = (e: WheelEvent | TouchEvent) => {
+    if (layer.getClientRects().length === 0) return;
     if ("touches" in e && e.touches.length > 1) return; // zooming
     if (e.cancelable && !innerScroller(layer, e.target)) e.preventDefault();
   };
-  layer.addEventListener("wheel", stop, { passive: false });
-  layer.addEventListener("touchmove", stop, { passive: false });
+  window.addEventListener("wheel", stop, { passive: false });
+  window.addEventListener("touchmove", stop, { passive: false });
   return () => {
-    layer.removeEventListener("wheel", stop);
-    layer.removeEventListener("touchmove", stop);
+    window.removeEventListener("wheel", stop);
+    window.removeEventListener("touchmove", stop);
   };
 }
