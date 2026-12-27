@@ -267,7 +267,7 @@ function Tour({
       <div
         ref={bubble}
         tabIndex={-1}
-        className="animate-rise bg-surface border-line shadow-pop absolute top-0 left-0 w-[min(23rem,calc(100vw-1.5rem))] rounded-2xl border outline-none"
+        className="animate-rise bg-surface border-line shadow-pop absolute top-0 left-0 w-[min(23rem,calc(100vw-1.5rem))] rounded-2xl border outline-none!"
       >
         {/* Tip of the bubble; which two edges have a line depends on the side it is on. */}
         <span
