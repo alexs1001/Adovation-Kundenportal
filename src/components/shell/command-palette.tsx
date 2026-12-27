@@ -172,6 +172,19 @@ export function CommandPalette({ groups, admin }: { groups: NavGroup[]; admin: b
               icon: glyph("plus"),
               run: go("/admin/clients/new"),
             },
+            {
+              id: "demo",
+              section: "Aktionen",
+              title: "Demo öffnen",
+              keywords: "testen vorschau kundenansicht beispiel",
+              icon: glyph("play"),
+              // A full page load, see AccountRows.
+              run: () => {
+                const link = document.createElement("a");
+                link.href = "/demo";
+                link.click();
+              },
+            },
           ]
         : []),
       {
