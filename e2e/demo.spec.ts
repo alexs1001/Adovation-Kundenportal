@@ -139,6 +139,33 @@ test("the tour leads through every section and ends with a message", async ({ pa
   await openDemo(page);
 });
 
+test("the tour comes to rest where the scroll position is reported late, as on iPhones", async ({ page }) => {
+  await page.addInitScript(() => {
+    const read = Object.getOwnPropertyDescriptor(window, "scrollY")!.get!;
+    const past: number[] = [];
+    (function note() {
+      past.push(Math.floor(read.call(window) as number));
+      if (past.length > 4) past.shift();
+      requestAnimationFrame(note);
+    })();
+    Object.defineProperty(window, "scrollY", { get: () => past[0] ?? 0 });
+  });
+  await openDemo(page);
+  const tour = page.getByRole("dialog");
+  for (const title of ["Ihr Menü", "Wer wartet auf Sie?", "Ihre Zahlen"]) {
+    await tour.getByRole("button", { name: "Weiter" }).click();
+    await expect(tour.getByRole("heading", { name: title })).toBeVisible();
+  }
+  await page.waitForTimeout(1500);
+  const top = () => page.evaluate(() => document.documentElement.getBoundingClientRect().top);
+  const rest = await top();
+  expect(rest).toBeLessThan(0); // it did scroll
+  for (let i = 0; i < 10; i++) {
+    await page.waitForTimeout(50);
+    expect(await top()).toBe(rest);
+  }
+});
+
 test("the tour also leads back, and shows the way without motion", async ({ page }) => {
   test.setTimeout(60_000);
   await page.emulateMedia({ reducedMotion: "reduce" });
