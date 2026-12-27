@@ -132,6 +132,18 @@ insert into public.leads (
    '{}', 'invalid', null, null, 'https://dachbau-beispiel.example/', null, null, null, null, null, null, false);
 
 -- ---------------------------------------------------------------------------
+-- Follow-ups: one overdue, one due today, one later (days in Berlin time)
+-- ---------------------------------------------------------------------------
+update public.leads l
+set follow_up_on = (now() at time zone 'Europe/Berlin')::date + f.days, follow_up_note = f.note
+from (values
+  ('20000000-0000-4000-a000-0000000000a3'::uuid, -2, 'Nach dem Termin: Angebot schicken'),
+  ('20000000-0000-4000-a000-0000000000a2'::uuid, 0, 'Rückruf vormittags'),
+  ('20000000-0000-4000-a000-0000000000b2'::uuid, 4, 'Entscheidung abfragen')
+) as f(id, days, note)
+where l.id = f.id;
+
+-- ---------------------------------------------------------------------------
 -- Lead history
 -- ---------------------------------------------------------------------------
 insert into public.lead_events (lead_id, type, from_status, to_status, note, actor, created_at) values

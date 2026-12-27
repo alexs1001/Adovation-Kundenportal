@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Database } from "@/lib/database.types";
 import { parseFieldConfig } from "@/lib/field-config";
 import { searchFilter } from "@/lib/leads/filters";
+import { isOpenStatus } from "@/lib/leads/follow-up";
+import { berlinToday } from "@/lib/tracking/range";
 import { buildDemoData, DEMO_CLIENT_ID, DEMO_USER_ID } from "./data";
 import { demoId, demoRoute, parseDemoState, serializeDemoState } from "./mode";
 import { demoFetch } from "./rest";
@@ -46,6 +48,17 @@ describe("demo data", () => {
       expect(status).toBe(lead.status);
       expect(lead.closed_at !== null).toBe(["won", "lost"].includes(lead.status));
     }
+  });
+
+  it("plans follow-ups for open leads only, overdue, due and later", () => {
+    const planned = leads.filter((l) => l.follow_up_on);
+    expect(planned.every((l) => isOpenStatus(l.status) && l.follow_up_note)).toBe(true);
+    const today = berlinToday(NOW);
+    expect(planned.some((l) => l.follow_up_on! < today)).toBe(true);
+    expect(planned.some((l) => l.follow_up_on === today)).toBe(true);
+    expect(planned.some((l) => l.follow_up_on! > today)).toBe(true);
+    for (const l of planned)
+      expect(events.filter((e) => e.lead_id === l.id && e.type === "follow_up")).toHaveLength(1);
   });
 
   it("only holds contact data nobody owns", () => {

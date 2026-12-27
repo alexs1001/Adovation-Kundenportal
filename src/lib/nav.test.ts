@@ -8,6 +8,7 @@ describe("navGroups", () => {
   it("starts with the dashboard and leaves out sections that are switched off", () => {
     expect(hrefs({ admin: false, reports: false, campaigns: false, website: false })).toEqual([
       "/dashboard",
+      "/heute",
       "/leads",
       "/leads/board",
       "/chat",
@@ -15,6 +16,7 @@ describe("navGroups", () => {
     ]);
     expect(hrefs({ admin: false, reports: true, campaigns: true, website: true })).toEqual([
       "/dashboard",
+      "/heute",
       "/leads",
       "/leads/board",
       "/campaigns",

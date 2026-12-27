@@ -9,11 +9,15 @@ import type { AttentionLead } from "@/lib/dashboard/attention";
 import { telHref } from "@/lib/format";
 import { STATUS_LABELS } from "@/lib/leads/constants";
 import type { LeadStatus } from "@/lib/database.types";
-import type { ActionState } from "../leads/actions";
+import { setFollowUp, type ActionState } from "../leads/actions";
 import { moveCard } from "../leads/board/actions";
 
 const reasonText = (l: AttentionLead) => {
   switch (l.reason) {
+    case "follow_up":
+      return "Wiedervorlage heute";
+    case "follow_up_late":
+      return `Wiedervorlage ${l.since}`;
     case "new":
       return `Neu, ${l.since}`;
     case "overdue":
@@ -49,10 +53,29 @@ export function AttentionList({ items }: { items: AttentionLead[] }) {
         });
     });
 
+  /** The planned call is done; the status stays as it is. */
+  const settle = (lead: AttentionLead) =>
+    start(async () => {
+      remove(lead.id);
+      const form = new FormData();
+      form.set("leadId", lead.id);
+      const result = await setFollowUp({}, form).catch((): ActionState => ({
+        error: "Keine Verbindung. Die Wiedervorlage ist noch offen.",
+      }));
+      toast({
+        text: result.error ?? result.notice ?? `${lead.title}: Wiedervorlage erledigt`,
+        error: Boolean(result.error),
+      });
+      if (result.error) router.refresh();
+    });
+
   return (
     <ul className="divide-line -mx-2 divide-y">
       {shown.map((lead) => {
-        const urgent = lead.reason === "new" || lead.reason === "overdue";
+        const late = lead.reason === "overdue" || lead.reason === "follow_up_late";
+        const urgent = late || lead.reason === "new" || lead.reason === "follow_up";
+        // For a new lead the call also changes the status, which settles its follow-up.
+        const isNew = lead.status === "new";
         return (
           <li
             key={lead.id}
@@ -65,10 +88,8 @@ export function AttentionList({ items }: { items: AttentionLead[] }) {
               >
                 {lead.title}
               </Link>
-              <p className="text-muted truncate text-[13px] leading-5">
-                <span className={lead.reason === "overdue" ? "text-bad font-medium" : ""}>
-                  {reasonText(lead)}
-                </span>
+              <p className="text-muted text-[13px] leading-5 @4xl:truncate">
+                <span className={late ? "text-bad font-medium" : ""}>{reasonText(lead)}</span>
                 {(lead.clientName ?? lead.problem) && (
                   <>
                     <span className="@max-4xl:hidden"> · </span>
@@ -79,16 +100,16 @@ export function AttentionList({ items }: { items: AttentionLead[] }) {
                 )}
               </p>
             </div>
-            {lead.reason === "new" || lead.reason === "overdue" ? (
+            {urgent ? (
               <button
                 type="button"
-                onClick={() => move(lead, lead.status, "contacted", false)}
-                aria-label={`${lead.title} als kontaktiert markieren`}
-                title="Als kontaktiert markieren"
+                onClick={() => (isNew ? move(lead, "new", "contacted", false) : settle(lead))}
+                aria-label={`${lead.title} als ${isNew ? "kontaktiert" : "erledigt"} markieren`}
+                title={`Als ${isNew ? "kontaktiert" : "erledigt"} markieren`}
                 className="text-muted hover:text-ok hover:bg-ok-soft relative z-10 flex h-10 min-w-10 shrink-0 items-center justify-center gap-1.5 rounded-lg text-[13px] font-medium transition active:scale-95 @4xl:px-3"
               >
                 <Icon name="check" className="size-[18px]" />
-                <span className="hidden @4xl:inline">Kontaktiert</span>
+                <span className="hidden @4xl:inline">{isNew ? "Kontaktiert" : "Erledigt"}</span>
               </button>
             ) : null}
             {lead.reason === "no_value" ? (

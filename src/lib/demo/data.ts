@@ -207,14 +207,45 @@ function phoneNumber(n: number): string {
 const ascii = (s: string) =>
   s.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss");
 
+/** Planned next step, `days` from today. */
+interface FollowUp {
+  days: number;
+  note: string;
+}
+
 /** The newest leads are chosen by hand: they are what a visitor sees first. */
-const RECENT: { ago: number; site: string; status: LeadStatus; note?: string; value?: number }[] = [
+const RECENT: {
+  ago: number;
+  site: string;
+  status: LeadStatus;
+  note?: string;
+  value?: number;
+  followUp?: FollowUp;
+}[] = [
   { ago: 24 * MINUTE, site: KELLER.site, status: "new" },
   { ago: 3 * HOUR, site: WEBSITE.site, status: "new" },
   { ago: 27 * HOUR, site: SCHIMMEL.site, status: "new" },
-  { ago: 31 * HOUR, site: KELLER.site, status: "contacted", note: "Rückruf morgen ab 17 Uhr vereinbart." },
-  { ago: 47 * HOUR, site: KELLER.site, status: "appointment", note: APPOINTMENT_NOTES[0] },
-  { ago: 54 * HOUR, site: SCHIMMEL.site, status: "contacted", note: CONTACT_NOTES[0] },
+  {
+    ago: 31 * HOUR,
+    site: KELLER.site,
+    status: "contacted",
+    note: "Rückruf morgen ab 17 Uhr vereinbart.",
+    followUp: { days: 0, note: "Rückruf ab 17 Uhr" },
+  },
+  {
+    ago: 47 * HOUR,
+    site: KELLER.site,
+    status: "appointment",
+    note: APPOINTMENT_NOTES[0],
+    followUp: { days: 2, note: "Besichtigung vor Ort" },
+  },
+  {
+    ago: 54 * HOUR,
+    site: SCHIMMEL.site,
+    status: "contacted",
+    note: CONTACT_NOTES[0],
+    followUp: { days: -1, note: "Fotos ansehen und Angebot schicken" },
+  },
   { ago: 71 * HOUR, site: KELLER.site, status: "appointment", note: APPOINTMENT_NOTES[1] },
   {
     ago: 78 * HOUR,
@@ -272,6 +303,7 @@ function buildLeads(now: number, today: string) {
     rnd: Random;
     note?: string;
     value?: number | null;
+    followUp?: FollowUp;
   }) => {
     const { createdAt, site, status, rnd } = input;
     const n = leads.length;
@@ -347,6 +379,13 @@ function buildLeads(now: number, today: string) {
       }
     }
 
+    const followUpOn = input.followUp ? addDays(today, input.followUp.days) : null;
+    if (followUpOn)
+      log((status === "appointment" ? meetingAt : contactedAt) + 2 * MINUTE, "follow_up", {
+        note: `Wiedervorlage am ${followUpOn.split("-").reverse().join(".")}: ${input.followUp!.note}`,
+        actor: DEMO_USER_ID,
+      });
+
     const value =
       status !== "won"
         ? null
@@ -397,6 +436,8 @@ function buildLeads(now: number, today: string) {
       gclid: null,
       external_id: null,
       is_test: false,
+      follow_up_on: followUpOn,
+      follow_up_note: input.followUp?.note ?? null,
       site_id: site,
     });
   };

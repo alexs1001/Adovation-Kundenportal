@@ -72,6 +72,14 @@ export function navGroups(access: NavAccess): NavGroup[] {
     {
       label: "Anfragen",
       items: [
+        {
+          href: "/heute",
+          label: "Heute zu tun",
+          icon: "today",
+          // The dashboard leads there; the tab bar is full.
+          secondary: true,
+          keywords: "wiedervorlage anrufen erinnerung fällig aufgaben",
+        },
         { href: "/leads", label: "Leads", icon: "leads", counter: "leads", keywords: "liste kontakte" },
         {
           href: "/leads/board",

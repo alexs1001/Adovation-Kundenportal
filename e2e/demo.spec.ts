@@ -126,6 +126,7 @@ test("shows filled pages everywhere, but saves nothing", async ({ page }) => {
   await lookAround(page);
 
   for (const [path, text] of [
+    ["/heute", "Rückruf ab 17 Uhr"],
     ["/campaigns", "Kellerabdichtung Rhein-Main"],
     ["/website", "Beliebte Seiten"],
     ["/reports", "Auftragswert aus"],
@@ -146,6 +147,10 @@ test("shows filled pages everywhere, but saves nothing", async ({ page }) => {
   await page.getByRole("main").getByRole("textbox").fill("Nur ein Versuch");
   await page.getByRole("button", { name: "Senden" }).click();
   await expect(page.getByText("hier wird nichts gespeichert").first()).toBeVisible();
+
+  await page.goto("/heute");
+  await page.getByRole("button", { name: "Morgen wieder" }).first().click();
+  await expect(page.getByRole("status")).toContainText("hier wird nichts gespeichert");
 
   await page.goto("/leads?status=new");
   await page.getByRole("main").locator('a[href^="/leads/de300000"]').first().click();

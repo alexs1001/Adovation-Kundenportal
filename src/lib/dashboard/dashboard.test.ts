@@ -3,6 +3,7 @@ import { attentionReason } from "./attention";
 import { dashboardMetrics, firstResponses, type DashboardRows } from "./metrics";
 import { parseDashboardRange } from "./range";
 import { waitingText, weekSummary } from "./summary";
+import { addDays, berlinToday } from "@/lib/tracking/range";
 import { comparisonText, mainMetrics } from "./view";
 
 const NOW = new Date("2026-12-26T10:30:00Z"); // 11:30 in Berlin
@@ -144,7 +145,7 @@ it("firstResponses keeps the earliest change per lead", () => {
 
 describe("attentionReason", () => {
   const ago = (hours: number) => new Date(NOW.getTime() - hours * 3_600_000).toISOString();
-  const lead = { createdAt: ago(300), lastEventAt: null, dealValue: null };
+  const lead = { createdAt: ago(300), lastEventAt: null, dealValue: null, followUpOn: null };
   it("flags new leads, more urgently after a day", () => {
     expect(attentionReason({ ...lead, status: "new", createdAt: ago(1) }, NOW)).toBe("new");
     expect(attentionReason({ ...lead, status: "new", createdAt: ago(25) }, NOW)).toBe("overdue");
@@ -153,6 +154,16 @@ describe("attentionReason", () => {
     expect(attentionReason({ ...lead, status: "contacted", lastEventAt: ago(24 * 8) }, NOW)).toBe("stale");
     expect(attentionReason({ ...lead, status: "contacted", lastEventAt: ago(24 * 2) }, NOW)).toBeNull();
     expect(attentionReason({ ...lead, status: "appointment", lastEventAt: ago(24 * 8) }, NOW)).toBeNull();
+  });
+  it("waits for the planned day of a follow-up, whatever else is true", () => {
+    const today = berlinToday(NOW);
+    for (const status of ["new", "contacted", "appointment"] as const) {
+      expect(attentionReason({ ...lead, status, followUpOn: addDays(today, 1) }, NOW)).toBeNull();
+      expect(attentionReason({ ...lead, status, followUpOn: today }, NOW)).toBe("follow_up");
+      expect(attentionReason({ ...lead, status, followUpOn: addDays(today, -3) }, NOW)).toBe(
+        "follow_up_late",
+      );
+    }
   });
   it("asks for the value of an order, but accepts zero", () => {
     expect(attentionReason({ ...lead, status: "won" }, NOW)).toBe("no_value");
@@ -174,12 +185,16 @@ describe("weekSummary", () => {
 
 describe("waitingText", () => {
   it.each([
-    [2, 1, "2 neue Leads warten auf Ihren Anruf."],
-    [1, 0, "Ein neuer Lead wartet auf Ihren Anruf."],
-    [0, 1, "Keine neuen Leads. Bei einem Lead lohnt es sich nachzuhaken."],
-    [0, 0, "Gerade wartet niemand auf Ihren Anruf."],
-  ])("%i new, %i without news", (newCount, staleCount, text) =>
-    expect(waitingText({ newCount, staleCount })).toBe(text),
+    [0, 2, 1, "2 neue Leads warten auf Ihren Anruf."],
+    [0, 1, 0, "Ein neuer Lead wartet auf Ihren Anruf."],
+    [1, 2, 0, "2 neue Leads warten auf Ihren Anruf, einer ist heute wieder dran."],
+    [3, 1, 0, "Ein neuer Lead wartet auf Ihren Anruf, 3 sind heute wieder dran."],
+    [1, 0, 4, "Ein Lead ist heute wieder dran."],
+    [2, 0, 0, "2 Leads sind heute wieder dran."],
+    [0, 0, 1, "Keine neuen Leads. Bei einem Lead lohnt es sich nachzuhaken."],
+    [0, 0, 0, "Gerade wartet niemand auf Ihren Anruf."],
+  ])("%i due, %i new, %i without news", (dueCount, newCount, staleCount, text) =>
+    expect(waitingText({ dueCount, newCount, staleCount })).toBe(text),
   );
 });
 

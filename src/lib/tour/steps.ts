@@ -84,9 +84,9 @@ export function tourSteps({
     has("/heute") && {
       id: "today",
       path: "/heute",
-      target: navLink("/heute"),
+      target: mark("today"),
       title: "Heute zu tun",
-      text: "Hier steht, wen Sie heute anrufen sollten: neue Leads und Leads, die Sie sich für heute vorgemerkt haben.",
+      text: "Hier steht, wen Sie heute anrufen sollten: neue Leads und Leads, die Sie sich für heute vorgemerkt haben. Den Tag tragen Sie beim Lead unter „Wann geht es weiter?“ ein.",
     },
     {
       id: "leads",
