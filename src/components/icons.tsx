@@ -40,6 +40,7 @@ const PATHS = {
     </>
   ),
   download: <path d="M10 3v9m0 0 3.5-3.500M10 12 6.5 8.500M3.5 16.500h13" />,
+  play: <path d="M6.500 4.250v11.500l9-5.750-9-5.750Z" />,
   plus: <path d="M10 4v12M4 10h12" />,
   chevron: <path d="m7.5 4.5 5.5 5.5-5.5 5.5" />,
   back: <path d="M12.5 4.5 7 10l5.5 5.5" />,

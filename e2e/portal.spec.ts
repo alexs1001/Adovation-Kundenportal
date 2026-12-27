@@ -1,5 +1,5 @@
 import { expect, test, type BrowserContext } from "@playwright/test";
-import { login, postLead, SEED } from "./helpers";
+import { login, openAccountMenu, postLead, SEED, skipTour } from "./helpers";
 
 const unique = Date.now().toString(36);
 const leadName = `E2E Kunde ${unique}`;
@@ -319,6 +319,17 @@ test("admin connects a landing page, receives its leads, sends a message and del
   await expect(page.getByRole("status")).toContainText("Der Kunde wurde");
   await expect(page.getByRole("link", { name })).toHaveCount(0);
   // Seed clients are untouched.
+  await expect(page.getByRole("link", { name: "Abdichtung Muster GmbH", exact: true })).toBeVisible();
+
+  // Into the demo and back, without a new login.
+  await openAccountMenu(page);
+  await page.getByRole("link", { name: "Demo öffnen" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await skipTour(page, "Verstanden");
+  await openAccountMenu(page);
+  await expect(page.getByRole("link", { name: "Demo öffnen" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Demo beenden" }).click();
+  await expect(page).toHaveURL(/\/admin$/);
   await expect(page.getByRole("link", { name: "Abdichtung Muster GmbH", exact: true })).toBeVisible();
 });
 

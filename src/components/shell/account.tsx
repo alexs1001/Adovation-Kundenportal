@@ -18,6 +18,8 @@ export interface Identity {
   name: string;
   email: string | null;
   organisation: string;
+  /** Admins get a shortcut into the demo. */
+  admin?: boolean;
   /** In the demo there is nobody to sign out. */
   demo?: boolean;
 }
@@ -38,7 +40,8 @@ function Person({ identity }: { identity: Identity }) {
 }
 
 /** Password, theme, tour and sign-out; the same rows in the sidebar menu and in the sheet. */
-function AccountRows({ close, demo }: { close: () => void; demo?: boolean }) {
+function AccountRows({ close, identity }: { close: () => void; identity: Identity }) {
+  const { admin, demo } = identity;
   const startTour = useStartTour();
   return (
     <>
@@ -55,6 +58,13 @@ function AccountRows({ close, demo }: { close: () => void; demo?: boolean }) {
       >
         <Icon name="help" className="size-[18px]" /> Rundgang starten
       </button>
+      {admin && (
+        // Not a <Link>: prefetching it would already switch this browser to the demo.
+        // The login stays; "Demo beenden" leads back to the administration.
+        <a href="/demo" onClick={close} className={row}>
+          <Icon name="play" className="size-[18px]" /> Demo öffnen
+        </a>
+      )}
       <ThemeSwitch className={row} />
       <div className="bg-line mx-2.5 my-1 h-px" />
       <form action="/auth/signout" method="post">
@@ -93,7 +103,7 @@ export function SidebarAccount({ identity }: { identity: Identity }) {
         <div className="p-1.5">
           <Person identity={identity} />
           <div className="bg-line mx-2.5 my-1 h-px" />
-          <AccountRows close={close} demo={identity.demo} />
+          <AccountRows close={close} identity={identity} />
         </div>
       )}
     </Popover>
@@ -151,7 +161,7 @@ export function MoreTab({ identity, groups }: { identity: Identity; groups: NavG
                 <Icon name={i.icon} className="size-[18px]" /> {i.label}
               </Link>
             ))}
-          <AccountRows close={close} demo={identity.demo} />
+          <AccountRows close={close} identity={identity} />
         </div>
       </Modal>
     </>
