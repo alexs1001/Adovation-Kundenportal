@@ -49,6 +49,7 @@ export default async function PortalLayout({ children }: LayoutProps<"/">) {
     name: session.displayName ?? session.email ?? organisation,
     email: session.email,
     organisation,
+    admin,
     demo: session.demo,
   };
   const counters = {

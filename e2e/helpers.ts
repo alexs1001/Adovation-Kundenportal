@@ -60,8 +60,10 @@ export async function skipOpening(page: Page) {
 }
 
 /** Closes the guided tour that starts by itself for accounts that have not seen it. */
-export async function skipTour(page: Page) {
+export async function skipTour(page: Page, thenConfirm?: string) {
   await page.getByRole("dialog").getByRole("button", { name: "Überspringen" }).click();
+  // In the demo a message opens right after the tour.
+  if (thenConfirm) await page.getByRole("dialog").getByRole("button", { name: thenConfirm }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 }
 

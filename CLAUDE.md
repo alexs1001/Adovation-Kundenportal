@@ -714,6 +714,7 @@ src/lib/demo/rest.ts      Beantwortet die Anfragen des Supabase-Clients aus dem 
 - Der Chat in der Demo hat keine Dateien, weil die im Storage liegen. Senden, Bearbeiten und Reagieren antworten mit `DEMO_NOTICE`.
 - Rundgang, gelesene Ankündigungen und gelesene Chat-Kanäle merkt sich das Cookie des Besuchers. Jeder Aufruf von `/demo` beginnt von vorn.
 - Login, Mail-Links und Links zu echten Leads beenden die Demo von selbst. „Demo beenden“ meldet einen daneben angemeldeten Nutzer nicht ab.
+- Admins öffnen sie über „Demo öffnen“ im Konto-Menü (am Handy unter „Mehr“) und in der Suche. Ihre Anmeldung bleibt, „Demo beenden“ führt zurück auf `/admin`. Nie per `<Link>` verlinken, das Vorladen würde schon in die Demo wechseln.
 - Alle Demo-IDs beginnen mit `de300000-`. Telefonnummern stammen aus den Bereichen, die die Bundesnetzagentur für Film und Beispiele freihält, E-Mail-Adressen von example.com.
 
 ### Start-Animation (2026-12-26)

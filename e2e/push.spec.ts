@@ -14,6 +14,8 @@ test("the portal can be installed as an app without being logged in", async ({ r
 test("iPhones get the steps for the home screen first", async ({ page }) => {
   // The tests run with an iPhone user agent in a normal browser tab.
   await login(page, SEED.clientA2);
+  // Not on the dashboard, where an unread message of another test may lie over the menu.
+  await page.goto("/leads");
   await openAccountMenu(page);
   await page.getByRole("link", { name: "Push aufs Handy" }).click();
   await expect(page.getByRole("heading", { name: "Push aufs Handy" })).toBeVisible();
