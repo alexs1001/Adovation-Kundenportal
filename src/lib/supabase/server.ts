@@ -3,15 +3,20 @@ import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
 import type { Database } from "@/lib/database.types";
+import { createDemoClient, getDemoState } from "@/lib/demo/client";
 import { publicEnv } from "@/lib/env";
 
 /**
  * Supabase client for Server Components, Server Actions and Route Handlers.
- * Acts as the logged-in user, so RLS applies.
+ * Acts as the logged-in user, so RLS applies. Visitors of the demo get a client that
+ * only knows made-up data and cannot reach the database (see lib/demo).
  */
 export async function createClient() {
   // Everything behind this client is per-request user data; never part of a prerendered shell.
   await connection();
+  const demo = await getDemoState();
+  if (demo) return createDemoClient(demo);
+
   const env = publicEnv();
   const cookieStore = await cookies();
 

@@ -1,8 +1,10 @@
 "use server";
 
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { publicEnv } from "@/lib/env";
+import { NEXT_COOKIE, safeNextPath } from "@/lib/next-path";
 import { allowRequest, requestIp } from "@/lib/rate-limit";
 import { createClient } from "@/lib/supabase/server";
 
@@ -60,6 +62,19 @@ export async function requestMagicLink(_prev: LoginState, formData: FormData): P
     };
   }
 
+  // The link only opens the page asked for if it is opened in this browser; else the start page.
+  const next = safeNextPath(formData.get("next"));
+  const jar = await cookies();
+  if (next === "/") jar.delete({ name: NEXT_COOKIE, path: "/auth" });
+  else {
+    jar.set(NEXT_COOKIE, next, {
+      path: "/auth",
+      maxAge: 60 * 60,
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+    });
+  }
   return { status: "sent", email };
 }
 
@@ -112,5 +127,5 @@ export async function signInWithPassword(_prev: LoginState, formData: FormData):
     };
   }
 
-  redirect("/");
+  redirect(safeNextPath(formData.get("next")));
 }

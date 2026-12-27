@@ -23,9 +23,9 @@ export function FunnelChart({ stages }: { stages: FunnelStage[] }) {
               )}
             </span>
           </div>
-          <div className="bg-subtle mt-1.5 h-4" title={`${s.label}: ${formatInt(s.count)}`}>
+          <div className="bg-press mt-1.5 h-2 rounded-full" title={`${s.label}: ${formatInt(s.count)}`}>
             <div
-              className="animate-grow-x bg-accent h-full origin-left rounded-r-[4px]"
+              className="animate-grow-x bg-accent h-full origin-left rounded-full"
               style={{
                 width: s.count > 0 ? `${Math.max(1, s.ofFirst * 100)}%` : "0%",
                 animationDelay: `${i * 80}ms`,
@@ -49,7 +49,7 @@ export function BreakdownTable({
 }) {
   const goal = (r: BreakdownRow) => (withBooking ? r.bookings : r.formSubmits);
   return (
-    <div className="border-line overflow-x-auto rounded-2xl border">
+    <div className="border-line overflow-x-auto rounded-xl border">
       <table className="w-full table-fixed text-sm">
         <thead className="text-muted bg-subtle text-left text-xs">
           <tr>

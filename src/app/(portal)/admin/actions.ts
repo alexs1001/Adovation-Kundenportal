@@ -4,8 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { isProtectedAccount } from "@/lib/admin-queries";
+import { removeChatFiles } from "@/lib/chat/files";
 import { deleteClient, type DeleteClientDeps } from "@/lib/admin/delete-client";
-import { generateApiKey } from "@/lib/api-keys";
 import { requireAdmin } from "@/lib/auth";
 import { BRAND } from "@/lib/brand";
 import { publicEnv } from "@/lib/env";
@@ -17,7 +17,6 @@ import { sendMail } from "@/lib/mail/resend";
 import { allowRequest } from "@/lib/rate-limit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { generateSiteId, parseDomainList } from "@/lib/tracking/sites";
 
 export interface FormState {
   error?: string;
@@ -59,7 +58,8 @@ const clientSchema = z.object({
     .pipe(fieldConfigSchema),
   active: z.boolean(),
   show_reports: z.boolean(),
-  show_performance: z.boolean(),
+  show_campaigns: z.boolean(),
+  show_website: z.boolean(),
 });
 
 function readClientForm(formData: FormData) {
@@ -70,7 +70,8 @@ function readClientForm(formData: FormData) {
     field_config: formData.get("field_config") ?? "[]",
     active: formData.get("active") === "on",
     show_reports: formData.get("show_reports") === "on",
-    show_performance: formData.get("show_performance") === "on",
+    show_campaigns: formData.get("show_campaigns") === "on",
+    show_website: formData.get("show_website") === "on",
   });
 }
 
@@ -119,49 +120,6 @@ export async function updateClientAction(_prev: FormState, formData: FormData): 
   revalidatePath(`/admin/clients/${id.data}`);
   revalidatePath("/admin");
   return { ok: true };
-}
-
-export interface KeyState {
-  error?: string;
-  plainKey?: string;
-}
-
-export async function createApiKeyAction(_prev: KeyState, formData: FormData): Promise<KeyState> {
-  await requireAdmin();
-  const clientId = uuid.safeParse(formData.get("clientId"));
-  const label = z
-    .string()
-    .trim()
-    .max(80)
-    .safeParse(formData.get("label") ?? "");
-  if (!clientId.success || !label.success) return { error: "Ungültige Eingabe." };
-
-  const key = generateApiKey();
-  const supabase = await createClient();
-  const { error } = await supabase.from("api_keys").insert({
-    client_id: clientId.data,
-    key_hash: key.hash,
-    key_prefix: key.prefix,
-    label: label.data || null,
-  });
-  if (error) return { error: "Schlüssel konnte nicht erzeugt werden." };
-
-  revalidatePath(`/admin/clients/${clientId.data}`);
-  // The plain key is returned exactly once and never stored.
-  return { plainKey: key.plain };
-}
-
-export async function revokeApiKeyAction(formData: FormData) {
-  await requireAdmin();
-  const keyId = uuid.parse(formData.get("keyId"));
-  const clientId = uuid.parse(formData.get("clientId"));
-  const supabase = await createClient();
-  await supabase
-    .from("api_keys")
-    .update({ revoked_at: new Date().toISOString() })
-    .eq("id", keyId)
-    .is("revoked_at", null);
-  revalidatePath(`/admin/clients/${clientId}`);
 }
 
 const inviteSchema = z.object({
@@ -318,6 +276,21 @@ export async function deleteClientAction(formData: FormData) {
       const { error } = await supabase.from("leads").delete().eq("client_id", id);
       if (error) throw error;
     },
+    async deleteChatFiles(id) {
+      const page = 500;
+      for (let from = 0; ; from += page) {
+        const { data, error } = await supabase
+          .from("chat_messages")
+          .select("channel_id, file_key")
+          .eq("client_id", id)
+          .not("file_key", "is", null)
+          .order("id")
+          .range(from, from + page - 1);
+        if (error) throw error;
+        await removeChatFiles(data.map((m) => ({ channelId: m.channel_id, key: m.file_key! })));
+        if (data.length < page) break;
+      }
+    },
     async deleteClientRow(id) {
       const { data, error } = await supabase.from("clients").delete().eq("id", id).select("id");
       if (error) throw error;
@@ -339,88 +312,4 @@ export async function deleteClientAction(formData: FormData) {
   revalidatePath("/admin");
   revalidatePath("/leads");
   redirect("/admin?kunde=geloescht");
-}
-
-// ---------------------------------------------------------------------------
-// Page performance: tracked sites per client
-// ---------------------------------------------------------------------------
-
-function readDomains(formData: FormData): { domains: string[] } | { error: string } {
-  const { domains, invalid } = parseDomainList(String(formData.get("domains") ?? ""));
-  if (invalid.length > 0) {
-    return { error: `Keine gültige Domain: ${invalid.slice(0, 3).join(", ")}` };
-  }
-  if (domains.length > 10) return { error: "Höchstens 10 Domains pro Seite." };
-  return { domains };
-}
-
-export async function createTrackingSiteAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  await requireAdmin();
-  const clientId = uuid.safeParse(formData.get("clientId"));
-  const label = z
-    .string()
-    .trim()
-    .max(80)
-    .safeParse(formData.get("label") ?? "");
-  if (!clientId.success || !label.success) return { error: "Ungültige Eingabe." };
-  const domains = readDomains(formData);
-  if ("error" in domains) return { fieldErrors: { domains: domains.error } };
-
-  const supabase = await createClient();
-  const { data: client } = await supabase
-    .from("clients")
-    .select("slug")
-    .eq("id", clientId.data)
-    .maybeSingle();
-  if (!client) return { error: "Unbekannter Kunde." };
-
-  // A collision of the random suffix is practically impossible; one retry covers it anyway.
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const { error } = await supabase.from("tracking_sites").insert({
-      client_id: clientId.data,
-      site_id: generateSiteId(client.slug),
-      label: label.data,
-      domains: domains.domains,
-    });
-    if (!error) {
-      revalidatePath(`/admin/clients/${clientId.data}`);
-      return { ok: true };
-    }
-    if (error.code !== "23505") break;
-  }
-  return { error: "Seite konnte nicht angelegt werden." };
-}
-
-export async function updateTrackingSiteAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  await requireAdmin();
-  const id = uuid.safeParse(formData.get("id"));
-  const clientId = uuid.safeParse(formData.get("clientId"));
-  const label = z
-    .string()
-    .trim()
-    .max(80)
-    .safeParse(formData.get("label") ?? "");
-  if (!id.success || !clientId.success || !label.success) return { error: "Ungültige Eingabe." };
-  const domains = readDomains(formData);
-  if ("error" in domains) return { fieldErrors: { domains: domains.error } };
-
-  const supabase = await createClient();
-  const { error } = await supabase
-    .from("tracking_sites")
-    .update({ label: label.data, domains: domains.domains })
-    .eq("id", id.data)
-    .eq("client_id", clientId.data);
-  if (error) return { error: "Änderungen konnten nicht gespeichert werden." };
-  revalidatePath(`/admin/clients/${clientId.data}`);
-  return { ok: true };
-}
-
-/** Deletes a tracked site with all its recorded visits. */
-export async function deleteTrackingSiteAction(formData: FormData) {
-  await requireAdmin();
-  const id = uuid.parse(formData.get("id"));
-  const clientId = uuid.parse(formData.get("clientId"));
-  const supabase = await createClient();
-  await supabase.from("tracking_sites").delete().eq("id", id).eq("client_id", clientId);
-  revalidatePath(`/admin/clients/${clientId}`);
 }

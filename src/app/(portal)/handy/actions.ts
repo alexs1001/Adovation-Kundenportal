@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { z } from "zod";
 import { requireSession } from "@/lib/auth";
+import { DEMO_NOTICE } from "@/lib/demo/mode";
 import { publicEnv } from "@/lib/env";
 import { pushKeysOrNull } from "@/lib/push/config";
 import { DEVICE_COOKIE } from "@/lib/push/devices";
@@ -22,7 +23,8 @@ const COOKIE_MAX_AGE = 400 * 24 * 60 * 60;
 
 /** Registers this browser for push about new leads. */
 export async function registerDevice(subscription: unknown): Promise<PushActionResult> {
-  await requireSession();
+  const session = await requireSession();
+  if (session.demo) return { ok: false, message: DEMO_NOTICE };
   const parsed = subscriptionSchema.safeParse(subscription);
   if (!parsed.success) {
     return {
@@ -55,7 +57,8 @@ export async function registerDevice(subscription: unknown): Promise<PushActionR
 
 /** Switches push off for one of the user's own devices (RLS checks the owner). */
 export async function removeDevice(deviceId: string): Promise<PushActionResult> {
-  await requireSession();
+  const session = await requireSession();
+  if (session.demo) return { ok: false, message: DEMO_NOTICE };
   const parsed = z.uuid().safeParse(deviceId);
   if (!parsed.success) return { ok: false };
   const supabase = await createClient();
@@ -73,6 +76,7 @@ export async function removeDevice(deviceId: string): Promise<PushActionResult> 
 /** Sends a sample message to this device. */
 export async function sendTestPush(): Promise<PushActionResult> {
   const session = await requireSession();
+  if (session.demo) return { ok: false, message: DEMO_NOTICE };
   const id = (await cookies()).get(DEVICE_COOKIE)?.value;
   const keys = pushKeysOrNull();
   if (!id || !keys) return { ok: false, message: "Push ist auf diesem Gerät nicht eingeschaltet." };

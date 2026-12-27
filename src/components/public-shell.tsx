@@ -1,34 +1,29 @@
 import type { ReactNode } from "react";
+import { BRAND } from "@/lib/brand";
 import { Logo } from "./logo";
 
-/** Frame of all pages without login: dark brand side, content on the right (below on phones). */
-export function PublicShell({ children }: { children: ReactNode }) {
+/** Frame of all pages without login: the logo on the canvas, the content on a sheet. */
+export function PublicShell({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
   return (
-    <div className="grid min-h-full flex-1 grid-rows-[auto_1fr] lg:grid-cols-[1fr_1fr] lg:grid-rows-1">
-      <aside className="bg-panel dark:border-line flex flex-col overflow-hidden px-6 py-5 text-white lg:sticky lg:top-0 lg:h-dvh lg:p-12 dark:border-r">
-        <Logo size="lg" className="relative self-start max-lg:hidden" />
-        <Logo className="relative self-start lg:hidden" />
-        <p className="relative mt-16 hidden max-w-md text-5xl leading-[1.05] font-semibold tracking-[-0.04em] text-balance lg:block xl:text-6xl">
-          Vom ersten Klick bis zum Auftrag.
-        </p>
-        {/* The way from click to order as bars, the same picture as the panel in the portal. */}
-        <div aria-hidden className="mt-auto -mr-12 hidden flex-col gap-4 lg:flex">
-          {[100, 78, 46, 24].map((width, i) => (
-            <div
-              key={width}
-              className={`animate-grow-x h-[7vh] origin-left ${i === 3 ? "bg-accent" : "bg-white"}`}
-              style={{
-                width: `${width}%`,
-                opacity: [0.08, 0.14, 0.26, 1][i],
-                animationDelay: `${i * 130}ms`,
-              }}
-            />
-          ))}
+    <div className="bg-canvas flex min-h-dvh flex-1 flex-col px-4 pt-[env(safe-area-inset-top)] pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-8">
+      <header className="flex h-16 shrink-0 items-center sm:h-20">
+        <Logo />
+      </header>
+      <main
+        className={`mx-auto grid w-full flex-1 content-start items-start gap-8 pt-4 sm:content-center sm:pt-0 sm:pb-16 ${
+          aside ? "max-w-[25rem] lg:max-w-[56rem] lg:grid-cols-[25rem_1fr] lg:gap-20" : "max-w-[25rem]"
+        }`}
+      >
+        <div className="border-line bg-surface shadow-card animate-rise rounded-3xl border p-6 sm:p-8">
+          {children}
         </div>
-      </aside>
-      <main className="bg-surface flex flex-col justify-center px-6 py-10 sm:py-16">
-        <div className="mx-auto w-full max-w-sm">{children}</div>
+        {aside}
       </main>
+      <p className="text-muted mt-10 text-center text-xs sm:mt-0">
+        {BRAND.name} {BRAND.byline}
+      </p>
     </div>
   );
 }
+
+export const publicTitle = "text-[1.375rem] leading-7 font-semibold tracking-[-0.022em] break-words";

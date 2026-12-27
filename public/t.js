@@ -1,4 +1,4 @@
-/* Adovation page performance tracking. No cookies, no personal data. https://portal.adovation.de */
+/* Adovation page tracking. No cookies, no personal data. portal.adovation.de */
 (function (w, d, n) {
   var s = d.currentScript,
     site = s && s.getAttribute("data-site");
@@ -43,7 +43,23 @@
   }
   var dl = (w.dataLayer = w.dataLayer || []),
     push = dl.push;
+  var last = location.pathname;
+  function view() {
+    if (location.pathname != last) {
+      last = location.pathname;
+      send("page_view");
+    }
+  }
   send("page_view");
+  var h = w.history,
+    go = h && h.pushState;
+  if (go) {
+    h.pushState = function () {
+      go.apply(h, arguments);
+      view();
+    };
+    w.addEventListener("popstate", view);
+  }
   for (var i = 0; i < dl.length; i++) handle(dl[i]);
   dl.push = function () {
     for (var i = 0; i < arguments.length; i++) handle(arguments[i]);

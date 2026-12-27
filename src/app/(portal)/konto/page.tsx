@@ -1,7 +1,9 @@
 import { pageTitle } from "@/lib/brand";
-import { Card, PageHeader } from "@/components/ui";
+import { ThemeSwitch } from "@/components/theme";
+import { Card, Page, PageHeader } from "@/components/ui";
 import { requireSession } from "@/lib/auth";
 import { skipPasswordPrompt } from "./actions";
+import { NameForm } from "./name-form";
 import { PasswordForm } from "./password-form";
 
 export const metadata = { title: pageTitle("Mein Zugang") };
@@ -13,11 +15,17 @@ export default async function AccountPage({ searchParams }: PageProps<"/konto">)
   const welcome = willkommen === "1" && !session.hasPassword;
 
   return (
-    <div className="max-w-2xl space-y-6">
+    <Page className="max-w-2xl space-y-5">
       <PageHeader
         title={welcome ? "Willkommen" : "Mein Zugang"}
         subtitle={`Angemeldet als ${session.email}`}
       />
+
+      {!welcome && (
+        <Card title="Ihr Name" description="So begrüßt Sie das Portal.">
+          <NameForm name={session.displayName} />
+        </Card>
+      )}
 
       <Card
         title={
@@ -40,6 +48,12 @@ export default async function AccountPage({ searchParams }: PageProps<"/konto">)
           </form>
         )}
       </Card>
-    </div>
+
+      {!welcome && (
+        <Card title="Darstellung" description="Gilt für dieses Gerät.">
+          <ThemeSwitch className="-mx-2.5 flex min-h-10 w-full max-w-sm items-center gap-3 rounded-lg px-2.5 text-left text-sm font-medium" />
+        </Card>
+      )}
+    </Page>
   );
 }

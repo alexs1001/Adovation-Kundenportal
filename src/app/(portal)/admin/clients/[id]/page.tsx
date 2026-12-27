@@ -1,28 +1,31 @@
 import { pageTitle } from "@/lib/brand";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { SnippetBox } from "@/components/page-performance/snippet-box";
 import { StatTiles } from "@/components/stat-tiles";
 import { Icon } from "@/components/icons";
-import { Card, dangerButton, inputClass, PageHeader, Pill, secondaryButton, surface } from "@/components/ui";
+import {
+  Card,
+  dangerButton,
+  inputClass,
+  Page,
+  PageHeader,
+  Pill,
+  secondaryButton,
+  selectClass,
+  surface,
+  FormError,
+} from "@/components/ui";
 import { listPortalUsers } from "@/lib/admin-queries";
 import { requireAdmin } from "@/lib/auth";
 import { parseFieldConfig } from "@/lib/field-config";
 import { formatDate } from "@/lib/format";
 import { getLeadStats } from "@/lib/leads/queries";
-import { publicEnv } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
 import { listTrackingSites } from "@/lib/tracking/queries";
-import {
-  deleteClientAction,
-  deleteClientLeadsAction,
-  revokeApiKeyAction,
-  updateClientAction,
-} from "../../actions";
-import { ApiKeyForm } from "../../api-key-form";
+import { deleteClientAction, deleteClientLeadsAction, updateClientAction } from "../../actions";
+import { assignApiKeyAction, revokeApiKeyAction } from "../../campaign-actions";
 import { ClientForm } from "../../client-form";
 import { InviteForm } from "../../invite-form";
-import { NewTrackingSiteForm, TrackingSiteSettings } from "../../tracking-sites";
 import { UsersList } from "../../users-list";
 import { ClientTabs } from "./client-tabs";
 
@@ -39,6 +42,9 @@ const REMOVE_MESSAGES: Record<string, string> = {
   failed: "Der Kunde konnte nicht vollständig gelöscht werden. Bitte erneut versuchen.",
 };
 
+const countText = (n: number, one: string, many: string) =>
+  n === 0 ? `Noch keine ${one}` : `${n} ${n === 1 ? one : many}`;
+
 export default async function ClientDetailPage({ params, searchParams }: PageProps<"/admin/clients/[id]">) {
   const { id } = await params;
   const { purge, remove, zugang } = await searchParams;
@@ -46,29 +52,41 @@ export default async function ClientDetailPage({ params, searchParams }: PagePro
   const session = await requireAdmin();
   const supabase = await createClient();
 
-  const [{ data: client }, { data: keys }, stats, users, sites] = await Promise.all([
+  const [{ data: client }, { data: keys }, stats, users, sites, { data: chat }] = await Promise.all([
     supabase.from("clients").select("*").eq("id", id).maybeSingle(),
-    supabase.from("api_keys").select("*").eq("client_id", id).order("created_at", { ascending: false }),
+    supabase
+      .from("api_keys")
+      .select("*")
+      .eq("client_id", id)
+      .is("site_id", null)
+      .is("revoked_at", null)
+      .order("created_at", { ascending: false }),
     getLeadStats(id),
     listPortalUsers({ clientId: id }),
     listTrackingSites(id),
+    supabase.from("chat_channels").select("id").eq("client_id", id).eq("is_default", true).maybeSingle(),
   ]);
-  const appUrl = publicEnv().NEXT_PUBLIC_APP_URL;
   if (!client) notFound();
   const back = `/admin/clients/${id}`;
-  const activeKeys = (keys ?? []).filter((k) => !k.revoked_at);
-  const revokedKeys = (keys ?? []).filter((k) => k.revoked_at);
+  const looseKeys = keys ?? [];
+  const landingPages = sites.filter((s) => s.kind === "landing_page").length;
+  const websites = sites.length - landingPages;
 
   return (
-    <div className="space-y-6">
+    <Page>
       <PageHeader
         back={{ href: "/admin", label: "Kunden" }}
         title={client.name}
         badge={<Pill tone={client.active ? "ok" : "neutral"}>{client.active ? "Aktiv" : "Pausiert"}</Pill>}
         actions={
-          <Link href={`/leads?client=${id}&status=all`} className={secondaryButton}>
-            Leads ansehen <Icon name="chevron" className="size-4" />
-          </Link>
+          <>
+            <Link href={chat ? `/chat/${chat.id}` : "/chat"} className={secondaryButton}>
+              <Icon name="chat" className="size-4" /> Chat
+            </Link>
+            <Link href={`/leads?client=${id}&status=all`} className={secondaryButton}>
+              Leads ansehen <Icon name="chevron" className="size-4" />
+            </Link>
+          </>
         }
       />
 
@@ -85,29 +103,90 @@ export default async function ClientDetailPage({ params, searchParams }: PagePro
 
         <div className="space-y-6">
           <Card
-            title="Verbindung zur Landingpage"
-            description="Jede Landingpage des Kunden bekommt einen eigenen Schlüssel. Damit schickt sie neue Leads automatisch hierher. Wird eine Landingpage abgeschaltet, sperren Sie ihren Schlüssel."
+            title="Kampagnen und Website"
+            description="Hier binden Sie Seiten an und sehen, wie sie laufen."
           >
-            <div className="space-y-5">
-              {activeKeys.length === 0 ? (
-                <p className="text-muted bg-subtle rounded-2xl px-4 py-3 text-sm">
-                  Noch keine Landingpage verbunden.
-                </p>
-              ) : (
-                <ul className="divide-line bg-subtle divide-y overflow-hidden rounded-2xl">
-                  {activeKeys.map((k) => (
-                    <li key={k.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-                      <span aria-hidden className="bg-ok size-2 shrink-0 rounded-full" />
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium">{k.label || "Landingpage ohne Namen"}</p>
-                        <p className="text-muted truncate text-xs">
-                          {k.last_used_at
-                            ? `Letzter Lead am ${formatDate(k.last_used_at)}`
-                            : `Eingerichtet am ${formatDate(k.created_at)}, noch kein Lead`}
-                          {" · "}
-                          <code className="font-mono">{k.key_prefix}…</code>
-                        </p>
-                      </div>
+            <ul className="divide-line border-line divide-y overflow-hidden rounded-xl border">
+              {(
+                [
+                  [
+                    "campaigns",
+                    "campaign",
+                    "Kampagnen",
+                    client.show_campaigns,
+                    countText(landingPages, "Landingpage", "Landingpages"),
+                  ],
+                  [
+                    "website",
+                    "website",
+                    "Website",
+                    client.show_website,
+                    countText(websites, "Website", "Websites"),
+                  ],
+                ] as const
+              ).map(([path, icon, label, booked, count]) => (
+                <li
+                  key={path}
+                  className="hover:bg-subtle group relative flex items-center gap-3 px-4 py-3 transition-colors"
+                >
+                  <Icon name={icon} className="text-muted size-5" />
+                  <div className="min-w-0 flex-1">
+                    <Link
+                      href={`/admin/clients/${id}/${path}`}
+                      className="text-sm font-medium after:absolute after:inset-0"
+                    >
+                      {label}
+                    </Link>
+                    <p className="text-muted text-xs leading-5">
+                      {count} · {booked ? "für den Kunden sichtbar" : "nur für Sie sichtbar"}
+                    </p>
+                  </div>
+                  <Icon
+                    name="chevron"
+                    className="text-muted size-4 transition-transform group-hover:translate-x-0.5"
+                  />
+                </li>
+              ))}
+            </ul>
+          </Card>
+
+          {looseKeys.length > 0 && (
+            <Card
+              title="Schlüssel ohne Seite"
+              description="Diese älteren Schlüssel liefern weiter Leads, gehören aber noch zu keiner Landingpage oder Website. Ordnen Sie sie zu, damit neue Leads dort mitzählen."
+            >
+              <ul className="space-y-4">
+                {looseKeys.map((k) => (
+                  <li key={k.id} className="bg-subtle space-y-3 rounded-xl p-4">
+                    <div>
+                      <p className="truncate text-sm font-medium">{k.label || "Ohne Namen"}</p>
+                      <p className="text-muted truncate text-xs">
+                        {k.last_used_at ? `Letzter Lead am ${formatDate(k.last_used_at)}` : "Noch kein Lead"}
+                        {" · "}
+                        <code className="font-mono">{k.key_prefix}…</code>
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-3">
+                      {sites.length > 0 && (
+                        <form action={assignApiKeyAction} className="flex min-w-0 flex-1 gap-2">
+                          <input type="hidden" name="keyId" value={k.id} />
+                          <input type="hidden" name="clientId" value={id} />
+                          <select
+                            name="siteId"
+                            aria-label="Seite"
+                            className={`min-w-0 flex-1 ${selectClass}`}
+                          >
+                            {sites.map((s) => (
+                              <option key={s.id} value={s.id}>
+                                {s.label || s.site_id}
+                              </option>
+                            ))}
+                          </select>
+                          <button type="submit" className={secondaryButton}>
+                            Zuordnen
+                          </button>
+                        </form>
+                      )}
                       <form action={revokeApiKeyAction}>
                         <input type="hidden" name="keyId" value={k.id} />
                         <input type="hidden" name="clientId" value={id} />
@@ -115,69 +194,12 @@ export default async function ClientDetailPage({ params, searchParams }: PagePro
                           Sperren
                         </button>
                       </form>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <ApiKeyForm clientId={id} />
-              {revokedKeys.length > 0 && (
-                <details>
-                  <summary className="text-muted hover:text-ink cursor-pointer text-sm select-none">
-                    Gesperrte Schlüssel ({revokedKeys.length})
-                  </summary>
-                  <ul className="mt-2 space-y-1">
-                    {revokedKeys.map((k) => (
-                      <li key={k.id} className="text-muted text-xs">
-                        {k.label || "Ohne Namen"} · <code className="font-mono">{k.key_prefix}…</code> ·
-                        gesperrt am {formatDate(k.revoked_at!)}
-                      </li>
-                    ))}
-                  </ul>
-                </details>
-              )}
-            </div>
-          </Card>
-
-          <Card
-            title="Seiten-Tracking"
-            description={
-              <>
-                Misst, wie gut die Landingpages des Kunden konvertieren (Reiter „Page-Performance“). Ohne
-                Cookies, ohne IP-Adressen. Das Snippet kommt auf jeder Seite des Funnels in den{" "}
-                <code>&lt;head&gt;</code>.
-              </>
-            }
-          >
-            <div className="space-y-5">
-              {sites.length === 0 ? (
-                <p className="text-muted bg-subtle rounded-2xl px-4 py-3 text-sm">
-                  Noch keine Seite eingerichtet.
-                </p>
-              ) : (
-                <ul className="space-y-4">
-                  {sites.map((site) => (
-                    <li key={site.id} className="border-line space-y-2 rounded-2xl border p-4">
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                        <span
-                          aria-hidden
-                          className={`size-2 shrink-0 rounded-full ${site.domains.length > 0 ? "bg-ok" : "bg-warn"}`}
-                        />
-                        <p className="text-sm font-medium">{site.label || "Seite ohne Namen"}</p>
-                        <p className="text-muted text-xs">
-                          {site.domains.length > 0
-                            ? site.domains.join(", ")
-                            : "Noch keine Domain eingetragen, es wird nichts gezählt"}
-                        </p>
-                      </div>
-                      <SnippetBox appUrl={appUrl} siteId={site.site_id} />
-                      <TrackingSiteSettings site={site} />
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <NewTrackingSiteForm clientId={id} />
-            </div>
-          </Card>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
 
           <Card
             title="Zugänge für den Kunden"
@@ -196,8 +218,8 @@ export default async function ClientDetailPage({ params, searchParams }: PagePro
             <div className="mt-4 space-y-3">
               <p className="text-muted text-sm leading-6">
                 Löscht alle Leads dieses Kunden mit Notizen und Verlauf endgültig, z. B. wenn die
-                Zusammenarbeit endet. Der Kunde selbst, seine Zugänge und die Landingpage-Verbindungen bleiben
-                bestehen. Das lässt sich nicht rückgängig machen.
+                Zusammenarbeit endet. Der Kunde selbst, seine Zugänge, Kampagnen und Seiten bleiben bestehen.
+                Das lässt sich nicht rückgängig machen.
               </p>
               <form action={deleteClientLeadsAction} className="space-y-2">
                 <input type="hidden" name="clientId" value={id} />
@@ -232,9 +254,9 @@ export default async function ClientDetailPage({ params, searchParams }: PagePro
             <div className="mt-4 space-y-3">
               <p className="text-muted text-sm leading-6">
                 Löscht <strong className="text-ink font-medium">{client.name}</strong> vollständig aus dem
-                Portal: alle Leads mit Notizen und Verlauf, alle Zugänge der Mitarbeiter des Kunden und alle
-                Verbindungen zur Landingpage. Landingpages dieses Kunden können danach keine Leads mehr
-                schicken. Das lässt sich nicht rückgängig machen.
+                Portal: alle Leads mit Notizen und Verlauf, alle Zugänge der Mitarbeiter des Kunden, alle
+                Kampagnen und Seiten mit ihren Besuchszahlen. Landingpages dieses Kunden können danach keine
+                Leads mehr schicken. Das lässt sich nicht rückgängig machen.
               </p>
               <p className="text-muted text-sm leading-6">
                 Soll der Kunde nur vorübergehend ruhen, nehmen Sie oben stattdessen den Haken bei „Kunde ist
@@ -259,12 +281,12 @@ export default async function ClientDetailPage({ params, searchParams }: PagePro
                 </div>
               </form>
               {typeof remove === "string" && REMOVE_MESSAGES[remove] && (
-                <p className="text-bad text-sm">{REMOVE_MESSAGES[remove]}</p>
+                <FormError>{REMOVE_MESSAGES[remove]}</FormError>
               )}
             </div>
           </details>
         </div>
       </div>
-    </div>
+    </Page>
   );
 }

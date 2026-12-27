@@ -224,7 +224,7 @@ function IosInstallGuide({ hasPassword }: { hasPassword: boolean }) {
       Öffnen Sie LeadWon über das neue Symbol auf dem Home-Bildschirm. Falls nötig, melden Sie sich dort mit
       E-Mail und Passwort an.
     </>,
-    <>Tippen Sie in der App oben rechts auf Ihr Konto, dann auf „Push aufs Handy“ und „Push einschalten“.</>,
+    <>Tippen Sie in der App unten rechts auf „Mehr“, dann auf „Push aufs Handy“ und „Push einschalten“.</>,
   ];
   return (
     <div className="space-y-4">

@@ -42,7 +42,7 @@ Die CI (`.github/workflows/ci.yml`) führt Lint, Format-Check, Typecheck, Unit- 
 - **RLS-Tests** (`supabase/tests/db.ts`) laufen direkt über `pg` in einer Transaktion, die immer zurückgerollt wird, und wechseln wie PostgREST per JWT-Claims auf `authenticated`/`anon`. Fixtures legt jeder Test selbst an.
 - **Umgebungsvariablen** nur über `src/lib/env.ts` (zod) lesen: `publicEnv()` bzw. `parseServerEnv(process.env, [...])` mit den tatsächlich benötigten Schlüsseln, damit fehlende optionale Dienste (Resend, `MAIL_LINK_SECRET`) nur die betroffene Funktion abschalten.
 - **Next.js 16 mit `cacheComponents`:** Seiten mit Nutzerdaten brauchen `export const instant = false` oder `await connection()`. `notFound()` liefert wegen Streaming HTTP 200. Vor Next-APIs die Doku in `node_modules/next/dist/docs/` lesen (siehe AGENTS.md).
-- **UI-Bausteine** in `src/components/ui.tsx` (`PageHeader`, `Card`, `StatStrip`, `Pill`, Button-/Input-Klassen) wiederverwenden, Farben nur über die Tokens aus `src/app/globals.css` (nie `zinc-*`, `bg-white` usw., sonst bricht der dunkle Modus). Details in Abschnitt 13 „Oberfläche als Software“, Begriffe unter „Oberfläche überarbeitet“.
+- **UI-Bausteine** in `src/components/ui.tsx` (`PageHeader`, `Card`, `StatStrip`, `Pill`, Button-/Input-Klassen) wiederverwenden, Farben nur über die Tokens aus `src/app/globals.css` (nie `zinc-*`, `bg-white` usw., sonst bricht der dunkle Modus). Details in Abschnitt 13 „Kundenportal 2.0“, Begriffe unter „Oberfläche überarbeitet“.
 
 ---
 
@@ -62,7 +62,7 @@ Das Portal ersetzt den manuellen Gmail-Weiterleitungs-Workflow und wird später 
 ### Nicht-Ziele (vorerst)
 
 - Kein Abrechnungs-/Rechnungssystem
-- Kein Chat, kein Ticketsystem
+- Kein Ticketsystem (ein Chat mit Kunden kam 2026-12-26 auf Wunsch von Alex dazu, Abschnitt 13 „Chat“)
 - Keine Anzeigenverwaltung (das läuft in Google Ads)
 - Kein Landingpage-Baukasten: Landingpages sind eigene, selbst gecodete Next.js-Projekte, getrennt von diesem Repo
 
@@ -167,6 +167,8 @@ create table leads (
   gclid text,                                           -- für spätere Offline-Conversion-Importe
   external_id text,                                     -- optional, zur Duplikat-Erkennung
   is_test boolean not null default false,
+  follow_up_on date,                                    -- Wiedervorlage: Tag des nächsten Schritts
+  follow_up_note text,                                  -- was dann zu tun ist (höchstens 200 Zeichen)
   unique (client_id, external_id)
 );
 create index on leads (client_id, created_at desc);
@@ -176,7 +178,7 @@ create index on leads (client_id, status);
 create table lead_events (
   id uuid primary key default gen_random_uuid(),
   lead_id uuid not null references leads(id) on delete cascade,
-  type text not null check (type in ('status_change','note','email_sent','reminder_sent')),
+  type text not null check (type in ('status_change','note','email_sent','reminder_sent','follow_up')),
   from_status text, to_status text,
   note text,
   actor uuid references profiles(id),                   -- null = System
@@ -192,7 +194,7 @@ Hilfsfunktionen `is_admin()` und `current_client_id()` (security definer, lesen 
 - `lead_events`: lesen/schreiben nur, wenn der zugehörige Lead sichtbar ist.
 - `clients`, `api_keys`: nur Admins; Kunden dürfen ihren eigenen `clients`-Eintrag lesen. `api_keys` nie für Kunden lesbar.
 - `profiles`: eigener Eintrag lesbar, Admins alle.
-- Kunden dürfen an Leads **nur** `status`, `deal_value`, `closed_at` ändern (per Trigger oder über Server Actions erzwingen), nicht Kontaktdaten oder Herkunft.
+- Kunden dürfen an Leads **nur** `status`, `deal_value`, `closed_at` und die Wiedervorlage (`follow_up_on`, `follow_up_note`) ändern (per Trigger oder über Server Actions erzwingen), nicht Kontaktdaten oder Herkunft.
 
 **Pflicht:** Zu den RLS-Regeln gehören Tests (siehe Abschnitt 9), die beweisen, dass Kunde A keine Leads von Kunde B lesen oder ändern kann.
 
@@ -241,11 +243,13 @@ Test-Leads (Name erkennbar als Test, z. B. "Test") bekommen `is_test=true`, werd
 
 ## 6. Portal-Oberfläche
 
-Stil: professionelle Software (seit 2026-12-22, Abschnitt 13 „Oberfläche als Software“): dunkle Navigation, helle Arbeitsfläche, Magenta als einzige Akzentfarbe, dunkler Modus umschaltbar. Mobile zuerst, denn Handwerker schauen am Handy nach. Produktlogo ist LeadWon mit der Zeile „by Adovation“ (`src/components/logo.tsx`). Das offizielle Adovation-Logo liegt unverändert in `public/` und wird nicht nachgebaut.
+Stil: ruhige, hochwertige Software (seit 2026-12-26, Abschnitt 13 „Kundenportal 2.0“): warme Grautöne, helle Navigation, Magenta nur als Signal, dunkler Modus umschaltbar. Mobile zuerst, denn Handwerker schauen am Handy nach. Produktlogo ist LeadWon mit der Zeile „by Adovation“ (`src/components/logo.tsx`). Das offizielle Adovation-Logo liegt unverändert in `public/` und wird nicht nachgebaut.
 
 ### Kunden-Ansicht
 
+- **Dashboard** (`/dashboard`, Startseite nach dem Login für Kunden; Admins starten auf `/admin`): wer wartet, drei Zahlen, neueste Leads bzw. letzte Aktivität; alles Weitere aufklappbar (Abschnitt 13 „Ruhigeres Dashboard“).
 - **Login:** E-Mail und Passwort oder E-Mail-Magic-Link. Beim ersten Login per Link wird angeboten, ein Passwort festzulegen (überspringbar). Der Link bleibt der Weg bei vergessenem Passwort. Passwort unter „Mein Zugang“ änderbar.
+- **Heute zu tun** (`/heute`, vom Dashboard aus und im Menü): überfällige und heute fällige Wiedervorlagen, dann neue Leads. Anrufen, „Erledigt“/„Kontaktiert“ und „Morgen wieder“ direkt in der Zeile.
 - **Lead-Liste:** neueste zuerst, Filter nach Status und Zeitraum, Suche nach Name/Telefon/PLZ. Neue Leads deutlich markiert.
 - **Lead-Detail:** alle Angaben, Telefonnummer und E-Mail als Tipp-Links (`tel:`, `mailto:`), Statuswechsel mit einem Tipp, Notizen, Verlauf. Bei Status „Auftrag" Auftragswert eintragen.
 - **Kleine Kennzahlen oben:** neue Leads, Leads diesen Monat, Anteil kontaktiert, gewonnene Aufträge.
@@ -520,6 +524,8 @@ src/lib/leads/reminder-job.ts       Ablauf eines Erinnerungslaufs (I/O über dep
 
 ### Page-Performance (2026-12-19)
 
+Seit 2026-12-26 in „Kampagnen“ und „Website“ aufgeteilt (siehe unten); Zählweise und Datenschutz gelten weiter.
+
 Ersatz für die Funnel-Statistiken aus Perspective. Anleitung zum Anbinden, Zählweise und Endpunkt: `docs/page-performance.md`.
 
 **Struktur**
@@ -531,8 +537,6 @@ src/lib/tracking/track.ts                     Logik des Endpunkts, I/O über dep
 src/lib/tracking/performance.ts               KPIs, Funnel, Verlauf, Aufschlüsselung aus den Zeilen von page_performance()
 src/lib/tracking/range.ts, sites.ts           Zeiträume (Berliner Tage, Vorzeitraum), site_id/Domains/Snippet
 src/components/page-performance/              Reiter-Inhalt (für Admin und Kunde gleich), Diagramme
-src/app/(portal)/admin/clients/[id]/performance   Reiter beim Kunden (Admin); Reiterleiste in client-tabs.tsx
-src/app/(portal)/performance                  Dasselbe für Kunden-Logins (nur wenn für den Kunden freigeschaltet)
 src/lib/tracking/steps.ts                     Schritt-Analyse: Reihenfolge, Absprung, Engpass, Zeit, Vergleich nach Gruppen
 src/lib/tracking/overview.ts                  Zustand je Seite für die Admin-Übersicht (läuft / keine Domain / still)
 src/app/(portal)/admin/sites-overview.tsx     „Angebundene Seiten“ auf der Admin-Startseite (letzte 7 Tage)
@@ -546,13 +550,15 @@ src/app/(portal)/admin/sites-overview.tsx     „Angebundene Seiten“ auf der A
 - Events nur von hinterlegten Domains (Origin-Prüfung + CORS); ohne Domain wird nichts gezählt. `www.` gilt als dieselbe Domain, sonst exakter Hostname. Bot-Filter per User-Agent, Rate-Limit 60 Events pro Besucher in 10 Minuten (`hit_rate_limit`).
 - Ein Besuch zählt für jede Funnel-Stufe bis zur weitesten (Landingpage → Formularseite → abgeschickt → Terminseite → gebucht). Quelle/Gerät/Variante vom ersten Event des Besuchs. Ohne Buchungs-Schritte blendet der Reiter die Termin-Stufen aus.
 - `/t.js` ist vom Login-Proxy ausgenommen und wird mit `Cross-Origin-Resource-Policy: cross-origin` und 1 h Cache ausgeliefert.
-- Freischaltungen pro Kunde (`clients.show_reports`, Standard an; `clients.show_performance`, Standard aus), im Kundenformular unter „Was der Kunde sieht“. Leads sind immer sichtbar, Admins sehen alles. Page-Performance ist zusätzlich per RLS gesperrt (`current_client_shows_performance()`), die Auswertung nur in der App (Menü + Weiterleitung), weil sie auf den ohnehin sichtbaren Leads beruht.
+- Die „Auswertung“ (`clients.show_reports`, Standard an) ist nur in der App gesperrt (Menü + Weiterleitung), weil sie auf den ohnehin sichtbaren Leads beruht.
 - Schritt-Analyse (`page_funnel_steps()`): jeder `step_view`-Schritt (bei Besuchen ohne `step_view` die Pfade) plus „Formular abgeschickt“ und „Termin gebucht“, geordnet nach der durchschnittlichen Position im Besuch. Absprung = Besuche, für die der Schritt der letzte war. Größter Engpass = höchste Absprungrate nach dem ersten Schritt (mind. 10 Besuche). Zeit = Ø bis zum nächsten Schritt, Lücken über 30 Min. zählen nicht. Schritte unter 1 % der Besuche werden ausgeblendet.
 - Zeiträume (`src/lib/tracking/range.ts`): Heute, Gestern, 7/30/90 Tage, eigener Zeitraum (Berliner Tage). „Heute“ vergleicht mit gestern bis zur gleichen Uhrzeit (`previous.cutoff`), sonst mit dem gleich langen Zeitraum davor.
 - Admin-Startseite „Angebundene Seiten“ (`page_site_summary()`): Besucher und Conversion der letzten 7 Tage mit Trend, Warnung bei fehlender Domain, ohne Besuche oder wenn seit 72 Stunden nichts mehr ankam.
 - Offen: Aufbewahrungsfrist der Besuchsdaten (wie bei Leads, Abschnitt 11).
 
 ### Oberfläche als Software (2026-12-22)
+
+In Aussehen, Rahmen und Farbregeln durch „Kundenportal 2.0“ ersetzt; Produktname und Logo gelten weiter.
 
 Ziel von Alex: Das Portal soll wie ein eigenständiges, hochwertiges Softwareprodukt wirken, dabei leicht verständlich bleiben. Keine neuen Funktionen, keine Schemaänderung.
 
@@ -564,6 +570,13 @@ Ziel von Alex: Das Portal soll wie ein eigenständiges, hochwertiges Softwarepro
 - **Produktname** ist seit 2026-12-22 **LeadWon** (Entscheidung von Alex), klein darunter „by Adovation“. Name in `src/lib/brand.ts`, gezeichnetes Logo in `src/components/logo.tsx` (W, dessen zweite Hälfte ein steigender Haken in Magenta ist), dieselbe Form in `src/app/favicon.ico` und `apple-icon.png`. Login- und Einladungsmail nennen LeadWon; Lead-Mails und Absenderadressen bleiben unverändert (Abschnitt 7). Markenregister noch nicht geprüft.
 - Next hält die vorige Seite versteckt im DOM. In E2E-Tests deshalb nach Rolle suchen (`getByRole`), nicht nur nach Text.
 
+### „Heute zu tun“ mit Wiedervorlage (2026-12-22)
+
+- Migration `20261222004500_follow_ups.sql`: `leads.follow_up_on` (Berliner Kalendertag, keine Uhrzeit) und `follow_up_note`, höchstens eine offene Wiedervorlage pro Lead. Setzen, Verschieben und Entfernen nur über `set_lead_follow_up()` (security invoker), das den Verlaufseintrag `follow_up` schreibt; Nutzer können diesen Typ nicht selbst anlegen.
+- Der Trigger `leads_settle_follow_up` räumt auf, egal wie der Status geändert wird (Portal, Mail-Link): Ein Statuswechsel erledigt eine fällige Wiedervorlage, „Auftrag“, „Kein Auftrag“ und „Ungültig“ jede. Abgeschlossene Leads können keine bekommen.
+- Seite `/heute` (Abfragen in `src/lib/leads/today.ts`, Regeln in `src/lib/leads/follow-up.ts`): überfällig, heute dran, neue Leads ohne Wiedervorlage (neueste zuerst), eingeklappt „Später dran“. Neue Leads mit späterer Wiedervorlage erscheinen erst an dem Tag. Test-Leads zählen nicht.
+- Startseite bleibt das Dashboard. Fällige Wiedervorlagen stehen dort im „Handlungsbedarf“ ganz oben (`attentionReason()`: ein geplanter Tag entscheidet allein, vorher erscheint der Lead nicht), der Link „Heute zu tun“ führt zur ganzen Liste. In der Tab-Leiste am Handy ist kein Platz, dort steht `/heute` unter „Mehr“. Admins sehen alle Kunden.
+
 ### Pipeline-Board (2026-12-22)
 
 Zweite Ansicht der Leads unter `/leads/board`, Umschalter „Liste | Board“ (`leads/view-switch.tsx`). Suche, Zeitraum, Kunde und Test-Leads gelten in beiden Ansichten. Keine Migration.
@@ -574,10 +587,156 @@ Zweite Ansicht der Leads unter `/leads/board`, Umschalter „Liste | Board“ (`
 - Karten springen sofort um (`useOptimistic`, reine Logik in `src/lib/leads/board.ts`), danach 8 Sekunden „Rückgängig“ (erzeugt einen weiteren Eintrag im Verlauf).
 - Ziehen auf „Auftrag“ fragt nach dem Auftragswert (darf leer bleiben). Wegziehen von „Auftrag“ löscht den Wert und wird deshalb vorher bestätigt, ohne „Rückgängig“.
 - `board/actions.ts` verschiebt nur, wenn der Lead noch den Status hat, den der Nutzer sah; sonst Hinweis und frisches Board.
+- „Rückgängig“ holt eine Wiedervorlage nicht zurück, die durch den Statuswechsel erledigt wurde.
+
+### Rundgang (2026-12-22)
+
+Geführtes Tutorial für neue Zugänge: Hervorhebung mit Pfeil, „Weiter“, „Zurück“, „Überspringen“. Keine Migration, keine neue Abhängigkeit.
+
+- Schritte und Texte in `src/lib/tour/steps.ts` (getrennt für Admin und Kunde, nur Bereiche, die im Menü des Nutzers stehen). Position von Sprechblase und Ausschnitt in `position.ts` (reine Logik, getestet), Anzeige in `src/components/tour/tour.tsx` (modaler `<dialog>`, liegt im Portal-Layout und überlebt Seitenwechsel).
+- Seit Kundenportal 2.0: Handlungsbedarf, Zahlen und Suche sind eigene Schritte; der letzte Schritt zeigt das Konto-Menü, in dem der Rundgang neu startet.
+- Hervorgehoben wird das sichtbare Element mit `data-tour="…"`. Wer so ein Element entfernt oder umbaut, muss den Schritt anpassen; `e2e/password.spec.ts` läuft den ganzen Kunden-Rundgang ab. Fehlt ein Ziel, erscheint der Schritt nach 6 Sekunden ohne Hervorhebung.
+- Startet von selbst auf der Startseite (`/dashboard`, Admins `/admin`), solange `tour_seen` in den `user_metadata` fehlt, also einmal pro Zugang und erst nach der Passwort-Frage. Gesetzt wird der Wert bei „Fertig“ oder „Überspringen“. Er steuert nur die Oberfläche, keine Rechte.
+- Erneut starten: „Rundgang starten“ im Konto-Menü der Seitenleiste, am Handy unter „Mehr“.
+- `/leads/beispiel` zeigt einen erfundenen Lead ohne Funktion (`inert`), damit der Rundgang auch ohne echte Leads erklärt, wie man einen Lead bearbeitet.
+- E2E: Nach dem ersten Login liegt der Rundgang über der Seite, `login()` in `e2e/helpers.ts` überspringt ihn.
+
+### Kundenportal 2.0 (2026-12-26)
+
+Komplettes Redesign mit Dashboard als Startseite. Keine Migration, keine neue Abhängigkeit, APIs, Auth und RLS unverändert.
+
+**Struktur**
+
+```
+src/app/globals.css                  Farb-, Schatten- und Bewegungs-Tokens, Dialog/Popover/Sheet, View Transitions
+src/app/(portal)/dashboard           Startseite; jede Karte lädt für sich (Suspense)
+src/lib/dashboard/                   Zeiträume, Kennzahlen, Handlungsbedarf, Zusammenfassung (reine Logik, getestet), Abfragen
+src/components/shell/                Seitenleiste, Tab-Leiste, Konto-Menü, Befehlspalette, Brotkrumen-Kopf
+src/lib/nav.ts                       Menü an einer Stelle, für Seitenleiste, Tab-Leiste, Palette und Rundgang
+src/app/(portal)/search/route.ts     Lead-Suche der Palette (als eingeloggter Nutzer, RLS greift)
+src/components/{modal,popover,toast,glider,pending,range-picker,line-chart,sparkline,animated-value}.tsx  Bausteine
+src/lib/next-path.ts                 Ziel nach dem Login (`?next=`), nur eigene Pfade
+```
+
+**Regeln**
+
+- Magenta (`accent`) ist ein Signal: aktiver Menüpunkt, neuer Lead, Datenreihe, der eine Knopf, der wartet (`signalButton`). Normale Hauptknöpfe sind dunkel (`primaryButton`). Dunkle Flächen (`panel`) nur für Tooltips und Toasts.
+- Ebenen: Canvas (Navigation) → Hintergrundblatt → `surface` → schwebend (`shadow-pop`). Kachelgruppen mit `tileGrid`, nicht jede Zahl als eigene Karte.
+- Bewegung nur über die Tokens (`--t-*`, `--ease-*`), nur `transform`/`opacity`, `prefers-reduced-motion` schaltet alles ab. Kennzahlen laufen nur beim ersten Laden ein (`data-entered`), danach zählen sie vom alten zum neuen Wert.
+- Filter und Zeiträume navigieren über `usePendingNavigation()` (`pending.tsx`): der alte Inhalt bleibt gedimmt stehen, kein Skeleton-Blitzen. Skeletons haben die Größe des späteren Inhalts.
+- Status-Änderungen sind optimistisch, danach Toast mit „Rückgängig“.
+- Dashboard-Raster mit Container-Queries (`@4xl:`), weil die Seitenleiste einklappbar ist. `@container` nie um Elemente mit `position: fixed` legen.
+- `viewTransitionName` auf dasselbe Element wie `backdrop-blur` setzen.
+
+**Entscheidungen**
+
+- Dashboard zeigt nur echte Daten des Nutzers: neue Leads, Anfragequote (nur mit Kampagnen oder Website, sonst Kontaktquote), erste Reaktion (kürzer ist besser), Aufträge, Auftragswert. Werbekosten, Klicks und ROAS fehlen bewusst, weil es keine Anbindung an Google Ads gibt.
+- Handlungsbedarf (`src/lib/dashboard/attention.ts`): neue und überfällige Leads zuerst, dann Leads ohne Bewegung, dann Aufträge ohne Auftragswert. Davor stehen fällige Wiedervorlagen.
+- `/` geht für Kunden auf `/dashboard`, für Admins auf `/admin` (`homeHref()`); „kein Zugriff“-Weiterleitungen gehen auf `/dashboard`. Direkte Links überleben den Login: `?next=` bzw. beim Magic Link ein httpOnly-Cookie, beides durch `safeNextPath()` geprüft.
+- Der Name in der Begrüßung steht in `user_metadata.display_name` („Mein Zugang“), sonst `profiles.full_name`. Er steuert keine Rechte.
+- Eingeklappte Seitenleiste und dunkler Modus werden pro Gerät gespeichert.
+- Scrollen nie über `overflow` an `<html>` oder `<body>` sperren (Tester hingen nach dem Rundgang fest): Was sich über die Seite legt, hält sie mit `holdScroll()` (`src/lib/hold-scroll.ts`) nur selbst an.
+- Der Adminbereich hat nur das neue Aussehen, seine Funktionen sind unverändert.
+
+### Kampagnen, Website, Nachrichten (2026-12-26)
+
+Landingpages und Websites sind getrennte Bereiche, weil Adovation beides einzeln verkauft. Dazu Nachrichten an Kunden. Migration `20261226000100_campaigns_websites_messages.sql` (verträgt sich mit der App-Version davor). Anbinden und Zählweise: `docs/page-performance.md`, `docs/onboarding-neuer-kunde.md`.
+
+**Struktur**
+
+```
+src/app/(portal)/admin/clients/[id]/campaigns, website   Reiter beim Kunden (Admin)
+src/app/(portal)/admin/clients/[id]/sites/[siteId]       Seite anbinden: Anleitung, Schlüssel, Live-Prüfung (check/route.ts)
+src/app/(portal)/campaigns, website                      Dasselbe für Kunden, nur wenn gebucht (src/lib/area.ts)
+src/app/(portal)/admin/messages, messages                Nachrichten schreiben bzw. nachlesen; Popup in dashboard/message-popup.tsx
+src/lib/campaigns.ts                                     Kampagnen und ihre Zahlen
+src/lib/tracking/{connect,site-check,check-view,connection}.ts  Anleitung für Claude und die drei Prüfungen
+src/lib/tracking/results.ts                              Anfragen, Quote, Aufträge je Seite
+src/lib/leads/origin.ts                                  Kampagne oder Website eines Leads
+src/lib/messages.ts, messages-queries.ts                 Prüfung und Abfragen der Nachrichten
+```
+
+**Datenmodell**
+
+- `campaigns` (Kunde, Name, `ended_at`; beendete behalten ihre Zahlen). `tracking_sites` hat `kind` (`landing_page` | `website`), `campaign_id` (genau bei Landingpages) und `path`. `api_keys.site_id` und `leads.site_id`: Der Schlüssel gehört zur Seite, damit weiß das Portal, woher ein Lead kommt. Zusammengesetzte Fremdschlüssel mit `client_id` verhindern Verknüpfungen über Kunden hinweg.
+- `clients.show_campaigns` und `show_website` (Standard aus) ersetzen `show_performance`, das ungenutzt bleibt. Besuche sind per RLS auf gebuchte Bereiche begrenzt (`current_client_measured_sites()`); Namen von Kampagnen und Seiten darf der Kunde immer lesen, weil sie am Lead stehen.
+- `page_performance()` und `page_funnel_steps()` nehmen `p_site_ids`; `p_site_id` bleibt nur für die alte App-Version. Neu: `site_pages()`, `site_lead_summary()`.
+- `messages`, `message_recipients` (beim Versand festgelegt, spätere Kunden sehen alte Nachrichten nicht), `message_reads` (pro Nutzer). Versand nur über `send_message()`. Zurückgezogene Nachrichten verschwinden beim Kunden.
+
+**Regeln**
+
+- Zahlen von Kampagnen und Website nie addieren. Eine Landingpage unter der Adresse der Website zählt nur für ihre Kampagne (`resolveSite()` in `track.ts`, längster passender Pfad gewinnt).
+- Anfragen sind Leads der Seite; gab es keine, zählen abgeschickte Formulare.
+- Die Anleitung für Claude enthält nie einen Schlüssel. Er wird einmal angezeigt und von Alex in Vercel eingetragen.
+- Die Code-Prüfung ruft die Seite vom Server ab: nur https, keine privaten Adressen, Weiterleitungen nur innerhalb der hinterlegten Domains.
+- Das Nachrichten-Fenster öffnet sich auf dem Dashboard erst nach dem Rundgang. Nur „Verstanden“ gilt als gelesen, Schließen nicht.
+
+### Chat (2026-12-26)
+
+Jeder Kunde hat einen eigenen Chat mit dem Adovation-Team, mit einem Kanal „Allgemein“ und beliebig vielen weiteren (Vorbild Discord, nur einfacher). Kunden sehen sich untereinander nicht. Die einseitigen „Nachrichten“ heißen in der Oberfläche seitdem **Ankündigungen**; Adressen und Tabellen (`messages`) sind gleich geblieben.
+
+**Struktur**
+
+```
+supabase/migrations/20261226120000_chat.sql   Tabellen, RLS, alle Schreib-Funktionen; Tests in supabase/tests/chat.test.ts
+src/lib/chat/chat.ts                          Regeln und Anordnung ohne I/O (Browser und Server)
+src/lib/chat/send.ts, notify.ts               Senden bzw. Mail, I/O über deps; send-deps.ts = Produktion
+src/lib/chat/queries.ts, files.ts, http.ts    Lesen (RLS), Dateien im Storage, Prüfung der eigenen Endpunkte
+src/app/(portal)/chat                         Oberfläche; sync, send, history, unread, files/[messageId] als Endpunkte
+src/components/shell/chat-badge.tsx           Zahl der ungelesenen Nachrichten im Menü
+```
+
+**Regeln**
+
+- `chat_messages`, `chat_reactions` und `chat_reads` schreiben Nutzer nur über die Funktionen `chat_*` (security definer). Name und Seite (`team` | `client`) setzt die Datenbank und speichert sie an der Nachricht, weil Kunden die Profile des Teams nicht lesen dürfen.
+- Kanäle legen nur Admins an. „Allgemein“ entsteht per Trigger mit dem Kunden. Archivierte Kanäle sind nur noch lesbar.
+- Neue Nachrichten kommen per Abfrage (`/chat/sync`, alle 3 Sekunden, bei Ruhe seltener, nur solange die Seite sichtbar ist). Der Browser spricht so nie direkt mit Supabase und die CSP bleibt eng. `chat_channels.version` zählt jede Änderung; Nachrichten werden nur bei neuer Version übertragen. Jede neue Schreib-Funktion muss `chat_touch_channel()` aufrufen.
+- Die Nachrichten-ID kommt vom Absender, ein zweiter Versuch erzeugt keine doppelte Nachricht.
+- Dateien: privater Bucket `chat-files`, Zugriff nur über das Portal nach RLS-Prüfung der Nachricht. Erlaubt sind JPG, PNG, WebP, GIF, PDF, DOCX, XLSX bis 4 MB (Vercel nimmt höchstens 4,5 MB an); der Typ wird am Inhalt erkannt. Fotos verkleinert der Browser vorher, dabei fällt auch der Aufnahmeort weg. Beim Löschen einer Nachricht oder eines Kunden werden die Dateien mit gelöscht.
+- E-Mail: 30 Sekunden nach dem Senden an alle auf der anderen Seite, die noch nicht gelesen haben (`chat_claim_notifications`), jeweils einzeln an die Login-Adresse. Danach erst wieder, wenn sie gelesen haben, höchstens einmal am Tag. Läuft über `after()`, also ohne Garantie, falls der Server in den 30 Sekunden beendet wird.
+- Ein offener Chat füllt am Handy den ganzen Bildschirm, die Tab-Leiste ist dort ausgeblendet (`page-frame.tsx`). Die Liste ist mit `flex-col-reverse` gebaut: Scrollposition 0 ist das Ende.
+- Offen: Aufbewahrungsfrist der Chats (wie bei Leads, Abschnitt 11).
+
+### Demo zum Verschicken (2026-12-26)
+
+`/demo` öffnet ohne Login die Kunden-Ansicht mit erfundenen Daten, beginnt mit dem Rundgang und speichert nichts. Keine Migration, keine Umgebungsvariable, kein Demo-Kunde in der Datenbank.
+
+```
+src/app/demo/route.ts     Einstieg: setzt das Cookie, liefert Titel und Bild für die Link-Vorschau (public/demo-preview.jpg)
+src/lib/demo/mode.ts      Cookie `leadwon_demo` (4 Stunden), Weiche für den Proxy
+src/lib/demo/data.ts      Erfundene Daten, relativ zu jetzt und sonst immer gleich
+src/lib/demo/functions.ts Die lesenden Postgres-Funktionen, nachgerechnet aus diesen Daten
+src/lib/demo/rest.ts      Beantwortet die Anfragen des Supabase-Clients aus dem Speicher statt über das Netz
+```
+
+- **Trennung:** Mit dem Cookie liefert `createClient()` einen Client ohne Adresse und Schlüssel des echten Projekts. Er lehnt jeden Schreibzugriff ab. Das Cookie gibt also keinen Zugriff, es tauscht nur die Datenquelle. Demo-Nutzer haben die Rolle `client`; der Service-Role-Client darf in Code, den Kunden erreichen, auch deshalb nicht vorkommen.
+- **Neue Funktion einbauen:** Neue Tabellen in `data.ts` (und Verknüpfungen in `RELATIONS`) ergänzen, neue lesende RPCs in `functions.ts`. Fehlt etwas, wirft die Abfrage einen Fehler und die Seite zeigt ihn in der Demo; `e2e/demo.spec.ts` ruft alle Bereiche auf. Neue Server Actions für Kunden prüfen `session.demo` und antworten mit `DEMO_NOTICE`.
+- Der Chat in der Demo hat keine Dateien, weil die im Storage liegen. Senden, Bearbeiten und Reagieren antworten mit `DEMO_NOTICE`.
+- Rundgang, gelesene Ankündigungen und gelesene Chat-Kanäle merkt sich das Cookie des Besuchers. Jeder Aufruf von `/demo` beginnt von vorn.
+- Login, Mail-Links und Links zu echten Leads beenden die Demo von selbst. „Demo beenden“ meldet einen daneben angemeldeten Nutzer nicht ab.
+- Alle Demo-IDs beginnen mit `de300000-`. Telefonnummern stammen aus den Bereichen, die die Bundesnetzagentur für Film und Beispiele freihält, E-Mail-Adressen von example.com.
+
+### Start-Animation (2026-12-26)
+
+Cursor bilden das Logo und bauen dann die echte Startseite zusammen (`/dashboard`, für Admins `/admin`). Keine Migration, keine neue Abhängigkeit.
+
+- **Wann:** einmal pro Browser-Tab (`sessionStorage`, `src/lib/opening/session.ts`), nicht beim Neuladen und nicht beim Zurückkommen in einen offenen Tab. Wer den Tab über einen anderen Link öffnet (z. B. zu einem Lead aus einer Mail), landet direkt dort und sieht sie auch später nicht. `/demo` setzt den Merker zurück und spielt sie immer ab. Überspringbar, entfällt bei `prefers-reduced-motion`.
+- **Aufbau:** Ablauf als reine Zeitfunktion in `src/lib/opening/plan.ts`, Zeichnung in `src/components/opening/`. Die Seite wird nur über pausierte Web Animations bewegt, nie verändert.
+- Was mitspielt, trägt `data-intro="paint|wipe|drag"` (Listenpunkte darin erscheinen einzeln), das Logo `data-intro-logo`. `PageHeader`, `Card` und `PipelineHero` haben es schon; neue Teile der Startseiten brauchen es, sonst stehen sie von Anfang an da.
+- Was sich von selbst über die Seite legt (Rundgang, Nachrichten), wartet mit `useOpening()` auf das Ende.
+- E2E: `skipOpening()` in `e2e/helpers.ts` schaltet sie ab, `login()` macht das schon.
+
+### Ruhigeres Dashboard (2026-12-26)
+
+Alex: Bauunternehmer sind meist nicht technisch, es standen zu viele Zahlen da. Keine Funktion entfernt, keine Migration.
+
+- Reihenfolge: Begrüßung mit einem Satz, wer wartet (`waitingText`), Handlungsbedarf mit beschrifteten Knöpfen, „Ihre Zahlen“ mit genau drei Zahlen (`mainMetrics`: Leads, Aufträge, Auftragswert) und Vergleich in Worten statt Prozent (`comparisonText`), dann eine Karte mit „Neueste Leads | Letzte Aktivität“ (`recent-tabs.tsx`).
+- Prozentwerte, Trends, Anfragequote, erste Reaktion, Diagramm, Wochensatz und Schnellzugriff stehen in „Alle Zahlen und Verlauf“, anfangs zugeklappt. Neue Kennzahlen gehören dorthin, nicht nach oben.
+- Lead-Liste am Handy: PLZ und Eingang in einer Zeile, die Herkunft steht am Computer und im Lead (Admins sehen sie auch am Handy). Kampagnen zeigen Anfragen, Aufträge und Auftragswert groß, Besucher und Quote als Zeile darunter. Die Auswertung rundet oben auf ganze Euro.
 
 ### Push aufs Handy (2026-12-22)
 
-Neue Leads melden sich als Push-Nachricht, zusätzlich zur E-Mail. Seite `/handy` („Push aufs Handy“ im Konto-Menü), Hinweis auf der Leads-Seite am Handy, solange es dort nicht eingeschaltet ist.
+Neue Leads melden sich als Push-Nachricht, zusätzlich zur E-Mail. Seite `/handy` („Push aufs Handy“ im Konto-Menü, am Handy unter „Mehr“), Hinweis auf der Leads-Seite am Handy, solange es dort nicht eingeschaltet ist.
 
 - **Struktur:** `src/lib/push/` (`notify.ts` = Text, Versandablauf mit deps; `push-deps.ts` = Produktion mit `web-push`; `subscription.ts` = Prüfung; `devices.ts` = Geräte des Nutzers), `public/sw.js` (Service Worker, kein Caching), `src/app/manifest.ts` (Installation als App), `src/app/(portal)/handy`.
 - **Migration** `20261222010000_push_subscriptions.sql`: Tabelle `push_subscriptions` (ein Gerät je Zeile, höchstens 10 pro Nutzer). Jeder sieht und löscht nur die eigenen Geräte, auch Admins; Schreiben nur über `save_push_subscription()`.
@@ -587,3 +746,4 @@ Neue Leads melden sich als Push-Nachricht, zusätzlich zur E-Mail. Seite `/handy
 - **iPhone:** Push geht nur, wenn das Portal auf dem Home-Bildschirm liegt (ab iOS 16.4); `/handy` zeigt dort zuerst die Anleitung. Format „Declarative Web Push“, ältere Geräte und andere Browser laufen über `sw.js`.
 - Gesendet wird nur an die Push-Dienste von Apple, Google, Mozilla und Microsoft (`isPushServiceUrl`).
 - **Abmelden** gilt seitdem nur für das aktuelle Gerät (`scope: "local"`) und schaltet dort Push aus. Sonst würde Abmelden am Computer die App auf dem Handy mit abmelden.
+- **Demo:** `/handy` erklärt die Funktion dort nur, die Server Actions antworten mit `DEMO_NOTICE`. Der Hinweis steht bewusst nicht auf dem ruhigen Dashboard, nur auf der Leads-Seite.

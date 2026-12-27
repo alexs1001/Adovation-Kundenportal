@@ -1,7 +1,7 @@
-import { PageHeader } from "@/components/ui";
+import { PendingContent, PendingRegion } from "@/components/pending";
+import { Page, PageHeader } from "@/components/ui";
 import { requireSession } from "@/lib/auth";
 import { pageTitle } from "@/lib/brand";
-import { filtersToHref } from "@/lib/leads/filter-href";
 import { getBoard, listClients, parseLeadFilters } from "@/lib/leads/queries";
 import { LeadFilters } from "../lead-filters";
 import { ViewSwitch } from "../view-switch";
@@ -17,10 +17,9 @@ export default async function BoardPage({ searchParams }: PageProps<"/leads/boar
   const clients = admin ? await listClients() : [];
   const clientNames = new Map(clients.map((c) => [c.id, c.name]));
   const board = await getBoard(filters, { admin, clientNames });
-  const boardHref = filtersToHref(filters, 1, "board");
 
   return (
-    <div className="space-y-5">
+    <Page>
       <PageHeader
         title="Leads"
         subtitle={
@@ -31,17 +30,12 @@ export default async function BoardPage({ searchParams }: PageProps<"/leads/boar
         }
         actions={<ViewSwitch filters={filters} view="board" />}
       />
-      <LeadFilters
-        key={boardHref.replace(/([?&])q=[^&]*/, "$1")}
-        initial={filters}
-        admin={admin}
-        clients={clients}
-        view="board"
-      />
-      {/* Own box: its fixed bars must not get the margins of space-y. */}
-      <div>
-        <PipelineBoard board={board} filters={filters} />
-      </div>
-    </div>
+      <PendingRegion className="space-y-4">
+        <LeadFilters initial={filters} admin={admin} clients={clients} view="board" />
+        <PendingContent>
+          <PipelineBoard board={board} filters={filters} />
+        </PendingContent>
+      </PendingRegion>
+    </Page>
   );
 }

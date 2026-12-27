@@ -1,4 +1,4 @@
-import { Card, PageHeader } from "@/components/ui";
+import { Card, Page, PageHeader } from "@/components/ui";
 import { isAdmin, requireSession } from "@/lib/auth";
 import { pageTitle } from "@/lib/brand";
 import { formatDateTime } from "@/lib/format";
@@ -17,7 +17,7 @@ export default async function PhonePage() {
   const others = devices.filter((d) => !d.current);
 
   return (
-    <div className="max-w-2xl space-y-6">
+    <Page className="max-w-2xl space-y-5">
       <PageHeader
         title="Push aufs Handy"
         subtitle={
@@ -31,7 +31,12 @@ export default async function PhonePage() {
         title="Dieses Gerät"
         description="Die Nachricht zeigt Name, Postleitzahl und Anliegen. Ein Tipp darauf öffnet den Lead. Die E-Mail kommt weiterhin."
       >
-        {keys ? (
+        {session.demo ? (
+          // Nothing to install or allow here: the demo ends, the permission would stay.
+          <p className="bg-subtle text-muted rounded-xl px-4 py-3 text-sm leading-6">
+            In Ihrem eigenen Portal schalten Sie Push hier mit einem Tipp ein. In der Demo geht das nicht.
+          </p>
+        ) : keys ? (
           <PushSetup
             publicKey={keys.publicKey}
             deviceId={current?.id ?? null}
@@ -59,6 +64,6 @@ export default async function PhonePage() {
           </ul>
         </Card>
       )}
-    </div>
+    </Page>
   );
 }

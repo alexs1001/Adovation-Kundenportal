@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { formatRelative } from "@/lib/format";
 import { BOARD_COLUMNS, BOARD_EXITS, COLUMN_LIMIT, type Board, type BoardColumnStatus } from "./board";
 import { isLeadStatus } from "./constants";
+import { ORIGIN_COLUMNS, type OriginLead } from "./origin";
 import { periodStart, searchFilter, type Period } from "./filters";
 
 export type { Period };
@@ -53,7 +54,8 @@ export type LeadListItem = Pick<
   | "is_test"
   | "campaign"
   | "fields"
->;
+> &
+  OriginLead;
 
 /** Applies the list filters to a leads query (shared by the list and the CSV export). */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the builder type differs per select()
@@ -84,9 +86,10 @@ export async function listLeads(filters: LeadFilters, opts: { admin: boolean }) 
   const query = applyFilters(
     supabase
       .from("leads")
-      .select("id, client_id, created_at, name, phone, postal_code, status, is_test, campaign, fields", {
-        count: "exact",
-      })
+      .select(
+        `id, client_id, created_at, name, phone, postal_code, status, is_test, campaign, fields, ${ORIGIN_COLUMNS}`,
+        { count: "exact" },
+      )
       .order("created_at", { ascending: false })
       .range(from, from + PAGE_SIZE - 1),
     filters,
@@ -96,6 +99,20 @@ export async function listLeads(filters: LeadFilters, opts: { admin: boolean }) 
   const { data, error, count } = await query;
   if (error) throw error;
   return { leads: data, total: count ?? 0 };
+}
+
+/** Newest leads matching a search word, in any status. Test leads stay out, also for admins. */
+export async function searchLeads(q: string, limit = 7) {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("leads")
+    .select("id, client_id, created_at, name, phone, postal_code, status, fields")
+    .eq("is_test", false)
+    .or(searchFilter(q))
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  if (error) throw error;
+  return data;
 }
 
 /** The free-text problem from the form, if the client asks for it. */
@@ -195,7 +212,7 @@ export async function exportLeads(filters: LeadFilters, opts: { admin: boolean }
   const query = applyFilters(
     supabase
       .from("leads")
-      .select("*, clients(name, field_config)")
+      .select(`*, clients(name, field_config), ${ORIGIN_COLUMNS}`)
       .order("created_at", { ascending: false })
       .limit(EXPORT_LIMIT),
     filters,
@@ -227,7 +244,11 @@ export type LeadStats = Awaited<ReturnType<typeof getLeadStats>>[number];
 export async function getLead(id: string) {
   const supabase = await createClient();
   const [{ data: lead }, { data: events }] = await Promise.all([
-    supabase.from("leads").select("*, clients(name, field_config)").eq("id", id).maybeSingle(),
+    supabase
+      .from("leads")
+      .select(`*, clients(name, field_config), ${ORIGIN_COLUMNS}`)
+      .eq("id", id)
+      .maybeSingle(),
     supabase
       .from("lead_events")
       .select("id, type, from_status, to_status, note, created_at, actor, profiles(full_name)")

@@ -23,13 +23,15 @@ export function createIngestDeps(): IngestDeps {
     async findClientByKeyHash(hash) {
       const { data, error } = await db
         .from("api_keys")
-        .select("id, revoked_at, clients!inner(id, slug, name, active, notification_emails, field_config)")
+        .select(
+          "id, site_id, revoked_at, clients!inner(id, slug, name, active, notification_emails, field_config)",
+        )
         .eq("key_hash", hash)
         .is("revoked_at", null)
         .maybeSingle();
       if (error) throw error;
       if (!data || !data.clients.active) return null;
-      return { keyId: data.id, client: toIngestClient(data.clients) };
+      return { keyId: data.id, siteId: data.site_id, client: toIngestClient(data.clients) };
     },
 
     async touchApiKey(keyId) {

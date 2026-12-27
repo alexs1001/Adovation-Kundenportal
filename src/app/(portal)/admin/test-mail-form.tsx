@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { secondaryButton } from "@/components/ui";
+import { secondaryButton, FormError } from "@/components/ui";
 import { sendTestMailAction, type FormState } from "./actions";
 
 export function TestMailForm({ email }: { email: string | null }) {
@@ -12,7 +12,7 @@ export function TestMailForm({ email }: { email: string | null }) {
         {pending ? "Wird gesendet …" : "Testmail an mich senden"}
       </button>
       {email && <p className="text-muted text-xs">Geht an {email}.</p>}
-      {state.error && <p className="text-bad text-sm">{state.error}</p>}
+      {state.error && <FormError>{state.error}</FormError>}
       {state.ok && (
         <p className="text-ok text-sm">Testmail verschickt. Bitte auch im Spam-Ordner nachsehen.</p>
       )}

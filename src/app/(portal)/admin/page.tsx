@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Icon } from "@/components/icons";
 import { HeroFigures, PipelineHero } from "@/components/pipeline-hero";
-import { Avatar, Card, EmptyState, PageHeader, primaryButton, surface } from "@/components/ui";
+import { Avatar, Card, EmptyState, Page, PageHeader, primaryButton, surface } from "@/components/ui";
 import { listPortalUsers } from "@/lib/admin-queries";
 import { requireAdmin } from "@/lib/auth";
 import { formatCurrency, formatPercent } from "@/lib/format";
@@ -37,12 +37,12 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
   const mail = mailConfigOrNull();
 
   return (
-    <div className="space-y-6">
+    <Page>
       <PageHeader
         title="Kunden"
         subtitle="Alle Kunden mit ihren Leads und Aufträgen auf einen Blick."
         actions={
-          <Link href="/admin/clients/new" className={primaryButton}>
+          <Link href="/admin/clients/new" data-tour="new-client" className={primaryButton}>
             <Icon name="plus" className="size-4" /> Neuer Kunde
           </Link>
         }
@@ -75,11 +75,16 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
       />
 
       {(clients ?? []).length === 0 ? (
-        <EmptyState title="Noch keine Kunden angelegt">
+        <EmptyState title="Noch keine Kunden angelegt" tourId="client-list">
           Legen Sie oben über „Neuer Kunde“ den ersten Kunden an.
         </EmptyState>
       ) : (
-        <section aria-label="Kundenliste" className={`${surface} overflow-hidden`}>
+        <section
+          aria-label="Kundenliste"
+          data-tour="client-list"
+          data-intro="drag"
+          className={`${surface} overflow-hidden`}
+        >
           <div
             className={`${COLUMNS} text-muted border-line hidden border-b px-6 py-3 text-xs font-medium lg:grid`}
           >
@@ -184,14 +189,14 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
               <TestMailForm email={session.email} />
             </div>
           ) : (
-            <p className="bg-warn-soft text-warn rounded-2xl px-4 py-3 text-sm">
+            <p className="bg-warn-soft text-warn rounded-xl px-4 py-3 text-sm">
               Noch nicht eingerichtet: Neue Leads werden gespeichert, aber niemand bekommt eine E-Mail. Es
               fehlen die Einstellungen <code>RESEND_API_KEY</code> und <code>ADMIN_BCC_EMAIL</code> in Vercel.
             </p>
           )}
         </Card>
       </div>
-    </div>
+    </Page>
   );
 }
 

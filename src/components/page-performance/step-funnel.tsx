@@ -1,5 +1,6 @@
-import Link from "next/link";
-import { Card, segment, segmentGroup } from "@/components/ui";
+import { SegmentGroup } from "@/components/glider";
+import { FilterLink } from "@/components/pending";
+import { Card, Notice, segment } from "@/components/ui";
 import type { Dimension } from "@/lib/tracking/performance";
 import { formatSeconds, type FunnelStep, type SegmentFunnel } from "@/lib/tracking/steps";
 import { formatInt, formatRate } from "./format";
@@ -21,7 +22,7 @@ export function StepFunnel({ steps }: { steps: FunnelStep[] }) {
     >
       <div className="space-y-4">
         {bottleneck && (
-          <p className="bg-warn-soft text-warn rounded-2xl px-4 py-3 text-sm leading-6" role="status">
+          <Notice tone="warn">
             <strong className="font-semibold">Größter Engpass: {bottleneck.label}.</strong>{" "}
             {formatRate(bottleneck.dropOff)} der Besucher, die diesen Schritt erreichen, springen hier ab (
             {formatInt(bottleneck.ended)} von {formatInt(bottleneck.visits)}).
@@ -30,13 +31,13 @@ export function StepFunnel({ steps }: { steps: FunnelStep[] }) {
                 Auf der ersten Seite ({first.label}) springen {formatRate(first.dropOff)} direkt wieder ab.
               </span>
             )}
-          </p>
+          </Notice>
         )}
         <ol className="space-y-2">
           {steps.map((s, i) => (
             <li
               key={s.key}
-              className={`rounded-2xl px-4 py-3 ${s.bottleneck ? "bg-warn-soft ring-warn/40 ring-1" : "bg-subtle"}`}
+              className={`rounded-xl px-4 py-3 ${s.bottleneck ? "bg-warn-soft ring-warn/40 ring-1" : "bg-subtle"}`}
             >
               <div className="flex items-baseline justify-between gap-3">
                 <p className="min-w-0 text-sm font-medium">
@@ -46,7 +47,7 @@ export function StepFunnel({ steps }: { steps: FunnelStep[] }) {
                     <span className="text-muted ml-2 text-xs font-normal">{KIND_HINT[s.kind]}</span>
                   )}
                   {s.bottleneck && (
-                    <span className="bg-warn/15 text-warn ml-2 rounded-full px-2 py-0.5 text-xs font-medium">
+                    <span className="bg-warn/15 text-warn ml-2 rounded-md px-2 py-0.5 text-xs font-medium">
                       Größter Engpass
                     </span>
                   )}
@@ -57,11 +58,11 @@ export function StepFunnel({ steps }: { steps: FunnelStep[] }) {
                 </p>
               </div>
               <div
-                className="bg-line mt-1.5 h-2 rounded-full"
+                className="bg-press mt-1.5 h-1.5 rounded-full"
                 title={`${s.label}: ${formatInt(s.visits)} Besucher`}
               >
                 <div
-                  className="bg-accent h-2 rounded-full"
+                  className="animate-grow-x bg-accent h-1.5 origin-left rounded-full"
                   style={{ width: s.visits > 0 ? `${Math.max(1.5, s.ofStart * 100)}%` : "0%" }}
                 />
               </div>
@@ -84,7 +85,10 @@ export function StepFunnel({ steps }: { steps: FunnelStep[] }) {
                     </div>
                   </>
                 ) : (
-                  <div>Ziel erreicht</div>
+                  <div>
+                    <dt className="sr-only">Ergebnis: </dt>
+                    <dd className="inline">Ziel erreicht</dd>
+                  </div>
                 )}
                 {s.avgSeconds !== null && (
                   <div>
@@ -130,19 +134,19 @@ export function SegmentComparison({
       description="Anteil der Besucher je Gruppe, die den Schritt erreichen. So sehen Sie, ob z. B. Handy-Besucher an einer bestimmten Stelle hängen bleiben."
     >
       <div className="space-y-4">
-        <div className={segmentGroup} aria-label="Vergleichen nach">
+        <SegmentGroup label="Vergleichen nach">
           {dims.map((d) => (
-            <Link
+            <FilterLink
               key={d.value}
               href={hrefFor(d.value)}
-              scroll={false}
+              aria-current={d.value === dimension ? "true" : undefined}
               className={segment(d.value === dimension)}
             >
               {d.label}
-            </Link>
+            </FilterLink>
           ))}
-        </div>
-        <div className="border-line overflow-x-auto rounded-2xl border">
+        </SegmentGroup>
+        <div className="border-line overflow-x-auto rounded-xl border">
           <table className="w-full text-sm">
             <thead className="text-muted bg-subtle text-left text-xs">
               <tr>
