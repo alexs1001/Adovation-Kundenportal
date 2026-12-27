@@ -70,6 +70,10 @@ async function lookAround(page: Page) {
 
 /** The page behind a dialog stays still, but is never locked itself: a lock could be left behind. */
 async function expectPageHeld(page: Page) {
+  // While a dialog still slides in, the browser does not ask it about gestures yet.
+  await page
+    .getByRole("dialog")
+    .evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
   await page.mouse.move(200, 200);
   await page.mouse.wheel(0, 300);
   await page.waitForTimeout(300);
