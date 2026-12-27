@@ -1,5 +1,6 @@
 /** Pages a login may lead back to. Everything else, e.g. downloads, goes to the start page. */
-const PAGES = /^\/(dashboard|leads|reports|campaigns|website|messages|konto|handy|admin)(\/[\w-]+)*(\?[^#\\]*)?$/;
+const PAGES =
+  /^\/(dashboard|leads|reports|campaigns|website|messages|konto|handy|admin)(\/[\w-]+)*(\?[^#\\]*)?$/;
 const NOT_A_PAGE = /^\/leads\/export\b/;
 
 /** Cookie that remembers the page until the login mail is opened in the same browser. */
