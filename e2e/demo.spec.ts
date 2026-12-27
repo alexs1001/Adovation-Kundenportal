@@ -70,9 +70,12 @@ async function lookAround(page: Page) {
 
 /** The page behind a dialog stays still, but is never locked itself: a lock could be left behind. */
 async function expectPageHeld(page: Page) {
-  await page.mouse.move(200, 200);
-  await page.mouse.wheel(0, 300);
-  await page.waitForTimeout(300);
+  // On the dialog, and at the top where a sheet leaves the page visible behind its backdrop.
+  for (const y of [200, 40]) {
+    await page.mouse.move(200, y);
+    await page.mouse.wheel(0, 300);
+    await page.waitForTimeout(300);
+  }
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
   expect(
     await page.evaluate(() =>
